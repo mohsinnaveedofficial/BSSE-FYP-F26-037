@@ -11,3 +11,5 @@ export class HealthController {
     };
   }
 }
+
+// Health endpoint returns uptime in whole seconds.
