@@ -1,0 +1,101 @@
+{
+  "run_id": "20261130T075124Z",
+  "code_version": "8715bc3",
+  "dataset_version": "0.1.0",
+  "total_scenarios": 1,
+  "detection": {
+    "true_positives": 1,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "true_negatives": 0,
+    "overall_recall": 1.0,
+    "overall_precision": 1.0,
+    "crash_fault_recall": 1.0,
+    "latency_or_rate_recall": null,
+    "decoy_false_alarm_rate": null,
+    "false_alarms_per_service_day": 0.0,
+    "by_fault_type": {
+      "null_deref": {
+        "total": 1,
+        "detected": 1,
+        "recall": 1.0
+      }
+    },
+    "latency_seconds": {
+      "count": 1,
+      "median": 60.47,
+      "min": 60.47,
+      "max": 60.47
+    }
+  },
+  "attribution": {
+    "status": "STUB_STAGE_2",
+    "note": "Attribution metrics and baselines are out of scope for Stage 1 and will be populated in Stage 2.",
+    "top_1": null,
+    "top_3": null,
+    "mrr": null,
+    "baselines": {
+      "latest_commit": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "file_overlap_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "llm_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "nest-null-deref-orders",
+      "app": "nest-demo",
+      "split": "train",
+      "fault_type": "null_deref",
+      "scenario_type": "plain_fault",
+      "difficulty": "easy",
+      "expected_detection": true,
+      "expected_action": "code_change",
+      "culprit_commit_sha": "60f3861709ab3a57102facb5f036431fb1421934",
+      "head_sha": "60f3861709ab3a57102facb5f036431fb1421934",
+      "detected": true,
+      "incident_id": "a8630872-1ad5-42a5-99cf-36b9dcc5a8c2",
+      "detection_latency_s": 60.467318,
+      "suspects": [
+        {
+          "sha": "60f3861709ab3a57102facb5f036431fb1421934",
+          "score": 30,
+          "author": "OpsIntel Bench",
+          "reason": "Latest commit in release (fallback candidate)",
+          "message": "feat(orders): include order notes in detail response",
+          "matchedFiles": []
+        }
+      ],
+      "baseline_traffic": {
+        "sent": 245,
+        "ok": 231,
+        "status_4xx": 14,
+        "status_5xx": 0,
+        "conn_err": 0
+      },
+      "post_traffic": {
+        "sent": 317,
+        "ok": 260,
+        "status_4xx": 31,
+        "status_5xx": 26,
+        "conn_err": 0
+      },
+      "deploy_at": "2026-11-30T07:56:35.370682+00:00",
+      "completed_at": "2026-11-30T07:57:38.365048+00:00"
+    }
+  ]
+}

@@ -5,6 +5,13 @@ import {
   DEFAULT_TELEMETRY_TIMEOUT_MS,
 } from '../incidents.constants';
 
+import {
+  MatrixSeries,
+  VectorSample,
+  parseMatrix,
+  parseVector,
+} from './series';
+
 export interface PrometheusMetricResult {
   metric: Record<string, string>;
   value: [number, string]; // [timestamp, valueString]
@@ -92,6 +99,48 @@ export class PrometheusClientService {
   build5xxIncreaseQuery(job: string | null, windowMinutes: number): string {
     const jobFilter = job ? `job="${job}", ` : '';
     return `sum(increase(http_requests_total{${jobFilter}status_code=~"5.."}[${windowMinutes}m])) or vector(0)`;
+  }
+
+  /** Range query, one sample per step. */
+  async queryRange(
+    query: string,
+    start: Date,
+    end: Date,
+    stepSeconds: number,
+  ): Promise<MatrixSeries[]> {
+    const params = new URLSearchParams({
+      query,
+      start: String(start.getTime() / 1000),
+      end: String(end.getTime() / 1000),
+      step: String(stepSeconds),
+    });
+    const url = `${this.baseUrl}/api/v1/query_range?${params.toString()}`;
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: { Accept: 'application/json' },
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Prometheus request failed for ${query}: ${msg}`);
+      throw new Error(`Prometheus request failed: ${msg}`);
+    }
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      this.logger.warn(`Prometheus HTTP ${response.status} for ${query}: ${text}`);
+      throw new Error(`Prometheus returned HTTP ${response.status}`);
+    }
+    const payload = (await response.json()) as {
+      data?: { result?: unknown };
+    };
+    return parseMatrix(payload?.data?.result);
+  }
+
+  /** Instant vector query with parsed numeric values (keeps label sets). */
+  async queryVector(query: string, time?: Date): Promise<VectorSample[]> {
+    const results = await this.query(query, time);
+    return parseVector(results);
   }
 
   buildTotalIncreaseQuery(job: string | null, windowMinutes: number): string {

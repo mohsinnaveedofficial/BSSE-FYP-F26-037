@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.11/site-packages/uvicorn/protocols/http/h11_impl.py", line 408, in run_asgi
+    result = await app(  # type: ignore[func-returns-value]
+  File "/usr/local/lib/python3.11/site-packages/starlette/routing.py", line 69, in app
+    response = await func(request)
+  File "/usr/local/lib/python3.11/site-packages/fastapi/routing.py", line 241, in app
+    raw_response = await run_endpoint_function(
+  File "/app/app/orders/routes.py", line 52, in get_order
+    return {"notes": order["metadata"]["notes"]}
+KeyError: 'metadata'

@@ -1,0 +1,5 @@
+TypeError: Cannot read properties of undefined (reading 'map')
+    at t.render (https://cdn.example.com/static/js/main.3f9a2c1b.js:1:48213)
+    at e (https://cdn.example.com/static/js/main.3f9a2c1b.js:1:12044)
+    at https://cdn.example.com/static/js/vendor.8d7c6b5a.js:2:91233
+    at Object.useMemo (https://cdn.example.com/static/js/main.3f9a2c1b.js:1:30911)

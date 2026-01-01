@@ -1,0 +1,65 @@
+{
+  "scenario_id": "nest-null-deref-orders",
+  "app": "nest-demo",
+  "split": "train",
+  "fault_type": "null_deref",
+  "scenario_type": "plain_fault",
+  "difficulty": "easy",
+  "expected_detection": true,
+  "expected_action": "code_change",
+  "culprit_commit_sha": "60f3861709ab3a57102facb5f036431fb1421934",
+  "head_sha": "60f3861709ab3a57102facb5f036431fb1421934",
+  "detected": true,
+  "incident_id": "2fa08c83-de75-48ee-a588-37fe71730802",
+  "detection_latency_s": 14.267678,
+  "suspects": [
+    {
+      "sha": "60f3861709ab3a57102facb5f036431fb1421934",
+      "score": 30,
+      "author": "OpsIntel Bench",
+      "reason": "Latest commit in release (fallback candidate)",
+      "message": "feat(orders): include order notes in detail response",
+      "matchedFiles": []
+    },
+    {
+      "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+      "score": 25,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "chore: tag release baseline v1.1.0",
+      "matchedFiles": []
+    },
+    {
+      "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1",
+      "score": 20,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "refactor(users): minor formatting comment",
+      "matchedFiles": []
+    },
+    {
+      "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286",
+      "score": 15,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "refactor(orders): minor formatting comment",
+      "matchedFiles": []
+    }
+  ],
+  "baseline_traffic": {
+    "sent": 238,
+    "ok": 224,
+    "status_4xx": 14,
+    "status_5xx": 0,
+    "conn_err": 0
+  },
+  "post_traffic": {
+    "sent": 348,
+    "ok": 287,
+    "status_4xx": 34,
+    "status_5xx": 27,
+    "conn_err": 0
+  },
+  "deploy_at": "2026-11-30T08:28:22.762322+00:00",
+  "completed_at": "2026-11-30T08:28:57.899688+00:00"
+}

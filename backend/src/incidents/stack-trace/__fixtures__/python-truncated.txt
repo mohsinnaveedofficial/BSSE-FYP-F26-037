@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/app/app/main.py", line 77, in handler
+    return service.load_order(order_id)
+  File "/app/app/orders/service.py", line 24, in load_order
+    raise HTTPException(status_code=502, detail="upstream")
+  File "/usr/local/lib/python3.11/site-pack

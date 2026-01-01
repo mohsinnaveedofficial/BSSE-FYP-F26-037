@@ -1,0 +1,3009 @@
+{
+  "status": "success",
+  "data": {
+    "resultType": "streams",
+    "result": [
+      {
+        "stream": {
+          "app": "nest-demo",
+          "container": "opsintel-bench-nest-demo-1",
+          "detected_level": "30",
+          "env": "production",
+          "level": "30",
+          "service_name": "nest-demo",
+          "stream": "stdout",
+          "version": "1.0.0"
+        },
+        "values": [
+          [
+            "1796025379211203450",
+            "request completed"
+          ],
+          [
+            "1796025374282319191",
+            "request completed"
+          ],
+          [
+            "1796025369213164927",
+            "request completed"
+          ],
+          [
+            "1796025364216143290",
+            "request completed"
+          ],
+          [
+            "1796025359277355163",
+            "request completed"
+          ],
+          [
+            "1796025354416210261",
+            "request completed"
+          ],
+          [
+            "1796025349223542416",
+            "request completed"
+          ],
+          [
+            "1796025344201449305",
+            "request completed"
+          ],
+          [
+            "1796025339202779440",
+            "request completed"
+          ],
+          [
+            "1796025334208808012",
+            "request completed"
+          ],
+          [
+            "1796025329213324364",
+            "request completed"
+          ],
+          [
+            "1796025324201882638",
+            "request completed"
+          ],
+          [
+            "1796025321802415575",
+            "request completed"
+          ],
+          [
+            "1796025321673719670",
+            "request completed"
+          ],
+          [
+            "1796025321572229367",
+            "request completed"
+          ],
+          [
+            "1796025321474354463",
+            "request completed"
+          ],
+          [
+            "1796025321372959060",
+            "request completed"
+          ],
+          [
+            "1796025321272046156",
+            "request completed"
+          ],
+          [
+            "1796025321174316653",
+            "request completed"
+          ],
+          [
+            "1796025321071775550",
+            "request completed"
+          ],
+          [
+            "1796025320971675546",
+            "request completed"
+          ],
+          [
+            "1796025320874967543",
+            "request completed"
+          ],
+          [
+            "1796025320770815539",
+            "request completed"
+          ],
+          [
+            "1796025320671162836",
+            "request completed"
+          ],
+          [
+            "1796025320569820232",
+            "request completed"
+          ],
+          [
+            "1796025320486402629",
+            "request completed"
+          ],
+          [
+            "1796025320369344725",
+            "request completed"
+          ],
+          [
+            "1796025320268559022",
+            "request completed"
+          ],
+          [
+            "1796025320169374518",
+            "request completed"
+          ],
+          [
+            "1796025320073361615",
+            "request completed"
+          ],
+          [
+            "1796025319967010311",
+            "request completed"
+          ],
+          [
+            "1796025319870895308",
+            "request completed"
+          ],
+          [
+            "1796025319770866304",
+            "request completed"
+          ],
+          [
+            "1796025319665926801",
+            "request completed"
+          ],
+          [
+            "1796025319571571498",
+            "request completed"
+          ],
+          [
+            "1796025319472328094",
+            "request completed"
+          ],
+          [
+            "1796025319371991391",
+            "request completed"
+          ],
+          [
+            "1796025319277640387",
+            "request completed"
+          ],
+          [
+            "1796025319203248985",
+            "request completed"
+          ],
+          [
+            "1796025319159166783",
+            "request completed"
+          ],
+          [
+            "1796025319058596680",
+            "request completed"
+          ],
+          [
+            "1796025318956096876",
+            "request completed"
+          ],
+          [
+            "1796025318856237073",
+            "request completed"
+          ],
+          [
+            "1796025318756127969",
+            "request completed"
+          ],
+          [
+            "1796025318656096566",
+            "request completed"
+          ],
+          [
+            "1796025318556689662",
+            "request completed"
+          ],
+          [
+            "1796025318454588759",
+            "request completed"
+          ],
+          [
+            "1796025318354410755",
+            "request completed"
+          ],
+          [
+            "1796025318255137152",
+            "request completed"
+          ],
+          [
+            "1796025318156266649",
+            "request completed"
+          ],
+          [
+            "1796025318053539745",
+            "request completed"
+          ],
+          [
+            "1796025317953941141",
+            "request completed"
+          ],
+          [
+            "1796025317851811438",
+            "request completed"
+          ],
+          [
+            "1796025317755301635",
+            "request completed"
+          ],
+          [
+            "1796025317663089731",
+            "request completed"
+          ],
+          [
+            "1796025317556070228",
+            "request completed"
+          ],
+          [
+            "1796025317454375124",
+            "request completed"
+          ],
+          [
+            "1796025317353604821",
+            "request completed"
+          ],
+          [
+            "1796025317252657517",
+            "request completed"
+          ],
+          [
+            "1796025317162568714",
+            "request completed"
+          ],
+          [
+            "1796025317125600313",
+            "request completed"
+          ],
+          [
+            "1796025316950311807",
+            "request completed"
+          ],
+          [
+            "1796025316851194603",
+            "request completed"
+          ],
+          [
+            "1796025316751641700",
+            "request completed"
+          ],
+          [
+            "1796025316650699396",
+            "request completed"
+          ],
+          [
+            "1796025316576388694",
+            "request completed"
+          ],
+          [
+            "1796025316497742891",
+            "request completed"
+          ],
+          [
+            "1796025316436901789",
+            "request completed"
+          ],
+          [
+            "1796025316329593185",
+            "request completed"
+          ],
+          [
+            "1796025316111955778",
+            "request completed"
+          ],
+          [
+            "1796025315906846371",
+            "request completed"
+          ],
+          [
+            "1796025315724320564",
+            "request completed"
+          ],
+          [
+            "1796025315630122261",
+            "request completed"
+          ],
+          [
+            "1796025315543809758",
+            "request completed"
+          ],
+          [
+            "1796025315440578855",
+            "request completed"
+          ],
+          [
+            "1796025315339087451",
+            "request completed"
+          ],
+          [
+            "1796025315207314046",
+            "request completed"
+          ],
+          [
+            "1796025315102944843",
+            "request completed"
+          ],
+          [
+            "1796025315007773440",
+            "request completed"
+          ],
+          [
+            "1796025314898466736",
+            "request completed"
+          ],
+          [
+            "1796025314800845229",
+            "request completed"
+          ],
+          [
+            "1796025314710458620",
+            "request completed"
+          ],
+          [
+            "1796025314619737811",
+            "request completed"
+          ],
+          [
+            "1796025314506951300",
+            "request completed"
+          ],
+          [
+            "1796025314387390688",
+            "request completed"
+          ],
+          [
+            "1796025314289462079",
+            "request completed"
+          ],
+          [
+            "1796025314204333570",
+            "request completed"
+          ],
+          [
+            "1796025314187418269",
+            "request completed"
+          ],
+          [
+            "1796025314087074159",
+            "request completed"
+          ],
+          [
+            "1796025313987622749",
+            "request completed"
+          ],
+          [
+            "1796025313887676539",
+            "request completed"
+          ],
+          [
+            "1796025313789817830",
+            "request completed"
+          ],
+          [
+            "1796025313691477720",
+            "request completed"
+          ],
+          [
+            "1796025313594136311",
+            "request completed"
+          ],
+          [
+            "1796025313487702300",
+            "request completed"
+          ],
+          [
+            "1796025313384875890",
+            "request completed"
+          ],
+          [
+            "1796025313282914280",
+            "request completed"
+          ],
+          [
+            "1796025313182212970",
+            "request completed"
+          ],
+          [
+            "1796025313083704861",
+            "request completed"
+          ],
+          [
+            "1796025312980999151",
+            "request completed"
+          ],
+          [
+            "1796025312880922741",
+            "request completed"
+          ],
+          [
+            "1796025312778949431",
+            "request completed"
+          ],
+          [
+            "1796025312677796321",
+            "request completed"
+          ],
+          [
+            "1796025312577671311",
+            "request completed"
+          ],
+          [
+            "1796025312478364001",
+            "request completed"
+          ],
+          [
+            "1796025312385355592",
+            "request completed"
+          ],
+          [
+            "1796025312273855581",
+            "request completed"
+          ],
+          [
+            "1796025312174242172",
+            "request completed"
+          ],
+          [
+            "1796025312076869462",
+            "request completed"
+          ],
+          [
+            "1796025311973853452",
+            "request completed"
+          ],
+          [
+            "1796025311873588942",
+            "request completed"
+          ],
+          [
+            "1796025311773071532",
+            "request completed"
+          ],
+          [
+            "1796025311673370223",
+            "request completed"
+          ],
+          [
+            "1796025311572583813",
+            "request completed"
+          ],
+          [
+            "1796025311471585303",
+            "request completed"
+          ],
+          [
+            "1796025311372393593",
+            "request completed"
+          ],
+          [
+            "1796025311272202383",
+            "request completed"
+          ],
+          [
+            "1796025311176208574",
+            "request completed"
+          ],
+          [
+            "1796025311072560464",
+            "request completed"
+          ],
+          [
+            "1796025310970323254",
+            "request completed"
+          ],
+          [
+            "1796025310873467644",
+            "request completed"
+          ],
+          [
+            "1796025310774282335",
+            "request completed"
+          ],
+          [
+            "1796025310669667624",
+            "request completed"
+          ],
+          [
+            "1796025310570017715",
+            "request completed"
+          ],
+          [
+            "1796025310473732705",
+            "request completed"
+          ],
+          [
+            "1796025310369825495",
+            "request completed"
+          ],
+          [
+            "1796025310269656985",
+            "request completed"
+          ],
+          [
+            "1796025310179325376",
+            "request completed"
+          ],
+          [
+            "1796025310067209865",
+            "request completed"
+          ],
+          [
+            "1796025309968330156",
+            "request completed"
+          ],
+          [
+            "1796025309871065846",
+            "request completed"
+          ],
+          [
+            "1796025309771162836",
+            "request completed"
+          ],
+          [
+            "1796025309666747726",
+            "request completed"
+          ],
+          [
+            "1796025309566710116",
+            "request completed"
+          ],
+          [
+            "1796025309474708907",
+            "request completed"
+          ],
+          [
+            "1796025309366396997",
+            "request completed"
+          ],
+          [
+            "1796025309265638687",
+            "request completed"
+          ],
+          [
+            "1796025309206206681",
+            "request completed"
+          ],
+          [
+            "1796025309163375177",
+            "request completed"
+          ],
+          [
+            "1796025309066390068",
+            "request completed"
+          ],
+          [
+            "1796025308993619960",
+            "request completed"
+          ],
+          [
+            "1796025308952857556",
+            "request completed"
+          ],
+          [
+            "1796025308733415935",
+            "request completed"
+          ],
+          [
+            "1796025308633085225",
+            "request completed"
+          ],
+          [
+            "1796025308554378317",
+            "request completed"
+          ],
+          [
+            "1796025308442129706",
+            "request completed"
+          ],
+          [
+            "1796025308329559595",
+            "request completed"
+          ],
+          [
+            "1796025308228386086",
+            "request completed"
+          ],
+          [
+            "1796025308127596276",
+            "request completed"
+          ],
+          [
+            "1796025308059044669",
+            "request completed"
+          ],
+          [
+            "1796025307926246056",
+            "request completed"
+          ],
+          [
+            "1796025307826747346",
+            "request completed"
+          ],
+          [
+            "1796025307724968636",
+            "request completed"
+          ],
+          [
+            "1796025307625070226",
+            "request completed"
+          ],
+          [
+            "1796025307523402117",
+            "request completed"
+          ],
+          [
+            "1796025307423540907",
+            "request completed"
+          ],
+          [
+            "1796025307327178797",
+            "request completed"
+          ],
+          [
+            "1796025307226998888",
+            "request completed"
+          ],
+          [
+            "1796025307123377877",
+            "request completed"
+          ],
+          [
+            "1796025307023021068",
+            "request completed"
+          ],
+          [
+            "1796025306920932457",
+            "request completed"
+          ],
+          [
+            "1796025306820138248",
+            "request completed"
+          ],
+          [
+            "1796025306720159743",
+            "request completed"
+          ],
+          [
+            "1796025306622175637",
+            "request completed"
+          ],
+          [
+            "1796025306521941232",
+            "request completed"
+          ],
+          [
+            "1796025306418218526",
+            "request completed"
+          ],
+          [
+            "1796025306318817420",
+            "request completed"
+          ],
+          [
+            "1796025306217811714",
+            "request completed"
+          ],
+          [
+            "1796025306118785509",
+            "request completed"
+          ],
+          [
+            "1796025306047788105",
+            "request completed"
+          ],
+          [
+            "1796025305958111500",
+            "request completed"
+          ],
+          [
+            "1796025305893542096",
+            "request completed"
+          ],
+          [
+            "1796025305727226187",
+            "request completed"
+          ],
+          [
+            "1796025305680964884",
+            "request completed"
+          ],
+          [
+            "1796025305518952275",
+            "request completed"
+          ],
+          [
+            "1796025305410839369",
+            "request completed"
+          ],
+          [
+            "1796025305305958863",
+            "request completed"
+          ],
+          [
+            "1796025305207979657",
+            "request completed"
+          ],
+          [
+            "1796025305105305051",
+            "request completed"
+          ],
+          [
+            "1796025305005662746",
+            "request completed"
+          ],
+          [
+            "1796025304906471740",
+            "request completed"
+          ],
+          [
+            "1796025304806656135",
+            "request completed"
+          ],
+          [
+            "1796025304706701929",
+            "request completed"
+          ],
+          [
+            "1796025304606172923",
+            "request completed"
+          ],
+          [
+            "1796025304497683017",
+            "request completed"
+          ],
+          [
+            "1796025304396986911",
+            "request completed"
+          ],
+          [
+            "1796025304297465206",
+            "request completed"
+          ],
+          [
+            "1796025304222809601",
+            "request completed"
+          ],
+          [
+            "1796025304208923401",
+            "request completed"
+          ],
+          [
+            "1796025304116623595",
+            "request completed"
+          ],
+          [
+            "1796025303991500788",
+            "request completed"
+          ],
+          [
+            "1796025303891874583",
+            "request completed"
+          ],
+          [
+            "1796025303790094477",
+            "request completed"
+          ],
+          [
+            "1796025303691197471",
+            "request completed"
+          ],
+          [
+            "1796025303592137466",
+            "request completed"
+          ],
+          [
+            "1796025303491363760",
+            "request completed"
+          ],
+          [
+            "1796025303402729455",
+            "request completed"
+          ],
+          [
+            "1796025303294213449",
+            "request completed"
+          ],
+          [
+            "1796025303211100744",
+            "request completed"
+          ],
+          [
+            "1796025303149507041",
+            "request completed"
+          ],
+          [
+            "1796025303075516037",
+            "request completed"
+          ],
+          [
+            "1796025302913140927",
+            "request completed"
+          ],
+          [
+            "1796025302659874213",
+            "request completed"
+          ],
+          [
+            "1796025302562841308",
+            "request completed"
+          ],
+          [
+            "1796025302443244201",
+            "request completed"
+          ],
+          [
+            "1796025302327132594",
+            "request completed"
+          ],
+          [
+            "1796025302228501489",
+            "request completed"
+          ],
+          [
+            "1796025302163124685",
+            "request completed"
+          ],
+          [
+            "1796025302048560079",
+            "request completed"
+          ],
+          [
+            "1796025301928852072",
+            "request completed"
+          ],
+          [
+            "1796025301828492566",
+            "request completed"
+          ],
+          [
+            "1796025301738951261",
+            "request completed"
+          ],
+          [
+            "1796025301629795255",
+            "request completed"
+          ],
+          [
+            "1796025301522463849",
+            "request completed"
+          ],
+          [
+            "1796025301418033443",
+            "request completed"
+          ],
+          [
+            "1796025301314704937",
+            "request completed"
+          ],
+          [
+            "1796025301219959932",
+            "request completed"
+          ],
+          [
+            "1796025301113889326",
+            "request completed"
+          ],
+          [
+            "1796025301013035820",
+            "request completed"
+          ],
+          [
+            "1796025300911621414",
+            "request completed"
+          ],
+          [
+            "1796025300810636308",
+            "request completed"
+          ],
+          [
+            "1796025300710904603",
+            "request completed"
+          ],
+          [
+            "1796025300628144998",
+            "request completed"
+          ],
+          [
+            "1796025300540638893",
+            "request completed"
+          ],
+          [
+            "1796025300412643986",
+            "request completed"
+          ],
+          [
+            "1796025300313008280",
+            "request completed"
+          ],
+          [
+            "1796025300217257775",
+            "request completed"
+          ],
+          [
+            "1796025300175199773",
+            "request completed"
+          ],
+          [
+            "1796025300040569865",
+            "request completed"
+          ],
+          [
+            "1796025299930125959",
+            "request completed"
+          ],
+          [
+            "1796025299887021356",
+            "request completed"
+          ],
+          [
+            "1796025299742412148",
+            "request completed"
+          ],
+          [
+            "1796025299606348140",
+            "request completed"
+          ],
+          [
+            "1796025299508880135",
+            "request completed"
+          ],
+          [
+            "1796025299403829329",
+            "request completed"
+          ],
+          [
+            "1796025299303552523",
+            "request completed"
+          ],
+          [
+            "1796025299228971419",
+            "request completed"
+          ],
+          [
+            "1796025299215424818",
+            "request completed"
+          ],
+          [
+            "1796025299106536112",
+            "request completed"
+          ],
+          [
+            "1796025299006195006",
+            "request completed"
+          ],
+          [
+            "1796025298896821500",
+            "request completed"
+          ],
+          [
+            "1796025298799906393",
+            "request completed"
+          ],
+          [
+            "1796025298694188477",
+            "request completed"
+          ],
+          [
+            "1796025298593886563",
+            "request completed"
+          ],
+          [
+            "1796025298496205749",
+            "request completed"
+          ],
+          [
+            "1796025298390186334",
+            "request completed"
+          ],
+          [
+            "1796025298305697622",
+            "request completed"
+          ],
+          [
+            "1796025298239208212",
+            "request completed"
+          ],
+          [
+            "1796025298082817089",
+            "request completed"
+          ],
+          [
+            "1796025297982729675",
+            "request completed"
+          ],
+          [
+            "1796025297883953061",
+            "request completed"
+          ],
+          [
+            "1796025297780909546",
+            "request completed"
+          ],
+          [
+            "1796025297681378232",
+            "request completed"
+          ],
+          [
+            "1796025297580512417",
+            "request completed"
+          ],
+          [
+            "1796025297482297303",
+            "request completed"
+          ],
+          [
+            "1796025297385004889",
+            "request completed"
+          ],
+          [
+            "1796025297293322676",
+            "request completed"
+          ],
+          [
+            "1796025297181445960",
+            "request completed"
+          ],
+          [
+            "1796025297080075245",
+            "request completed"
+          ],
+          [
+            "1796025297013863436",
+            "request completed"
+          ],
+          [
+            "1796025296880968817",
+            "request completed"
+          ],
+          [
+            "1796025296791292104",
+            "request completed"
+          ]
+        ]
+      },
+      {
+        "stream": {
+          "app": "nest-demo",
+          "container": "opsintel-bench-nest-demo-1",
+          "detected_level": "30",
+          "env": "production",
+          "level": "30",
+          "service_name": "nest-demo",
+          "stream": "stdout",
+          "version": "1.1.0"
+        },
+        "values": [
+          [
+            "1796025454207787672",
+            "request completed"
+          ],
+          [
+            "1796025449205681225",
+            "request completed"
+          ],
+          [
+            "1796025444202433796",
+            "request completed"
+          ],
+          [
+            "1796025439208513292",
+            "request completed"
+          ],
+          [
+            "1796025434207094518",
+            "request completed"
+          ],
+          [
+            "1796025430533894657",
+            "request completed"
+          ],
+          [
+            "1796025430419996349",
+            "request completed"
+          ],
+          [
+            "1796025430308032144",
+            "request completed"
+          ],
+          [
+            "1796025430198046240",
+            "request completed"
+          ],
+          [
+            "1796025430147716993",
+            "request completed"
+          ],
+          [
+            "1796025430000334254",
+            "request completed"
+          ],
+          [
+            "1796025429940679498",
+            "request completed"
+          ],
+          [
+            "1796025429823055287",
+            "request completed"
+          ],
+          [
+            "1796025429763547531",
+            "request completed"
+          ],
+          [
+            "1796025429670368543",
+            "request completed"
+          ],
+          [
+            "1796025429446704932",
+            "request errored"
+          ],
+          [
+            "1796025429344249936",
+            "request completed"
+          ],
+          [
+            "1796025429259410956",
+            "request completed"
+          ],
+          [
+            "1796025429212716812",
+            "request completed"
+          ],
+          [
+            "1796025429154237857",
+            "request errored"
+          ],
+          [
+            "1796025429050018895",
+            "request completed"
+          ],
+          [
+            "1796025428943482531",
+            "request completed"
+          ],
+          [
+            "1796025428845008772",
+            "request completed"
+          ],
+          [
+            "1796025428737705909",
+            "request completed"
+          ],
+          [
+            "1796025428642796052",
+            "request completed"
+          ],
+          [
+            "1796025428536501589",
+            "request completed"
+          ],
+          [
+            "1796025428437238130",
+            "request completed"
+          ],
+          [
+            "1796025428339707572",
+            "request completed"
+          ],
+          [
+            "1796025428241582613",
+            "request completed"
+          ],
+          [
+            "1796025428136624451",
+            "request errored"
+          ],
+          [
+            "1796025428043041595",
+            "request completed"
+          ],
+          [
+            "1796025427934015630",
+            "request completed"
+          ],
+          [
+            "1796025427833449070",
+            "request completed"
+          ],
+          [
+            "1796025427743022216",
+            "request completed"
+          ],
+          [
+            "1796025427638700954",
+            "request completed"
+          ],
+          [
+            "1796025427543307197",
+            "request completed"
+          ],
+          [
+            "1796025427433790332",
+            "request completed"
+          ],
+          [
+            "1796025427334029473",
+            "request completed"
+          ],
+          [
+            "1796025427232040912",
+            "request completed"
+          ],
+          [
+            "1796025427134435854",
+            "request completed"
+          ],
+          [
+            "1796025427036711996",
+            "request completed"
+          ],
+          [
+            "1796025426932989834",
+            "request completed"
+          ],
+          [
+            "1796025426834481175",
+            "request completed"
+          ],
+          [
+            "1796025426731150714",
+            "request completed"
+          ],
+          [
+            "1796025426634677456",
+            "request completed"
+          ],
+          [
+            "1796025426532314395",
+            "request completed"
+          ],
+          [
+            "1796025426434032637",
+            "request completed"
+          ],
+          [
+            "1796025426334731278",
+            "request completed"
+          ],
+          [
+            "1796025426228030514",
+            "request completed"
+          ],
+          [
+            "1796025426133241258",
+            "request completed"
+          ],
+          [
+            "1796025426113793746",
+            "request completed"
+          ],
+          [
+            "1796025425908116924",
+            "request completed"
+          ],
+          [
+            "1796025425809319365",
+            "request completed"
+          ],
+          [
+            "1796025425707642204",
+            "request completed"
+          ],
+          [
+            "1796025425604870243",
+            "request completed"
+          ],
+          [
+            "1796025425509001686",
+            "request completed"
+          ],
+          [
+            "1796025425408564426",
+            "request errored"
+          ],
+          [
+            "1796025425302954563",
+            "request completed"
+          ],
+          [
+            "1796025425211922309",
+            "request errored"
+          ],
+          [
+            "1796025425135073363",
+            "request completed"
+          ],
+          [
+            "1796025425062163420",
+            "request completed"
+          ],
+          [
+            "1796025424934315144",
+            "request completed"
+          ],
+          [
+            "1796025424821899377",
+            "request completed"
+          ],
+          [
+            "1796025424750688034",
+            "request completed"
+          ],
+          [
+            "1796025424661284781",
+            "request completed"
+          ],
+          [
+            "1796025424587575137",
+            "request completed"
+          ],
+          [
+            "1796025424441376450",
+            "request errored"
+          ],
+          [
+            "1796025424429375143",
+            "request completed"
+          ],
+          [
+            "1796025424069026229",
+            "request completed"
+          ],
+          [
+            "1796025423181945200",
+            "request completed"
+          ],
+          [
+            "1796025422869650014",
+            "request completed"
+          ],
+          [
+            "1796025422738189836",
+            "request completed"
+          ],
+          [
+            "1796025422638610677",
+            "request completed"
+          ],
+          [
+            "1796025422536060516",
+            "request completed"
+          ],
+          [
+            "1796025422452789466",
+            "request completed"
+          ],
+          [
+            "1796025422352387906",
+            "request completed"
+          ],
+          [
+            "1796025422305532978",
+            "request completed"
+          ],
+          [
+            "1796025422156165390",
+            "request completed"
+          ],
+          [
+            "1796025421955462970",
+            "request completed"
+          ],
+          [
+            "1796025421880785926",
+            "request completed"
+          ],
+          [
+            "1796025421756902852",
+            "request completed"
+          ],
+          [
+            "1796025421693086414",
+            "request completed"
+          ],
+          [
+            "1796025421184206111",
+            "request errored"
+          ],
+          [
+            "1796025421082142250",
+            "request errored"
+          ],
+          [
+            "1796025420950277872",
+            "request completed"
+          ],
+          [
+            "1796025420844041508",
+            "request errored"
+          ],
+          [
+            "1796025420752965654",
+            "request completed"
+          ],
+          [
+            "1796025420635655072",
+            "request completed"
+          ],
+          [
+            "1796025420545214990",
+            "request completed"
+          ],
+          [
+            "1796025420439346794",
+            "request completed"
+          ],
+          [
+            "1796025420335466899",
+            "request completed"
+          ],
+          [
+            "1796025420243120215",
+            "request completed"
+          ],
+          [
+            "1796025420135456918",
+            "request completed"
+          ],
+          [
+            "1796025420084785272",
+            "request completed"
+          ],
+          [
+            "1796025419954254253",
+            "request completed"
+          ],
+          [
+            "1796025419832786643",
+            "request completed"
+          ],
+          [
+            "1796025419787868502",
+            "request completed"
+          ],
+          [
+            "1796025419633089061",
+            "request errored"
+          ],
+          [
+            "1796025419534436072",
+            "request completed"
+          ],
+          [
+            "1796025419503056843",
+            "request completed"
+          ],
+          [
+            "1796025419259380622",
+            "request completed"
+          ],
+          [
+            "1796025419226030791",
+            "request completed"
+          ],
+          [
+            "1796025419153353925",
+            "request completed"
+          ],
+          [
+            "1796025419036081219",
+            "request completed"
+          ],
+          [
+            "1796025418954107044",
+            "request completed"
+          ],
+          [
+            "1796025418920389114",
+            "request completed"
+          ],
+          [
+            "1796025418807363611",
+            "request completed"
+          ],
+          [
+            "1796025418661308179",
+            "request completed"
+          ],
+          [
+            "1796025418535915465",
+            "request completed"
+          ],
+          [
+            "1796025418417344157",
+            "request completed"
+          ],
+          [
+            "1796025418317536166",
+            "request completed"
+          ],
+          [
+            "1796025418217064775",
+            "request completed"
+          ],
+          [
+            "1796025418119326486",
+            "request completed"
+          ],
+          [
+            "1796025418022716098",
+            "request completed"
+          ],
+          [
+            "1796025417972556553",
+            "request completed"
+          ],
+          [
+            "1796025417805001501",
+            "request completed"
+          ],
+          [
+            "1796025417703686709",
+            "request completed"
+          ],
+          [
+            "1796025417603606818",
+            "request completed"
+          ],
+          [
+            "1796025417534847655",
+            "request completed"
+          ],
+          [
+            "1796025417384836419",
+            "request completed"
+          ],
+          [
+            "1796025417285260429",
+            "request completed"
+          ],
+          [
+            "1796025417180830434",
+            "request completed"
+          ],
+          [
+            "1796025417080586743",
+            "request completed"
+          ],
+          [
+            "1796025416984893056",
+            "request completed"
+          ],
+          [
+            "1796025416879070060",
+            "request errored"
+          ],
+          [
+            "1796025416778560168",
+            "request completed"
+          ],
+          [
+            "1796025416678369877",
+            "request errored"
+          ],
+          [
+            "1796025416588310995",
+            "request completed"
+          ],
+          [
+            "1796025416473026091",
+            "request completed"
+          ],
+          [
+            "1796025416372417099",
+            "request completed"
+          ],
+          [
+            "1796025416275797012",
+            "request completed"
+          ],
+          [
+            "1796025416172011417",
+            "request completed"
+          ],
+          [
+            "1796025416076731731",
+            "request completed"
+          ],
+          [
+            "1796025416021861881",
+            "request completed"
+          ],
+          [
+            "1796025415867564341",
+            "request completed"
+          ],
+          [
+            "1796025415838175914",
+            "request completed"
+          ],
+          [
+            "1796025415634394729",
+            "request completed"
+          ],
+          [
+            "1796025415422342336",
+            "request completed"
+          ],
+          [
+            "1796025415304211029",
+            "request completed"
+          ],
+          [
+            "1796025415203221837",
+            "request completed"
+          ],
+          [
+            "1796025415102645046",
+            "request completed"
+          ],
+          [
+            "1796025415018275969",
+            "request completed"
+          ],
+          [
+            "1796025414986576240",
+            "request completed"
+          ],
+          [
+            "1796025414873436738",
+            "request completed"
+          ],
+          [
+            "1796025414746055622",
+            "request completed"
+          ],
+          [
+            "1796025414590288680",
+            "request completed"
+          ],
+          [
+            "1796025414228257252",
+            "request completed"
+          ],
+          [
+            "1796025414211610337",
+            "request completed"
+          ],
+          [
+            "1796025414105608940",
+            "request completed"
+          ],
+          [
+            "1796025414019246762",
+            "request completed"
+          ],
+          [
+            "1796025413901947655",
+            "request completed"
+          ],
+          [
+            "1796025413802989965",
+            "request completed"
+          ],
+          [
+            "1796025413700741572",
+            "request completed"
+          ],
+          [
+            "1796025413606145487",
+            "request completed"
+          ],
+          [
+            "1796025413502333692",
+            "request completed"
+          ],
+          [
+            "1796025413401028900",
+            "request completed"
+          ],
+          [
+            "1796025413297145506",
+            "request completed"
+          ],
+          [
+            "1796025413202513920",
+            "request completed"
+          ],
+          [
+            "1796025413155501377",
+            "request errored"
+          ],
+          [
+            "1796025412993215830",
+            "request completed"
+          ],
+          [
+            "1796025412917448161",
+            "request completed"
+          ],
+          [
+            "1796025412846130096",
+            "request completed"
+          ],
+          [
+            "1796025412738247498",
+            "request completed"
+          ],
+          [
+            "1796025412624279595",
+            "request completed"
+          ],
+          [
+            "1796025412554987879",
+            "request completed"
+          ],
+          [
+            "1796025412467790477",
+            "request completed"
+          ],
+          [
+            "1796025412272853271",
+            "request completed"
+          ],
+          [
+            "1796025412170226468",
+            "request completed"
+          ],
+          [
+            "1796025412056861965",
+            "request completed"
+          ],
+          [
+            "1796025412023417064",
+            "request completed"
+          ],
+          [
+            "1796025411811985658",
+            "request completed"
+          ],
+          [
+            "1796025411723716155",
+            "request completed"
+          ],
+          [
+            "1796025411691075654",
+            "request completed"
+          ],
+          [
+            "1796025411429445347",
+            "request completed"
+          ],
+          [
+            "1796025411342951644",
+            "request errored"
+          ],
+          [
+            "1796025411245273542",
+            "request completed"
+          ],
+          [
+            "1796025411090700337",
+            "request completed"
+          ],
+          [
+            "1796025410989778334",
+            "request completed"
+          ],
+          [
+            "1796025410895992432",
+            "request completed"
+          ],
+          [
+            "1796025410784078728",
+            "request completed"
+          ],
+          [
+            "1796025410690010626",
+            "request completed"
+          ],
+          [
+            "1796025410589608423",
+            "request errored"
+          ],
+          [
+            "1796025410557089222",
+            "request completed"
+          ],
+          [
+            "1796025410379337917",
+            "request completed"
+          ],
+          [
+            "1796025410281340914",
+            "request completed"
+          ],
+          [
+            "1796025410229515012",
+            "request errored"
+          ],
+          [
+            "1796025410075588908",
+            "request completed"
+          ],
+          [
+            "1796025409984566405",
+            "request completed"
+          ],
+          [
+            "1796025409866076402",
+            "request completed"
+          ],
+          [
+            "1796025409766589399",
+            "request completed"
+          ],
+          [
+            "1796025409663542796",
+            "request completed"
+          ],
+          [
+            "1796025409596022794",
+            "request completed"
+          ],
+          [
+            "1796025409483602191",
+            "request completed"
+          ],
+          [
+            "1796025409444889890",
+            "request completed"
+          ],
+          [
+            "1796025409291096286",
+            "request completed"
+          ],
+          [
+            "1796025409286324285",
+            "request completed"
+          ],
+          [
+            "1796025409232950984",
+            "request completed"
+          ],
+          [
+            "1796025409135898681",
+            "request completed"
+          ],
+          [
+            "1796025408991063577",
+            "request completed"
+          ],
+          [
+            "1796025408915158475",
+            "request completed"
+          ],
+          [
+            "1796025408841500573",
+            "request completed"
+          ],
+          [
+            "1796025408488380163",
+            "request completed"
+          ],
+          [
+            "1796025408408422060",
+            "request completed"
+          ],
+          [
+            "1796025408336599558",
+            "request completed"
+          ],
+          [
+            "1796025408092260951",
+            "request completed"
+          ],
+          [
+            "1796025407939322647",
+            "request completed"
+          ],
+          [
+            "1796025407837034644",
+            "request completed"
+          ],
+          [
+            "1796025407735763441",
+            "request completed"
+          ],
+          [
+            "1796025407637581238",
+            "request completed"
+          ],
+          [
+            "1796025407534746435",
+            "request completed"
+          ],
+          [
+            "1796025407470493034",
+            "request completed"
+          ],
+          [
+            "1796025407334306130",
+            "request completed"
+          ],
+          [
+            "1796025407231902127",
+            "request completed"
+          ],
+          [
+            "1796025407158381125",
+            "request completed"
+          ],
+          [
+            "1796025407118825023",
+            "request completed"
+          ],
+          [
+            "1796025406973540719",
+            "request completed"
+          ],
+          [
+            "1796025406786526114",
+            "request completed"
+          ],
+          [
+            "1796025406688854711",
+            "request completed"
+          ],
+          [
+            "1796025406588408308",
+            "request completed"
+          ],
+          [
+            "1796025406486153205",
+            "request completed"
+          ],
+          [
+            "1796025406386675503",
+            "request completed"
+          ],
+          [
+            "1796025406284274400",
+            "request completed"
+          ],
+          [
+            "1796025406185275897",
+            "request errored"
+          ],
+          [
+            "1796025406087610294",
+            "request completed"
+          ],
+          [
+            "1796025405987108191",
+            "request completed"
+          ],
+          [
+            "1796025405920988489",
+            "request completed"
+          ],
+          [
+            "1796025405800830286",
+            "request completed"
+          ],
+          [
+            "1796025405702702583",
+            "request completed"
+          ],
+          [
+            "1796025405604405080",
+            "request completed"
+          ],
+          [
+            "1796025405567639579",
+            "request errored"
+          ],
+          [
+            "1796025405392397874",
+            "request completed"
+          ],
+          [
+            "1796025405301548571",
+            "request completed"
+          ],
+          [
+            "1796025405159993167",
+            "request completed"
+          ],
+          [
+            "1796025405062020265",
+            "request completed"
+          ],
+          [
+            "1796025404969394862",
+            "request completed"
+          ],
+          [
+            "1796025404869712059",
+            "request completed"
+          ],
+          [
+            "1796025404761576856",
+            "request completed"
+          ],
+          [
+            "1796025404653836553",
+            "request completed"
+          ],
+          [
+            "1796025404554445949",
+            "request completed"
+          ],
+          [
+            "1796025404452631244",
+            "request completed"
+          ],
+          [
+            "1796025404353112539",
+            "request completed"
+          ],
+          [
+            "1796025404252197404",
+            "request completed"
+          ],
+          [
+            "1796025404202568528",
+            "request completed"
+          ],
+          [
+            "1796025404151631154",
+            "request completed"
+          ],
+          [
+            "1796025404051356703",
+            "request completed"
+          ],
+          [
+            "1796025403950982251",
+            "request completed"
+          ],
+          [
+            "1796025403863226169",
+            "request completed"
+          ],
+          [
+            "1796025403755985335",
+            "request completed"
+          ],
+          [
+            "1796025403649706098",
+            "request completed"
+          ],
+          [
+            "1796025403564794509",
+            "request completed"
+          ],
+          [
+            "1796025403449026496",
+            "request completed"
+          ],
+          [
+            "1796025403349416543",
+            "request completed"
+          ],
+          [
+            "1796025403250783488",
+            "request completed"
+          ],
+          [
+            "1796025403152754931",
+            "request completed"
+          ],
+          [
+            "1796025403059761861",
+            "request completed"
+          ],
+          [
+            "1796025402951228930",
+            "request completed"
+          ],
+          [
+            "1796025402855152869",
+            "request completed"
+          ],
+          [
+            "1796025402758474208",
+            "request completed"
+          ],
+          [
+            "1796025402657540659",
+            "request errored"
+          ],
+          [
+            "1796025402541727646",
+            "request completed"
+          ],
+          [
+            "1796025402440441797",
+            "request completed"
+          ],
+          [
+            "1796025402339800247",
+            "request completed"
+          ],
+          [
+            "1796025402276446804",
+            "request completed"
+          ],
+          [
+            "1796025402139281644",
+            "request completed"
+          ],
+          [
+            "1796025402044589779",
+            "request completed"
+          ],
+          [
+            "1796025401939268640",
+            "request completed"
+          ],
+          [
+            "1796025401835749297",
+            "request completed"
+          ],
+          [
+            "1796025401751559606",
+            "request completed"
+          ],
+          [
+            "1796025401720430583",
+            "request completed"
+          ],
+          [
+            "1796025401605537168",
+            "request completed"
+          ],
+          [
+            "1796025401447469460",
+            "request completed"
+          ],
+          [
+            "1796025401412987645",
+            "request completed"
+          ],
+          [
+            "1796025401272597193",
+            "request completed"
+          ],
+          [
+            "1796025401173340840",
+            "request completed"
+          ],
+          [
+            "1796025401029875295",
+            "request completed"
+          ],
+          [
+            "1796025400937303925",
+            "request completed"
+          ],
+          [
+            "1796025400830352590",
+            "request completed"
+          ],
+          [
+            "1796025400731894734",
+            "request completed"
+          ],
+          [
+            "1796025400627997792",
+            "request completed"
+          ],
+          [
+            "1796025400533504327",
+            "request completed"
+          ],
+          [
+            "1796025400460352208",
+            "request completed"
+          ],
+          [
+            "1796025400328224336",
+            "request completed"
+          ],
+          [
+            "1796025400226828587",
+            "request errored"
+          ],
+          [
+            "1796025400164777641",
+            "request completed"
+          ],
+          [
+            "1796025400075825762",
+            "request completed"
+          ],
+          [
+            "1796025399952795467",
+            "request completed"
+          ],
+          [
+            "1796025399816200106",
+            "request completed"
+          ],
+          [
+            "1796025399721270241",
+            "request completed"
+          ],
+          [
+            "1796025399652818211",
+            "request completed"
+          ],
+          [
+            "1796025399514373354",
+            "request errored"
+          ],
+          [
+            "1796025399414324202",
+            "request completed"
+          ],
+          [
+            "1796025399314457850",
+            "request completed"
+          ],
+          [
+            "1796025399223475176",
+            "request completed"
+          ],
+          [
+            "1796025399209981209",
+            "request completed"
+          ],
+          [
+            "1796025399174516597",
+            "request completed"
+          ],
+          [
+            "1796025399011813801",
+            "request completed"
+          ],
+          [
+            "1796025398909384355",
+            "request completed"
+          ],
+          [
+            "1796025398809442702",
+            "request completed"
+          ],
+          [
+            "1796025398709992549",
+            "request completed"
+          ],
+          [
+            "1796025398610534796",
+            "request errored"
+          ],
+          [
+            "1796025398508182550",
+            "request completed"
+          ],
+          [
+            "1796025398420219668",
+            "request completed"
+          ],
+          [
+            "1796025398304933254",
+            "request completed"
+          ],
+          [
+            "1796025398210749087",
+            "request errored"
+          ],
+          [
+            "1796025398104131952",
+            "request completed"
+          ],
+          [
+            "1796025398005392497",
+            "request completed"
+          ],
+          [
+            "1796025397904336647",
+            "request completed"
+          ],
+          [
+            "1796025397831589328",
+            "request completed"
+          ],
+          [
+            "1796025397707454936",
+            "request completed"
+          ],
+          [
+            "1796025397653917468",
+            "request completed"
+          ],
+          [
+            "1796025397521950296",
+            "request completed"
+          ],
+          [
+            "1796025397472942717",
+            "request completed"
+          ],
+          [
+            "1796025397386105633",
+            "request completed"
+          ],
+          [
+            "1796025397258735548",
+            "request errored"
+          ],
+          [
+            "1796025397103000135",
+            "request completed"
+          ],
+          [
+            "1796025397011955460",
+            "request errored"
+          ],
+          [
+            "1796025396885596574",
+            "request completed"
+          ],
+          [
+            "1796025396807022369",
+            "request completed"
+          ],
+          [
+            "1796025396766968568",
+            "request completed"
+          ],
+          [
+            "1796025396509686115",
+            "request completed"
+          ],
+          [
+            "1796025396409210269",
+            "request completed"
+          ],
+          [
+            "1796025396324436330",
+            "request errored"
+          ],
+          [
+            "1796025396221861182",
+            "request completed"
+          ],
+          [
+            "1796025396134628842",
+            "request completed"
+          ],
+          [
+            "1796025396027030193",
+            "request completed"
+          ],
+          [
+            "1796025395958289161",
+            "request completed"
+          ],
+          [
+            "1796025395871683721",
+            "request completed"
+          ],
+          [
+            "1796025395736566959",
+            "request completed"
+          ],
+          [
+            "1796025395704428044",
+            "request completed"
+          ],
+          [
+            "1796025394282838488",
+            "request completed"
+          ],
+          [
+            "1796025392061363064",
+            "request completed"
+          ],
+          [
+            "1796025390805921986",
+            "Nest application successfully started"
+          ],
+          [
+            "1796025390805917486",
+            "Mapped {/orders/:id/items, GET} route"
+          ],
+          [
+            "1796025390805912486",
+            "Mapped {/orders/:id, GET} route"
+          ],
+          [
+            "1796025390805908286",
+            "Mapped {/orders, GET} route"
+          ],
+          [
+            "1796025390805903786",
+            "OrdersController {/orders}:"
+          ],
+          [
+            "1796025390805899286",
+            "Mapped {/users/:id, GET} route"
+          ],
+          [
+            "1796025390805895286",
+            "Mapped {/users, GET} route"
+          ],
+          [
+            "1796025390805890886",
+            "UsersController {/users}:"
+          ],
+          [
+            "1796025390805884586",
+            "Mapped {/health, GET} route"
+          ],
+          [
+            "1796025390805879986",
+            "HealthController {/health}:"
+          ],
+          [
+            "1796025390805875886",
+            "Mapped {/metrics, GET} route"
+          ],
+          [
+            "1796025390805871786",
+            "MetricsController {/metrics}:"
+          ],
+          [
+            "1796025390805864786",
+            "AppModule dependencies initialized"
+          ],
+          [
+            "1796025390805860786",
+            "LoggerModule dependencies initialized"
+          ],
+          [
+            "1796025390805856786",
+            "OrdersModule dependencies initialized"
+          ],
+          [
+            "1796025390805852786",
+            "UsersModule dependencies initialized"
+          ],
+          [
+            "1796025390805846886",
+            "HealthModule dependencies initialized"
+          ],
+          [
+            "1796025390805801086",
+            "MetricsModule dependencies initialized"
+          ],
+          [
+            "1796025390795235481",
+            "Starting Nest application..."
+          ]
+        ]
+      },
+      {
+        "stream": {
+          "app": "nest-demo",
+          "container": "opsintel-bench-nest-demo-1",
+          "detected_level": "50",
+          "env": "production",
+          "level": "50",
+          "service_name": "nest-demo",
+          "stream": "stdout",
+          "version": "1.0.0"
+        },
+        "values": [
+          [
+            "1796025318554857762",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025317952128641",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025317753507735",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025317160659314",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025316430870689",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025315896157870",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025313591553410",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025312074975562",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025311174598374",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025306315934020",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025304804674234",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025302045094178",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025297881145261",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025297000126234",
+            "Unhandled exception: Order missing not found"
+          ]
+        ]
+      },
+      {
+        "stream": {
+          "app": "nest-demo",
+          "container": "opsintel-bench-nest-demo-1",
+          "detected_level": "50",
+          "env": "production",
+          "level": "50",
+          "service_name": "nest-demo",
+          "stream": "stdout",
+          "version": "1.1.0"
+        },
+        "values": [
+          [
+            "1796025429444546830",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025429151656355",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025428134624849",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025427132667753",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025426832676474",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025426529910894",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025426331881876",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025425906272923",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025425405204924",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025425210059308",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025424440230550",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025424067376828",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025421866708817",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025421184161911",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025421064350539",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025420947765570",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025420843994508",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025420436820091",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025419630878159",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025418804765909",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025416876767957",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025416676196275",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025413602966684",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025413398684298",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025413153019775",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025411688741254",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025411340069244",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025410586712223",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025410227210112",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025410073333608",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025409764659499",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025408485960563",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025407937443847",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025407635212838",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025406183125097",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025406085465794",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025405565110479",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025405059979965",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025404961420162",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025402853151574",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025402655281864",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025402274495309",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025402038892193",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025401937380145",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025401718217088",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025400931737139",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025400326054441",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025400224205394",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025399717297351",
+            "Unhandled exception: Order missing not found"
+          ],
+          [
+            "1796025399512399559",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025398607981602",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025398208299393",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025397256147855",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025397008984768",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025396804194076",
+            "Unhandled exception: User u-missing not found"
+          ],
+          [
+            "1796025396307786822",
+            "Unhandled exception: Cannot read properties of null (reading 'notes')"
+          ],
+          [
+            "1796025396131215641",
+            "Unhandled exception: Order missing not found"
+          ]
+        ]
+      }
+    ],
+    "stats": {
+      "summary": {
+        "bytesProcessedPerSecond": 670307,
+        "linesProcessedPerSecond": 23024,
+        "totalBytesProcessed": 19884,
+        "totalLinesProcessed": 683,
+        "execTime": 0.029664,
+        "queueTime": 0.000213,
+        "subqueries": 0,
+        "totalEntriesReturned": 683,
+        "splits": 0,
+        "shards": 1,
+        "totalPostFilterLines": 683,
+        "totalStructuredMetadataBytesProcessed": 5464
+      },
+      "querier": {
+        "store": {
+          "totalChunksRef": 0,
+          "totalChunksDownloaded": 0,
+          "chunksDownloadTime": 0,
+          "queryReferencedStructuredMetadata": false,
+          "queryUsedV2Engine": false,
+          "chunk": {
+            "headChunkBytes": 0,
+            "headChunkLines": 0,
+            "decompressedBytes": 0,
+            "decompressedLines": 0,
+            "compressedBytes": 0,
+            "totalDuplicates": 0,
+            "postFilterLines": 0,
+            "headChunkStructuredMetadataBytes": 0,
+            "decompressedStructuredMetadataBytes": 0
+          },
+          "chunkRefsFetchTime": 0,
+          "congestionControlLatency": 0,
+          "pipelineWrapperFilteredLines": 0,
+          "dataobj": {
+            "prePredicateDecompressedRows": 0,
+            "prePredicateDecompressedBytes": 0,
+            "prePredicateDecompressedStructuredMetadataBytes": 0,
+            "postPredicateRows": 0,
+            "postPredicateDecompressedBytes": 0,
+            "postPredicateStructuredMetadataBytes": 0,
+            "postFilterRows": 0,
+            "pagesScanned": 0,
+            "pagesDownloaded": 0,
+            "pagesDownloadedBytes": 0,
+            "pageBatches": 0,
+            "totalRowsAvailable": 0,
+            "totalPageDownloadTime": 0,
+            "wireBytesTransferred": 0
+          },
+          "chunkFetchFailures": 0
+        },
+        "querierExecTime": 0.039336
+      },
+      "ingester": {
+        "totalReached": 1,
+        "totalChunksMatched": 4,
+        "totalBatches": 7,
+        "totalLinesSent": 683,
+        "store": {
+          "totalChunksRef": 0,
+          "totalChunksDownloaded": 0,
+          "chunksDownloadTime": 0,
+          "queryReferencedStructuredMetadata": false,
+          "queryUsedV2Engine": false,
+          "chunk": {
+            "headChunkBytes": 19884,
+            "headChunkLines": 683,
+            "decompressedBytes": 0,
+            "decompressedLines": 0,
+            "compressedBytes": 0,
+            "totalDuplicates": 0,
+            "postFilterLines": 683,
+            "headChunkStructuredMetadataBytes": 5464,
+            "decompressedStructuredMetadataBytes": 0
+          },
+          "chunkRefsFetchTime": 390900,
+          "congestionControlLatency": 0,
+          "pipelineWrapperFilteredLines": 0,
+          "dataobj": {
+            "prePredicateDecompressedRows": 0,
+            "prePredicateDecompressedBytes": 0,
+            "prePredicateDecompressedStructuredMetadataBytes": 0,
+            "postPredicateRows": 0,
+            "postPredicateDecompressedBytes": 0,
+            "postPredicateStructuredMetadataBytes": 0,
+            "postFilterRows": 0,
+            "pagesScanned": 0,
+            "pagesDownloaded": 0,
+            "pagesDownloadedBytes": 0,
+            "pageBatches": 0,
+            "totalRowsAvailable": 0,
+            "totalPageDownloadTime": 0,
+            "wireBytesTransferred": 0
+          },
+          "chunkFetchFailures": 0
+        },
+        "recvWaitTime": 0.011592
+      },
+      "cache": {
+        "chunk": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "index": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "result": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "statsResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "volumeResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "seriesResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "labelResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "instantMetricResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "logResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        },
+        "taskResult": {
+          "entriesFound": 0,
+          "entriesRequested": 0,
+          "entriesStored": 0,
+          "bytesReceived": 0,
+          "bytesSent": 0,
+          "requests": 0,
+          "downloadTime": 0,
+          "queryLengthServed": 0
+        }
+      },
+      "index": {
+        "totalChunks": 0,
+        "postFilterChunks": 0,
+        "shardsDuration": 0,
+        "usedBloomFilters": false,
+        "totalStreams": 0,
+        "chunkRefsLookupTime": 0,
+        "bloomFilterTime": 0
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+Error: Request failed with status code 502
+    at settle (/app/node_modules/axios/lib/core/settle.js:19:12)
+    at IncomingMessage.handleStreamEnd (/app/node_modules/axios/lib/adapters/http.js:572:11)
+    at PaymentsClient.charge (/app/dist/payments/payments.client.js:88:19)
+    at PaymentsService.checkout (/app/dist/payments/payments.service.js:31:

@@ -1,6 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { IncidentsModule } from '../incidents/incidents.module';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsModule } from '../projects/projects.module';
 import { UsersModule } from '../users/users.module';
@@ -23,6 +24,7 @@ import { ReleaseIngestionService } from './release-ingestion.service';
   imports: [
     UsersModule,
     forwardRef(() => ProjectsModule),
+    forwardRef(() => IncidentsModule),
     TypeOrmModule.forFeature([
       WebhookDelivery,
       GithubInstallation,

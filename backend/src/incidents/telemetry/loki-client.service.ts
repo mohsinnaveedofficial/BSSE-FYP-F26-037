@@ -5,6 +5,13 @@ import {
   DEFAULT_TELEMETRY_TIMEOUT_MS,
 } from '../incidents.constants';
 
+import {
+  MatrixSeries,
+  VectorSample,
+  parseMatrix,
+  parseVector,
+} from './series';
+
 export interface LokiLogEntry {
   timestamp: string;
   line: string;
@@ -42,6 +49,7 @@ export class LokiClientService {
     start: Date,
     end: Date,
     limit = 1000,
+    direction: 'FORWARD' | 'BACKWARD' = 'FORWARD',
   ): Promise<LokiLogEntry[]> {
     const startNs = BigInt(start.getTime()) * BigInt(1_000_000);
     const endNs = BigInt(end.getTime()) * BigInt(1_000_000);
@@ -51,7 +59,7 @@ export class LokiClientService {
       start: startNs.toString(),
       end: endNs.toString(),
       limit: String(limit),
-      direction: 'FORWARD',
+      direction,
     });
 
     const url = `${this.baseUrl}/loki/api/v1/query_range?${params.toString()}`;
@@ -88,6 +96,65 @@ export class LokiClientService {
     }
 
     return entries;
+  }
+
+  /** Metric query (count_over_time, rate, ...) over a range, one sample per step. */
+  async queryMetricRange(
+    query: string,
+    start: Date,
+    end: Date,
+    stepSeconds: number,
+  ): Promise<MatrixSeries[]> {
+    const params = new URLSearchParams({
+      query,
+      start: String(Math.floor(start.getTime() / 1000)),
+      end: String(Math.floor(end.getTime() / 1000)),
+      step: String(stepSeconds),
+    });
+    const payload = await this.getJson<{ data?: { result?: unknown } }>(
+      `${this.baseUrl}/loki/api/v1/query_range?${params.toString()}`,
+      query,
+    );
+    return parseMatrix(payload?.data?.result);
+  }
+
+  /** Instant metric query evaluated at `time`. */
+  async queryInstant(query: string, time: Date): Promise<VectorSample[]> {
+    const params = new URLSearchParams({
+      query,
+      time: String(Math.floor(time.getTime() / 1000)),
+    });
+    const payload = await this.getJson<{ data?: { result?: unknown } }>(
+      `${this.baseUrl}/loki/api/v1/query?${params.toString()}`,
+      query,
+    );
+    return parseVector(payload?.data?.result);
+  }
+
+  /** Instant metric query summed over all returned series (0 when empty). */
+  async queryScalar(query: string, time: Date): Promise<number> {
+    const samples = await this.queryInstant(query, time);
+    return samples.reduce((s, v) => s + (Number.isFinite(v.value) ? v.value : 0), 0);
+  }
+
+  private async getJson<T>(url: string, query: string): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: { Accept: 'application/json' },
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Loki request failed for ${query}: ${msg}`);
+      throw new Error(`Loki request failed: ${msg}`);
+    }
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      this.logger.warn(`Loki HTTP ${response.status} for ${query}: ${text}`);
+      throw new Error(`Loki returned HTTP ${response.status}`);
+    }
+    return (await response.json()) as T;
   }
 
   buildLogQuery(

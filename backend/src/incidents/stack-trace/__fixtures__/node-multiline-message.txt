@@ -1,0 +1,12 @@
+PrismaClientKnownRequestError: 
+Invalid `prisma.order.findUnique()` invocation in
+/app/dist/orders/orders.repository.js:41:44
+
+  38 async findById(id) {
+  39   return this.prisma.order.findUnique({
+→ 41     where: { id },
+  42   });
+Unique constraint failed on the fields: (`email`)
+    at RequestHandler.handleRequestError (/app/node_modules/@prisma/client/runtime/library.js:123:6877)
+    at async OrdersRepository.findById (/app/dist/orders/orders.repository.js:41:20)
+    at async OrdersService.get (/app/dist/orders/orders.service.js:20:17)

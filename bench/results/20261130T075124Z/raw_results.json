@@ -1,0 +1,43 @@
+[
+  {
+    "scenario_id": "nest-null-deref-orders",
+    "app": "nest-demo",
+    "split": "train",
+    "fault_type": "null_deref",
+    "scenario_type": "plain_fault",
+    "difficulty": "easy",
+    "expected_detection": true,
+    "expected_action": "code_change",
+    "culprit_commit_sha": "60f3861709ab3a57102facb5f036431fb1421934",
+    "head_sha": "60f3861709ab3a57102facb5f036431fb1421934",
+    "detected": true,
+    "incident_id": "a8630872-1ad5-42a5-99cf-36b9dcc5a8c2",
+    "detection_latency_s": 60.467318,
+    "suspects": [
+      {
+        "sha": "60f3861709ab3a57102facb5f036431fb1421934",
+        "score": 30,
+        "author": "OpsIntel Bench",
+        "reason": "Latest commit in release (fallback candidate)",
+        "message": "feat(orders): include order notes in detail response",
+        "matchedFiles": []
+      }
+    ],
+    "baseline_traffic": {
+      "sent": 245,
+      "ok": 231,
+      "status_4xx": 14,
+      "status_5xx": 0,
+      "conn_err": 0
+    },
+    "post_traffic": {
+      "sent": 317,
+      "ok": 260,
+      "status_4xx": 31,
+      "status_5xx": 26,
+      "conn_err": 0
+    },
+    "deploy_at": "2026-11-30T07:56:35.370682+00:00",
+    "completed_at": "2026-11-30T07:57:38.365048+00:00"
+  }
+]

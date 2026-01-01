@@ -7,6 +7,8 @@ import { NOTIFICATIONS_QUEUE } from '../notifications/notifications.constants';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsModule } from '../projects/projects.module';
 import { ErrorGroupingService } from './analyzer/error-grouping.service';
+import { DetectionOrchestratorService } from './detection/detection-orchestrator.service';
+import { DetectorConfigService } from './detection/detector-config.service';
 import { StatisticalDetectorService } from './analyzer/statistical-detector.service';
 import { NaiveSuspectRankingService } from './analyzer/suspect-ranking.service';
 import { IncidentCheck } from './entities/incident-check.entity';
@@ -42,6 +44,8 @@ import { PrometheusClientService } from './telemetry/prometheus-client.service';
     LokiClientService,
     PrometheusClientService,
     ErrorGroupingService,
+    DetectionOrchestratorService,
+    DetectorConfigService,
     StatisticalDetectorService,
     NaiveSuspectRankingService,
   ],

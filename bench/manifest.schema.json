@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsIntel-Bench Dataset Manifest",
+  "type": "object",
+  "required": ["schema_version", "dataset_version", "apps", "scenarios"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "dataset_version": { "type": "string", "minLength": 1 },
+    "apps": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "stack",
+          "split",
+          "repo_path",
+          "github_repo_id",
+          "github_repo_full_name",
+          "port",
+          "loki_labels",
+          "prometheus_job",
+          "base_commit_count"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "stack": { "type": "string", "enum": ["nestjs", "fastapi"] },
+          "split": { "type": "string", "enum": ["train", "test"] },
+          "repo_path": { "type": "string" },
+          "github_repo_id": { "type": "string" },
+          "github_repo_full_name": { "type": "string" },
+          "port": { "type": "integer", "minimum": 1 },
+          "loki_labels": { "type": "object", "additionalProperties": { "type": "string" } },
+          "prometheus_job": { "type": "string" },
+          "base_commit_count": { "type": "integer", "minimum": 30, "maximum": 50 }
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "app",
+          "split",
+          "base_commit",
+          "fault_type",
+          "scenario_type",
+          "culprit_commit_sha",
+          "files_changed",
+          "lines_changed",
+          "expected_detection",
+          "expected_action",
+          "difficulty",
+          "tags",
+          "notes"
+        ],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "app": { "type": "string" },
+          "split": { "type": "string", "enum": ["train", "test"] },
+          "base_commit": { "type": "string" },
+          "fault_type": {
+            "type": "string",
+            "enum": [
+              "unhandled_exception",
+              "null_deref",
+              "config_env_error",
+              "bad_dependency_bump",
+              "latency_regression",
+              "memory_leak",
+              "migration_break",
+              "silent_wrong_output",
+              "none",
+              "infrastructure"
+            ]
+          },
+          "scenario_type": {
+            "type": "string",
+            "enum": ["plain_fault", "decoy", "multi_suspect", "infrastructure"]
+          },
+          "recipe_id": { "type": ["string", "null"] },
+          "params": { "type": "object" },
+          "extra_commits": { "type": "integer", "minimum": 0 },
+          "near_miss_files": { "type": "array", "items": { "type": "string" } },
+          "infra_fault": { "type": ["string", "null"] },
+          "culprit_commit_sha": { "type": ["string", "null"] },
+          "files_changed": { "type": "array", "items": { "type": "string" } },
+          "lines_changed": {
+            "type": "object",
+            "additionalProperties": { "type": "array", "items": { "type": "integer" } }
+          },
+          "expected_detection": { "type": "boolean" },
+          "expected_action": {
+            "type": "string",
+            "enum": ["code_change", "not_code_change", "none"]
+          },
+          "difficulty": { "type": "string", "enum": ["easy", "medium", "hard"] },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}

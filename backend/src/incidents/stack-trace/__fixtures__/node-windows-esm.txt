@@ -1,0 +1,8 @@
+ReferenceError: config is not defined
+    at loadSettings (file:///D:/opsintel/bench/demo-apps/nest-demo/src/config/settings.ts:14:9)
+    at new SettingsService (D:\opsintel\bench\demo-apps\nest-demo\src\config\settings.service.ts:22:5)
+    at Object.<anonymous> (D:\opsintel\bench\demo-apps\nest-demo\src\main.ts:9:1)
+    at Module._compile (node:internal/modules/cjs/loader:1254:14)
+    at ModuleJob.run (node:internal/modules/esm/module_job:217:25)
+    at async Promise.all (index 0)
+    at node:internal/main/run_main_module:23:47

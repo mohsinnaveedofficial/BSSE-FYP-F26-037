@@ -1,9 +1,9 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import {
-  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleInit,
   Optional,
 } from '@nestjs/common';
 import {
@@ -14,33 +14,48 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
-import { In, LessThan, MoreThan, Not, Repository } from 'typeorm';
+import { In, MoreThan, Not, Repository } from 'typeorm';
 import { Commit } from '../github/entities/commit.entity';
 import { Release } from '../github/entities/release.entity';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsService } from '../projects/projects.service';
 import {
   DEFAULT_COOLDOWN_MINUTES,
-  DEFAULT_INITIAL_CHECK_DELAY_MS,
   DEFAULT_INITIAL_WINDOW_MINUTES,
-  DEFAULT_LONG_CHECK_DELAY_MS,
-  DEFAULT_LONG_WINDOW_MINUTES,
   INCIDENT_DETECTION_QUEUE,
+  INCIDENT_JOB_CHECK_RELEASE,
+  INCIDENT_JOB_MONITOR_SWEEP,
+  MONITOR_CHECK_WINDOW,
 } from './incidents.constants';
 import { Incident, IncidentEvidence } from './entities/incident.entity';
 import { IncidentCheck } from './entities/incident-check.entity';
 import { IncidentTimelineEvent } from './entities/incident-timeline-event.entity';
 import { IncidentState } from './enums/incident-state.enum';
-import { IncidentSeverity } from './enums/incident-severity.enum';
-import { LokiClientService } from './telemetry/loki-client.service';
-import { PrometheusClientService } from './telemetry/prometheus-client.service';
-import { ErrorGroupingService } from './analyzer/error-grouping.service';
-import { StatisticalDetectorService } from './analyzer/statistical-detector.service';
 import { NaiveSuspectRankingService } from './analyzer/suspect-ranking.service';
 import { assertValidTransition } from './state-machine/incident-state-machine';
+import {
+  DetectionOrchestratorService,
+  DetectionOutcome,
+} from './detection/detection-orchestrator.service';
+import { DetectorConfigService } from './detection/detector-config.service';
+import {
+  DetectionMode,
+  ReleaseCorrelation,
+  SignalName,
+} from './detection/detection.types';
+
+export interface DetectionCheckResult {
+  status: 'SUCCESS' | 'ERROR' | 'SKIPPED';
+  incidentCreated: boolean;
+  incidentId?: string | null;
+  reason?: string;
+}
+
+/** Compact per-tick history kept on the monitor row for threshold tuning. */
+const MONITOR_HISTORY_LIMIT = 50;
 
 @Injectable()
-export class IncidentsService {
+export class IncidentsService implements OnModuleInit {
   private readonly logger = new Logger(IncidentsService.name);
 
   constructor(
@@ -54,42 +69,85 @@ export class IncidentsService {
     private readonly releasesRepository: Repository<Release>,
     @InjectRepository(Commit)
     private readonly commitsRepository: Repository<Commit>,
+    @InjectRepository(Project)
+    private readonly projectsRepository: Repository<Project>,
     @InjectQueue(INCIDENT_DETECTION_QUEUE)
     private readonly incidentQueue: Queue,
-    private readonly lokiClient: LokiClientService,
-    private readonly prometheusClient: PrometheusClientService,
-    private readonly errorGrouping: ErrorGroupingService,
-    private readonly statisticalDetector: StatisticalDetectorService,
+    private readonly detection: DetectionOrchestratorService,
+    private readonly detectorConfig: DetectorConfigService,
     private readonly suspectRanker: NaiveSuspectRankingService,
     private readonly projectsService: ProjectsService,
     private readonly configService: ConfigService,
     @Optional()
     @InjectQueue(NOTIFICATIONS_QUEUE)
     private readonly notificationsQueue?: Queue,
-  ) {}
+  ) { }
+
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.scheduleMonitoring();
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Could not schedule ongoing monitoring: ${msg}`);
+    }
+  }
 
   /**
-   * Schedule automatic delayed detection checks when a release succeeds.
+   * Register the repeating monitor sweep (only when DETECTOR_MONITOR_ENABLED
+   * is true). The sweep visits every project and runs the same detector on a
+   * sliding window, independent of any release.
+   */
+  async scheduleMonitoring(): Promise<void> {
+    const { config } = this.detectorConfig.forProject({ id: '*' });
+    if (!config.monitor.enabled) {
+      return;
+    }
+    const every = Math.max(1, config.monitor.intervalMinutes) * 60 * 1000;
+    const queue = this.incidentQueue as unknown as {
+      upsertJobScheduler?: (
+        id: string,
+        repeat: { every: number },
+        template: { name: string; data: unknown; opts: unknown },
+      ) => Promise<unknown>;
+    };
+    if (typeof queue.upsertJobScheduler === 'function') {
+      await queue.upsertJobScheduler(
+        INCIDENT_JOB_MONITOR_SWEEP,
+        { every },
+        {
+          name: INCIDENT_JOB_MONITOR_SWEEP,
+          data: {},
+          opts: { removeOnComplete: true, removeOnFail: true },
+        },
+      );
+    }
+  }
+
+  /**
+   * Schedule automatic delayed detection checks when a release succeeds:
+   * a fast check and a slow check, by default 3 and 15 minutes after deploy.
    */
   async scheduleChecks(release: Release): Promise<void> {
-    const initialDelay =
-      this.configService.get<number>('INCIDENT_INITIAL_DELAY_MS') ??
-      DEFAULT_INITIAL_CHECK_DELAY_MS;
-    const longDelay =
-      this.configService.get<number>('INCIDENT_LONG_DELAY_MS') ??
-      DEFAULT_LONG_CHECK_DELAY_MS;
-
-    const initialWindow =
-      this.configService.get<number>('INCIDENT_INITIAL_WINDOW_MINUTES') ??
-      DEFAULT_INITIAL_WINDOW_MINUTES;
-    const longWindow =
-      this.configService.get<number>('INCIDENT_LONG_WINDOW_MINUTES') ??
-      DEFAULT_LONG_WINDOW_MINUTES;
+    const { config } = this.detectorConfig.forProject({
+      id: release.projectId,
+      githubRepoFullName: release.project?.githubRepoFullName,
+    });
+    const lagMs = config.windows.ingestionLagSeconds * 1000;
+    const initialWindow = config.windows.fastMinutes;
+    const longWindow = config.windows.slowMinutes;
+    const initialDelay = this.getNumberConfig(
+      'INCIDENT_INITIAL_DELAY_MS',
+      initialWindow * 60 * 1000 + lagMs,
+    );
+    const longDelay = this.getNumberConfig(
+      'INCIDENT_LONG_DELAY_MS',
+      longWindow * 60 * 1000 + lagMs,
+    );
 
     try {
-      // 1. Initial check (default 3m delay)
+      // 1. Fast check: catches crashes and sharp regressions.
       await this.incidentQueue.add(
-        'check-release',
+        INCIDENT_JOB_CHECK_RELEASE,
         { releaseId: release.id, windowMinutes: initialWindow },
         {
           jobId: `${release.id}:window:${initialWindow}`,
@@ -99,9 +157,9 @@ export class IncidentsService {
         },
       );
 
-      // 2. Longer check to catch slow-burn failures (default 10m delay)
+      // 2. Slow check: confirms weak signals and catches slow burns.
       await this.incidentQueue.add(
-        'check-release',
+        INCIDENT_JOB_CHECK_RELEASE,
         { releaseId: release.id, windowMinutes: longWindow },
         {
           jobId: `${release.id}:window:${longWindow}`,
@@ -122,18 +180,16 @@ export class IncidentsService {
   }
 
   /**
-   * Main detection run for a release and given time window.
+   * Main detection run for a release and a post-deploy window.
+   *
+   * The post window is [deploy, deploy + windowMinutes], ending earlier if the
+   * check runs early, so repeating a finished check evaluates identical data.
    */
   async runDetectionCheck(
     releaseId: string,
     windowMinutes = DEFAULT_INITIAL_WINDOW_MINUTES,
     manual = false,
-  ): Promise<{
-    status: 'SUCCESS' | 'ERROR' | 'SKIPPED';
-    incidentCreated: boolean;
-    incidentId?: string | null;
-    reason?: string;
-  }> {
+  ): Promise<DetectionCheckResult> {
     // ── Idempotency Check Record ─────────────────────────────────────────────
     let check = await this.checksRepository.findOne({
       where: { releaseId, windowMinutes },
@@ -178,69 +234,53 @@ export class IncidentsService {
     }
 
     const project = release.project;
+    const { config } = this.detectorConfig.forProject(project);
 
-    // ── Define pre-deploy baseline and post-deploy windows ───────────────────
+    // ── Windows ──────────────────────────────────────────────────────────────
     const now = new Date();
     const deployedAt = release.statusOccurredAt ?? release.createdAt;
+    const lagMs = config.windows.ingestionLagSeconds * 1000;
+    const nominalEnd = deployedAt.getTime() + windowMinutes * 60 * 1000;
+    const postEnd = new Date(Math.min(now.getTime() - lagMs, nominalEnd));
+    const postStart = deployedAt;
+    const mode: DetectionMode =
+      windowMinutes === config.windows.fastMinutes
+        ? 'RELEASE_FAST'
+        : windowMinutes === config.windows.slowMinutes
+          ? 'RELEASE_SLOW'
+          : 'RELEASE_CUSTOM';
 
-    // Post-deploy window: [deployedAt, deployedAt + windowMinutes] or [now - windowMinutes, now]
-    const postDeployEnd = now;
-    const postDeployStart = new Date(
-      postDeployEnd.getTime() - windowMinutes * 60 * 1000,
+    const previousPending = await this.loadPreviousPending(
+      releaseId,
+      windowMinutes,
+      config.windows.fastMinutes,
     );
 
-    // Pre-deploy baseline window: identical duration immediately before deploy
-    const baselineEnd = deployedAt;
-    const baselineStart = new Date(
-      baselineEnd.getTime() - windowMinutes * 60 * 1000,
-    );
-
-    // ── Query Telemetry (Loki & Prometheus) with error handling ──────────────
-    let baselineLogs: any[] = [];
-    let postDeployLogs: any[] = [];
-    let baseline5xxRate = 0;
-    let postDeploy5xxRate = 0;
-    let postDeployTraffic = 0;
-    let lokiQueryStr = '';
-    let promQueryStr = '';
-
+    // ── Telemetry, fingerprints, statistical decision ───────────────────────
+    let outcome: DetectionOutcome;
     try {
-      lokiQueryStr = this.lokiClient.buildLogQuery(project.lokiLabels, true);
-      promQueryStr = this.prometheusClient.build5xxRateQuery(
-        project.prometheusJob,
-        windowMinutes,
-      );
-      const promTrafficQuery = this.prometheusClient.buildTotalIncreaseQuery(
-        project.prometheusJob,
-        windowMinutes,
-      );
-
-      const [bLogs, pLogs, bRate, pRate, traffic] = await Promise.all([
-        this.lokiClient.queryRange(lokiQueryStr, baselineStart, baselineEnd),
-        this.lokiClient.queryRange(lokiQueryStr, postDeployStart, postDeployEnd),
-        this.prometheusClient.queryScalar(
-          this.prometheusClient.build5xxRateQuery(
-            project.prometheusJob,
-            windowMinutes,
+      outcome = await this.detection.run({
+        project,
+        release: {
+          id: release.id,
+          sha: release.sha,
+          ref: release.ref,
+          description: release.description,
+          deployedAt,
+        },
+        mode,
+        postStart,
+        postEnd,
+        previousPending,
+        releaseCorrelation: {
+          kind: 'RELEASE',
+          releaseId: release.id,
+          minutesSinceDeploy: Math.max(
+            0,
+            (postEnd.getTime() - deployedAt.getTime()) / 60000,
           ),
-          baselineEnd,
-        ),
-        this.prometheusClient.queryScalar(
-          this.prometheusClient.build5xxRateQuery(
-            project.prometheusJob,
-            windowMinutes,
-          ),
-          postDeployEnd,
-        ),
-        this.prometheusClient.queryScalar(promTrafficQuery, postDeployEnd),
-      ]);
-
-      baselineLogs = bLogs;
-      postDeployLogs = pLogs;
-      baseline5xxRate = bRate ?? 0;
-      postDeploy5xxRate = pRate ?? 0;
-      // If Prometheus request count is zero/null, estimate traffic from log count
-      postDeployTraffic = traffic ?? postDeployLogs.length;
+        },
+      });
     } catch (telemetryError) {
       const errorMsg =
         telemetryError instanceof Error
@@ -261,53 +301,41 @@ export class IncidentsService {
       };
     }
 
-    // ── Error Grouping & Fingerprinting ─────────────────────────────────────
-    const errorGroups = this.errorGrouping.groupErrors(
-      postDeployLogs,
-      baselineLogs,
-    );
-    const hasNewFingerprint = errorGroups.some((g) => g.isNew && g.count >= 2);
-    const topFingerprints = errorGroups.slice(0, 5).map((g) => g.fingerprint);
-
-    // ── Statistical Detection ───────────────────────────────────────────────
-    const evalResult = this.statisticalDetector.evaluate({
-      baselineErrorLogs: baselineLogs.length,
-      postDeployErrorLogs: postDeployLogs.length,
-      baseline5xxRate,
-      postDeploy5xxRate,
-      postDeployTraffic,
-      hasNewFingerprint,
-    });
+    const { decision } = outcome.record;
 
     // ── Auto-Resolve Check ──────────────────────────────────────────────────
-    // If the error rate has returned to normal or is 0, auto-resolve any active incident
-    await this.checkAutoResolve(project.id, evalResult.isIncident, release.id);
+    // A pending (unconfirmed) signal still counts as "not recovered".
+    const stillDegraded =
+      decision.fired || decision.signals.some((s) => s.status === 'FIRING');
+    await this.checkAutoResolve(project.id, stillDegraded, release.id);
 
-    // ── Record Check Result ─────────────────────────────────────────────────
+    // ── Record Check Result (fired or not, with near misses) ────────────────
     check.summary = {
-      isIncident: evalResult.isIncident,
-      reason: evalResult.reason,
-      baselineErrorLogs: baselineLogs.length,
-      postDeployErrorLogs: postDeployLogs.length,
-      postDeploy5xxRate,
-      traffic: postDeployTraffic,
-    };
+      isIncident: decision.fired,
+      reason: decision.reason,
+      baselineErrorLogs: outcome.legacy.baselineErrorLogs,
+      postDeployErrorLogs: outcome.legacy.postErrorLogs,
+      postDeploy5xxRate: outcome.legacy.post5xxShare,
+      traffic: outcome.legacy.traffic,
+      detection: outcome.record,
+    } as unknown as Record<string, unknown>;
 
-    if (!evalResult.isIncident) {
+    if (!decision.fired) {
       check.status = 'SUCCESS';
       check.incidentCreated = false;
       await this.checksRepository.save(check);
       return {
         status: 'SUCCESS',
         incidentCreated: false,
-        reason: evalResult.reason,
+        reason: decision.reason,
       };
     }
 
     // ── Cooldown Guard ──────────────────────────────────────────────────────
-    const cooldownMinutes =
-      this.configService.get<number>('DETECTOR_COOLDOWN_MINUTES') ??
-      DEFAULT_COOLDOWN_MINUTES;
+    const cooldownMinutes = this.getNumberConfig(
+      'DETECTOR_COOLDOWN_MINUTES',
+      DEFAULT_COOLDOWN_MINUTES,
+    );
     const cooldownTime = new Date(Date.now() - cooldownMinutes * 60 * 1000);
 
     const existingIncident = await this.incidentsRepository.findOne({
@@ -348,56 +376,372 @@ export class IncidentsService {
       }
     }
 
+    const saved = await this.createIncident(project, release, outcome, now);
+
+    check.status = 'SUCCESS';
+    check.incidentCreated = true;
+    check.incidentId = saved.id;
+    await this.checksRepository.save(check);
+
+    return {
+      status: 'SUCCESS',
+      incidentCreated: true,
+      incidentId: saved.id,
+      reason: decision.reason,
+    };
+  }
+
+  /**
+   * Ongoing monitoring for one project, independent of releases. Evaluates a
+   * sliding window against the window before it and the same clock window on
+   * previous days. An incident found here carries releaseCorrelation NONE
+   * unless a release landed within the correlation look-back.
+   *
+   * The Incident and IncidentCheck tables both require a release, and this
+   * change adds no migration, so monitor results are anchored to the project's
+   * latest successful release. The anchor never implies correlation: read
+   * evidence.releaseCorrelation.kind.
+   */
+  async runMonitorCheck(
+    projectId: string,
+    manual = false,
+    now: Date = new Date(),
+  ): Promise<DetectionCheckResult> {
+    const project = await this.projectsRepository.findOne({
+      where: { id: projectId },
+    });
+    if (!project) {
+      return {
+        status: 'SKIPPED',
+        incidentCreated: false,
+        reason: `Project ${projectId} not found`,
+      };
+    }
+    const { config } = this.detectorConfig.forProject(project);
+    if (!config.monitor.enabled && !manual) {
+      return {
+        status: 'SKIPPED',
+        incidentCreated: false,
+        reason: 'Monitoring disabled for this project',
+      };
+    }
+
+    const anchor = await this.releasesRepository.findOne({
+      where: { projectId, status: 'success' },
+      order: { statusOccurredAt: 'DESC' },
+    });
+    if (!anchor) {
+      return {
+        status: 'SKIPPED',
+        incidentCreated: false,
+        reason: 'No successful release to anchor monitor results to',
+      };
+    }
+
+    const intervalMs = Math.max(1, config.monitor.intervalMinutes) * 60 * 1000;
+    const tick = Math.floor(now.getTime() / intervalMs);
+
+    let row = await this.checksRepository.findOne({
+      where: { releaseId: anchor.id, windowMinutes: MONITOR_CHECK_WINDOW },
+    });
+    const state = (row?.summary ?? {}) as {
+      lastTick?: number;
+      pending?: SignalName[];
+      history?: unknown[];
+    };
+    if (row && state.lastTick === tick && !manual) {
+      return {
+        status: 'SKIPPED',
+        incidentCreated: row.incidentCreated,
+        incidentId: row.incidentId,
+        reason: 'Monitor tick already evaluated',
+      };
+    }
+    if (!row) {
+      row = this.checksRepository.create({
+        releaseId: anchor.id,
+        windowMinutes: MONITOR_CHECK_WINDOW,
+        status: 'PENDING',
+        incidentCreated: false,
+        incidentId: null,
+        errorMessage: null,
+        summary: null,
+      });
+    }
+
+    const lagMs = config.windows.ingestionLagSeconds * 1000;
+    const postEnd = new Date(now.getTime() - lagMs);
+    const postStart = new Date(
+      postEnd.getTime() - config.monitor.windowMinutes * 60 * 1000,
+    );
+    const deployedAt = anchor.statusOccurredAt ?? anchor.createdAt;
+    const minutesSinceDeploy = (postEnd.getTime() - deployedAt.getTime()) / 60000;
+    const correlated =
+      minutesSinceDeploy <= config.monitor.correlationLookbackMinutes;
+    const releaseCorrelation: ReleaseCorrelation = correlated
+      ? { kind: 'RECENT_RELEASE', releaseId: anchor.id, minutesSinceDeploy }
+      : {
+        kind: 'NONE',
+        lastReleaseId: anchor.id,
+        minutesSinceDeploy,
+      };
+
+    let outcome: DetectionOutcome;
+    try {
+      outcome = await this.detection.run({
+        project,
+        release: correlated
+          ? {
+            id: anchor.id,
+            sha: anchor.sha,
+            ref: anchor.ref,
+            description: anchor.description,
+            deployedAt,
+          }
+          : null,
+        mode: 'MONITOR',
+        postStart,
+        postEnd,
+        previousPending: state.pending ?? [],
+        releaseCorrelation,
+      });
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      row.status = 'ERROR';
+      row.errorMessage = `Telemetry query failed: ${msg}`;
+      await this.checksRepository.save(row);
+      return { status: 'ERROR', incidentCreated: false, reason: row.errorMessage };
+    }
+
+    const { decision } = outcome.record;
+    const history = [
+      ...(state.history ?? []),
+      {
+        at: outcome.record.evaluatedAt,
+        fired: decision.fired,
+        path: decision.path,
+        severity: decision.severity,
+        signals: decision.signals.map((s) => ({
+          signal: s.signal,
+          status: s.status,
+          p: s.pValue,
+          adjP: s.adjustedPValue,
+          ratio: s.ratio,
+          blockedBy: s.blockedBy,
+        })),
+        nearMisses: decision.nearMisses,
+      },
+    ].slice(-MONITOR_HISTORY_LIMIT);
+
+    row.status = 'SUCCESS';
+    row.errorMessage = null;
+    row.summary = {
+      isIncident: decision.fired,
+      reason: decision.reason,
+      lastTick: tick,
+      pending: decision.confirmation.pending,
+      history,
+      detection: outcome.record,
+    } as unknown as Record<string, unknown>;
+
+    if (!decision.fired) {
+      await this.checksRepository.save(row);
+      return { status: 'SUCCESS', incidentCreated: false, reason: decision.reason };
+    }
+
+    // One active incident per project, and the same cooldown as release checks.
+    const cooldownMinutes = this.getNumberConfig(
+      'DETECTOR_COOLDOWN_MINUTES',
+      DEFAULT_COOLDOWN_MINUTES,
+    );
+    const existing = await this.incidentsRepository.findOne({
+      where: {
+        projectId,
+        state: Not(In([IncidentState.RESOLVED, IncidentState.DISMISSED])),
+      },
+      order: { detectedAt: 'DESC' },
+    });
+    if (
+      existing &&
+      (existing.releaseId === anchor.id ||
+        existing.detectedAt > new Date(now.getTime() - cooldownMinutes * 60 * 1000))
+    ) {
+      row.incidentId = existing.id;
+      await this.checksRepository.save(row);
+      return {
+        status: 'SUCCESS',
+        incidentCreated: false,
+        incidentId: existing.id,
+        reason: 'An active or recent incident already covers this project',
+      };
+    }
+
+    const saved = await this.createIncident(project, anchor, outcome, now);
+    row.incidentCreated = true;
+    row.incidentId = saved.id;
+    await this.checksRepository.save(row);
+    return {
+      status: 'SUCCESS',
+      incidentCreated: true,
+      incidentId: saved.id,
+      reason: decision.reason,
+    };
+  }
+
+  /** Run the monitor for every project that has telemetry configured. */
+  async runMonitorSweep(now: Date = new Date()): Promise<{
+    checked: number;
+    incidents: number;
+    errors: number;
+  }> {
+    const projects = await this.projectsRepository.find();
+    let checked = 0;
+    let incidents = 0;
+    let errors = 0;
+    for (const project of projects) {
+      if (!project.lokiLabels && !project.prometheusJob) continue;
+      try {
+        const result = await this.runMonitorCheck(project.id, false, now);
+        if (result.status === 'SKIPPED') continue;
+        checked += 1;
+        if (result.status === 'ERROR') errors += 1;
+        if (result.incidentCreated) incidents += 1;
+      } catch (error) {
+        errors += 1;
+        const msg = error instanceof Error ? error.message : String(error);
+        this.logger.error(`Monitor check failed for project ${project.id}: ${msg}`);
+      }
+    }
+    return { checked, incidents, errors };
+  }
+
+  /**
+   * Stored detection decisions for a project, newest first. Includes checks
+   * that did not fire, so a dashboard can show why OpsIntel stayed quiet.
+   */
+  async listChecksForProject(
+    projectId: string,
+    userId: string,
+    perPage = 30,
+  ): Promise<IncidentCheck[]> {
+    await this.projectsService.findOne(projectId, userId);
+    const releases = await this.releasesRepository.find({
+      where: { projectId },
+      select: { id: true },
+      order: { statusOccurredAt: 'DESC' },
+      take: 50,
+    });
+    if (!releases.length) {
+      return [];
+    }
+    return this.checksRepository.find({
+      where: { releaseId: In(releases.map((r) => r.id)) },
+      order: { createdAt: 'DESC' },
+      take: perPage,
+    });
+  }
+
+  /** Signals left pending by the fast check, read by the slow check. */
+  private async loadPreviousPending(
+    releaseId: string,
+    windowMinutes: number,
+    fastMinutes: number,
+  ): Promise<SignalName[]> {
+    if (windowMinutes <= fastMinutes) {
+      return [];
+    }
+    const previous = await this.checksRepository.findOne({
+      where: { releaseId, windowMinutes: fastMinutes },
+    });
+    const detection = (
+      previous?.summary as {
+        detection?: {
+          decision?: { confirmation?: { pending?: SignalName[] } };
+        };
+      } | null
+    )?.detection;
+    return detection?.decision?.confirmation?.pending ?? [];
+  }
+
+  /** Persist the incident, its timeline, suspects and notification. */
+  private async createIncident(
+    project: Project,
+    release: Release,
+    outcome: DetectionOutcome,
+    now: Date,
+  ): Promise<Incident> {
+    const { record, errorGroups } = outcome;
+    const { decision } = record;
+    const topFingerprints = errorGroups.slice(0, 5).map((g) => g.fingerprint);
+
     // ── Suspect Ranking ─────────────────────────────────────────────────────
     const candidateCommits = await this.findCommitsForRelease(release);
     const topFrames = errorGroups
       .map((g) => g.topFrame)
       .filter((f): f is NonNullable<typeof f> => Boolean(f));
 
-    const suspects = await this.suspectRanker.rank(
-      candidateCommits,
-      topFrames,
-    );
+    const suspects = await this.suspectRanker.rank(candidateCommits, topFrames);
 
     // ── Create Incident & State Transitions ─────────────────────────────────
+    const errorLogs = decision.signals.find((s) => s.signal === 'errorLogs');
+    const http = decision.signals.find((s) => s.signal === 'http5xx');
+    const httpComparison = http?.comparisons.find(
+      (c) => c.baseline === http.chosenBaseline,
+    );
+    const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
+
     const evidence: IncidentEvidence = {
       signals: {
         errorLogs: {
-          baselineCount: baselineLogs.length,
-          postDeployCount: postDeployLogs.length,
-          ratio: evalResult.rateRatio,
+          baselineCount: outcome.legacy.baselineErrorLogs,
+          postDeployCount: outcome.legacy.postErrorLogs,
+          ratio: errorLogs?.ratio ?? 1,
         },
         metrics5xx: {
-          baselineRate: baseline5xxRate,
-          postDeployRate: postDeploy5xxRate,
-          totalTraffic: postDeployTraffic,
+          baselineRate: num(httpComparison?.observed.baselineShare),
+          postDeployRate: num(httpComparison?.observed.postShare),
+          totalTraffic: outcome.legacy.traffic ?? 0,
         },
       },
       windows: {
-        baseline: {
-          start: baselineStart.toISOString(),
-          end: baselineEnd.toISOString(),
-        },
+        baseline: record.windows.baselines[0]
+          ? {
+            start: record.windows.baselines[0].start,
+            end: record.windows.baselines[0].end,
+          }
+          : { start: record.windows.post.start, end: record.windows.post.start },
         postDeploy: {
-          start: postDeployStart.toISOString(),
-          end: postDeployEnd.toISOString(),
+          start: record.windows.post.start,
+          end: record.windows.post.end,
         },
       },
       queries: {
-        loki: lokiQueryStr,
-        prometheus: promQueryStr,
+        loki: record.queries.find((q) => q.name === 'errorLogs.count')?.query,
+        prometheus: record.queries.find((q) => q.name === 'http.errors5xx')
+          ?.query,
       },
-      pValue: evalResult.pValue,
-      confidence: evalResult.confidence,
-      reason: evalResult.reason,
+      pValue: errorLogs?.pValue ?? http?.pValue ?? undefined,
+      confidence:
+        errorLogs?.pValue !== null && errorLogs?.pValue !== undefined
+          ? Math.max(0, Math.min(1, 1 - errorLogs.pValue))
+          : undefined,
+      reason: decision.reason,
+      detection: record,
+      causeHints: record.causeHints,
+      releaseCorrelation: record.releaseCorrelation,
     };
+
+    const noCorrelation = record.releaseCorrelation.kind === 'NONE';
+    const title = noCorrelation
+      ? `Degradation detected with no release correlation: ${decision.reason.slice(0, 100)}`
+      : `Degradation detected after release ${release.sha.slice(0, 7)}: ${decision.reason.slice(0, 100)}`;
 
     const incident = this.incidentsRepository.create({
       projectId: project.id,
       releaseId: release.id,
-      title: `Degradation detected after release ${release.sha.slice(0, 7)}: ${evalResult.reason.slice(0, 100)}`,
+      title,
       state: IncidentState.DETECTED,
-      severity: evalResult.severity,
+      severity: decision.severity,
       fingerprints: topFingerprints,
       errorGroups: errorGroups.slice(0, 5),
       suspects,
@@ -415,6 +759,7 @@ export class IncidentsService {
       IncidentState.DETECTED,
       'Incident flagged by automated statistical detector',
       'system',
+      { path: decision.path, mode: record.mode },
     );
 
     // Transition: DETECTED -> ANALYZING
@@ -448,18 +793,7 @@ export class IncidentsService {
         savedIncident.id,
       );
     }
-
-    check.status = 'SUCCESS';
-    check.incidentCreated = true;
-    check.incidentId = savedIncident.id;
-    await this.checksRepository.save(check);
-
-    return {
-      status: 'SUCCESS',
-      incidentCreated: true,
-      incidentId: savedIncident.id,
-      reason: evalResult.reason,
-    };
+    return savedIncident;
   }
 
   /**
@@ -661,6 +995,15 @@ export class IncidentsService {
       metadata,
     });
     return this.timelineRepository.save(event);
+  }
+
+  private getNumberConfig(key: string, fallback: number): number {
+    const raw = this.configService.get<string | number>(key);
+    if (raw === undefined || raw === null || raw === '') {
+      return fallback;
+    }
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : fallback;
   }
 
   /**

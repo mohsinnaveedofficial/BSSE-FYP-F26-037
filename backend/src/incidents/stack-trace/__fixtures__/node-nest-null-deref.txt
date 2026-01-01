@@ -1,0 +1,11 @@
+TypeError: Cannot read properties of null (reading 'notes')
+    at OrdersController.findOne (/app/dist/orders/orders.controller.js:32:35)
+    at /app/node_modules/@nestjs/core/router/router-execution-context.js:38:29
+    at /app/node_modules/@nestjs/core/router/router-execution-context.js:46:28
+    at /app/node_modules/@nestjs/core/router/router-proxy.js:9:17
+    at Layer.handle [as handle_request] (/app/node_modules/express/lib/router/layer.js:95:5)
+    at next (/app/node_modules/express/lib/router/route.js:149:13)
+    at Route.dispatch (/app/node_modules/express/lib/router/route.js:119:3)
+    at Layer.handle [as handle_request] (/app/node_modules/express/lib/router/layer.js:95:5)
+    at /app/node_modules/express/lib/router/index.js:284:15
+    at Function.process_params (/app/node_modules/express/lib/router/index.js:346:12)
