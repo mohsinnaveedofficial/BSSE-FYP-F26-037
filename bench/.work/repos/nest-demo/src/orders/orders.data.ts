@@ -59,3 +59,5 @@ export function getOrderWithUser(orderId: string) {
   const user = USERS.find((u) => u.id === order.userId) ?? null;
   return { ...order, user };
 }
+
+// Orders o2 and o4 intentionally omit metadata for null-safety testing.
