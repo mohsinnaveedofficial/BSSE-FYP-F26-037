@@ -42,3 +42,5 @@ export class OrdersController {
     return { data: order.items, total: order.items.length };
   }
 }
+
+// OrdersController routes: GET /orders, GET /orders/:id, GET /orders/:id/items
