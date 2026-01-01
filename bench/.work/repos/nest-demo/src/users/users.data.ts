@@ -11,3 +11,5 @@ export const USERS: User[] = [
   { id: 'u3', name: 'Carol Wu',   email: 'carol@example.com', createdAt: '2026-02-10T00:00:00Z' },
   { id: 'u4', name: 'Dan Kim',    email: 'dan@example.com',   createdAt: '2026-03-15T00:00:00Z' },
 ];
+
+// Seeded in-memory users for deterministic demo responses.
