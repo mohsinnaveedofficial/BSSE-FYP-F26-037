@@ -9,3 +9,5 @@ describe('HealthController', () => {
     expect(typeof res.timestamp).toBe('string');
   });
 });
+
+// Additional health check invariants verified in CI.
