@@ -234,3 +234,5 @@ On every push to `main` that touches the demo app, the workflow:
 5. Posts `deployment_status: success` (or `failure`).
 
 OpsIntel's backend receives the resulting `deployment` and `deployment_status` webhooks, creates a `Release` row, and flags it as having a migration if the commit touches `db/migrations/`.
+
+<!-- Benchmark history marker v1.0.2 -->
