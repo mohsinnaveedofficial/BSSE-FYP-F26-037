@@ -11,3 +11,5 @@ export class MetricsController {
     res.end(await registry.metrics());
   }
 }
+
+// Exposes Prometheus scrape endpoint.
