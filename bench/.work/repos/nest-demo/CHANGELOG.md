@@ -17,3 +17,6 @@
 
 ## 1.0.5
 - Minor documentation and helper cleanups.
+
+## 1.1.0
+- Clean baseline ready for benchmark fault injection.
