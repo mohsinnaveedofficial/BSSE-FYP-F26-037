@@ -22,3 +22,4 @@ export class UsersController {
 }
 
 // UsersController routes: GET /users, GET /users/:id
+// End of UsersController
