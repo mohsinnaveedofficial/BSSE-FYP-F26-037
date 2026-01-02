@@ -14,3 +14,6 @@
 
 ## 1.0.4
 - Added order status index and SLO documentation.
+
+## 1.0.5
+- Minor documentation and helper cleanups.
