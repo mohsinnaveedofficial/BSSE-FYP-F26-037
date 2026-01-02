@@ -54,3 +54,5 @@ export class AllExceptionsFilter implements ExceptionFilter {
     });
   }
 }
+
+// Emits structured Pino JSON error logs for Promtail ingestion.
