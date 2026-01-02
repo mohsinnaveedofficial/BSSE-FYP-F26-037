@@ -5,3 +5,6 @@
 
 ## 1.0.1
 - Added baseline migration and health documentation.
+
+## 1.0.2
+- Added order user index migration.
