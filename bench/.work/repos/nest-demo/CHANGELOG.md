@@ -8,3 +8,6 @@
 
 ## 1.0.2
 - Added order user index migration.
+
+## 1.0.3
+- Added order status and user email helpers.
