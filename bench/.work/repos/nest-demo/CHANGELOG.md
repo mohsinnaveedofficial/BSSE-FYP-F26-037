@@ -11,3 +11,6 @@
 
 ## 1.0.3
 - Added order status and user email helpers.
+
+## 1.0.4
+- Added order status index and SLO documentation.
