@@ -29,3 +29,5 @@ describe('OrdersController', () => {
     expect(result.total).toBe(2);
   });
 });
+
+// Covers list, detail, items, and 404 branches.
