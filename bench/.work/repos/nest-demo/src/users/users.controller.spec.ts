@@ -24,3 +24,5 @@ describe('UsersController', () => {
     expect(() => controller.findOne('u-missing')).toThrow(NotFoundException);
   });
 });
+
+// Covers 200 and 404 branches.
