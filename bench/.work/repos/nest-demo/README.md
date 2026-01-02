@@ -236,3 +236,5 @@ On every push to `main` that touches the demo app, the workflow:
 OpsIntel's backend receives the resulting `deployment` and `deployment_status` webhooks, creates a `Release` row, and flags it as having a migration if the commit touches `db/migrations/`.
 
 <!-- Benchmark history marker v1.0.2 -->
+
+<!-- SLO: 99.9% availability, p95 < 200ms -->
