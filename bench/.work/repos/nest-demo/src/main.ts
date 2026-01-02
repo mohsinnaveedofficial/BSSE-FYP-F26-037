@@ -15,3 +15,5 @@ bootstrap().catch((err) => {
   console.error('Fatal startup error', err);
   process.exit(1);
 });
+
+// Binds 0.0.0.0 for container networking.
