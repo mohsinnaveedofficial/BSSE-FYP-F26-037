@@ -114,3 +114,5 @@ function metricsCollectorMiddleware(
 
   next();
 }
+
+// Default buckets tuned for sub-second API latency.
