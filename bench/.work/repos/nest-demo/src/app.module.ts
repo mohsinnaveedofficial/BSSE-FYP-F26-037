@@ -58,3 +58,5 @@ const GIT_SHA = process.env.GIT_SHA ?? 'unknown';
   ],
 })
 export class AppModule {}
+
+// AppModule configures Pino structured logging with version and gitSha.
