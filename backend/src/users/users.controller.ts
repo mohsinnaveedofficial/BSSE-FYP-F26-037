@@ -15,19 +15,19 @@ import { UsersService } from './users.service';
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Roles(Role.OWNER)
+  @Roles(Role.SUPER_ADMIN)
   @Get()
   findAll() {
     return this.usersService.findAll();
   }
 
-  @Roles(Role.OWNER, Role.MEMBER)
+  @Roles(Role.SUPER_ADMIN, Role.ADMIN)
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.findOneOrFail(id);
   }
 
-  @Roles(Role.OWNER)
+  @Roles(Role.SUPER_ADMIN)
   @Patch(':id/role')
   updateRole(
     @Param('id', ParseUUIDPipe) id: string,
@@ -36,3 +36,4 @@ export class UsersController {
     return this.usersService.updateRole(id, dto.role);
   }
 }
+

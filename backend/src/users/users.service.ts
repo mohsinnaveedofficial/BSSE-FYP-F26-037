@@ -19,7 +19,18 @@ export class UsersService {
       email: dto.email.toLowerCase(),
       name: dto.name,
       password: await bcrypt.hash(dto.password, 10),
-      role: count === 0 ? Role.OWNER : Role.MEMBER,
+      role: count === 0 ? Role.SUPER_ADMIN : Role.TEAM_MEMBER,
+    });
+    return this.usersRepository.save(user);
+  }
+
+  async createFromOAuth(data: { email: string; name: string }): Promise<User> {
+    const count = await this.usersRepository.count();
+    const user = this.usersRepository.create({
+      email: data.email.toLowerCase(),
+      name: data.name,
+      password: '',
+      role: count === 0 ? Role.SUPER_ADMIN : Role.TEAM_MEMBER,
     });
     return this.usersRepository.save(user);
   }
@@ -53,4 +64,19 @@ export class UsersService {
     user.role = role;
     return this.usersRepository.save(user);
   }
+
+  async setRefreshToken(id: string, token: string | null): Promise<void> {
+    const hashed = token ? await bcrypt.hash(token, 10) : null;
+    await this.usersRepository.update(id, { hashedRefreshToken: hashed });
+  }
+
+  async validateRefreshToken(id: string, token: string): Promise<User | null> {
+    const user = await this.findById(id);
+    if (!user?.hashedRefreshToken) {
+      return null;
+    }
+    const matches = await bcrypt.compare(token, user.hashedRefreshToken);
+    return matches ? user : null;
+  }
 }
+

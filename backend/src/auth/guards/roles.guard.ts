@@ -9,6 +9,12 @@ import { User } from '../../users/entities/user.entity';
 import { Role } from '../../users/enums/role.enum';
 import { IS_PUBLIC_KEY, ROLES_KEY } from '../auth.constants';
 
+const ROLE_RANK: Record<Role, number> = {
+  [Role.SUPER_ADMIN]: 3,
+  [Role.ADMIN]: 2,
+  [Role.TEAM_MEMBER]: 1,
+};
+
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -31,7 +37,11 @@ export class RolesGuard implements CanActivate {
     }
 
     const { user } = context.switchToHttp().getRequest<{ user?: User }>();
-    if (!user || !requiredRoles.includes(user.role)) {
+
+    const minRequired = Math.min(...requiredRoles.map((r) => ROLE_RANK[r]));
+    const userRank = user ? (ROLE_RANK[user.role] ?? 0) : 0;
+
+    if (!user || userRank < minRequired) {
       throw new ForbiddenException('Insufficient role');
     }
     return true;

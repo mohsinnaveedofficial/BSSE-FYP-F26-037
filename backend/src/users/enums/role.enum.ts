@@ -1,5 +1,5 @@
 export enum Role {
-  OWNER = 'owner',
-  MEMBER = 'member',
-  VIEWER = 'viewer',
+  SUPER_ADMIN = 'super_admin',
+  ADMIN = 'admin',
+  TEAM_MEMBER = 'member',
 }

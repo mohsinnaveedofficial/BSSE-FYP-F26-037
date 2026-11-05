@@ -8,6 +8,8 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { GithubStrategy } from './strategies/github.strategy';
+import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { LocalStrategy } from './strategies/local.strategy';
 
@@ -18,9 +20,9 @@ import { LocalStrategy } from './strategies/local.strategy';
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
-        secret: config.getOrThrow<string>('JWT_SECRET'),
+        secret: config.getOrThrow<string>('JWT_ACCESS_SECRET'),
         signOptions: {
-          expiresIn: (config.get('JWT_EXPIRES_IN') ?? '1d') as `${number}d`,
+          expiresIn: (config.get('JWT_ACCESS_EXPIRES_IN') ?? '15m') as `${number}m`,
         },
       }),
     }),
@@ -30,6 +32,8 @@ import { LocalStrategy } from './strategies/local.strategy';
     AuthService,
     LocalStrategy,
     JwtStrategy,
+    JwtRefreshStrategy,
+    GithubStrategy,
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
@@ -41,3 +45,4 @@ import { LocalStrategy } from './strategies/local.strategy';
   ],
 })
 export class AuthModule {}
+

@@ -23,8 +23,12 @@ export class User {
   @Column()
   name: string;
 
-  @Column({ type: 'varchar', default: Role.MEMBER })
+  @Column({ type: 'varchar', default: Role.TEAM_MEMBER })
   role: Role;
+
+  @Exclude()
+  @Column({ type: 'varchar', nullable: true, default: null })
+  hashedRefreshToken: string | null;
 
   @CreateDateColumn()
   createdAt: Date;
