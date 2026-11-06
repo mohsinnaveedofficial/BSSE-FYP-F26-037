@@ -26,6 +26,9 @@ export class User {
   @Column({ type: 'varchar', default: Role.TEAM_MEMBER })
   role: Role;
 
+  @Column({ type: 'boolean', default: false })
+  isEmailVerified: boolean;
+
   @Exclude()
   @Column({ type: 'varchar', nullable: true, default: null })
   hashedRefreshToken: string | null;

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import { Repository } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User } from './entities/user.entity';
@@ -31,6 +32,7 @@ export class UsersService {
       name: data.name,
       password: '',
       role: count === 0 ? Role.SUPER_ADMIN : Role.TEAM_MEMBER,
+      isEmailVerified: true,
     });
     return this.usersRepository.save(user);
   }
@@ -65,8 +67,27 @@ export class UsersService {
     return this.usersRepository.save(user);
   }
 
+  async markEmailVerified(id: string): Promise<User> {
+    const user = await this.findOneOrFail(id);
+    user.isEmailVerified = true;
+    return this.usersRepository.save(user);
+  }
+
+  async updatePassword(id: string, newPassword: string): Promise<void> {
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.usersRepository.update(id, {
+      password: hashedPassword,
+      hashedRefreshToken: null,
+    });
+  }
+
   async setRefreshToken(id: string, token: string | null): Promise<void> {
-    const hashed = token ? await bcrypt.hash(token, 10) : null;
+    const hashed = token
+      ? await bcrypt.hash(
+          crypto.createHash('sha256').update(token).digest('hex'),
+          10,
+        )
+      : null;
     await this.usersRepository.update(id, { hashedRefreshToken: hashed });
   }
 
@@ -75,8 +96,10 @@ export class UsersService {
     if (!user?.hashedRefreshToken) {
       return null;
     }
-    const matches = await bcrypt.compare(token, user.hashedRefreshToken);
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const matches = await bcrypt.compare(tokenHash, user.hashedRefreshToken);
     return matches ? user : null;
   }
 }
+
 

@@ -14,8 +14,12 @@ import { User } from '../users/entities/user.entity';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Public } from './decorators/public.decorator';
+import { LoginOtpDto } from './dto/login-otp.dto';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SendOtpDto } from './dto/send-otp.dto';
+import { VerifyEmailOtpDto } from './dto/verify-email-otp.dto';
 import { GithubAuthGuard } from './guards/github-auth.guard';
 import { JwtRefreshGuard } from './guards/jwt-refresh.guard';
 import { LocalAuthGuard } from './guards/local-auth.guard';
@@ -26,11 +30,56 @@ export class AuthController {
 
   @Public()
   @Post('register')
-  register(
-    @Body() dto: RegisterDto,
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email-otp')
+  verifyEmailOtp(
+    @Body() dto: VerifyEmailOtpDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    return this.authService.register(dto, res);
+    return this.authService.verifyEmailOtp(dto, res);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('resend-verification-otp')
+  resendVerificationOtp(@Body() dto: SendOtpDto) {
+    return this.authService.resendVerificationOtp(dto.email);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('login-otp/send')
+  sendLoginOtp(@Body() dto: SendOtpDto) {
+    return this.authService.sendLoginOtp(dto.email);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('login-otp/verify')
+  loginWithOtp(
+    @Body() dto: LoginOtpDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.authService.loginWithOtp(dto, res);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('forgot-password')
+  forgotPassword(@Body() dto: SendOtpDto) {
+    return this.authService.forgotPassword(dto.email);
+  }
+
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('reset-password')
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 
   @Public()
@@ -88,4 +137,3 @@ export class AuthController {
     return this.authService.login(req.user, res);
   }
 }
-
