@@ -33,6 +33,10 @@ export class User {
   @Column({ type: 'varchar', nullable: true, default: null })
   hashedRefreshToken: string | null;
 
+  @Exclude()
+  @Column({ type: 'varchar', nullable: true, default: null, select: false })
+  githubAccessTokenEncrypted: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

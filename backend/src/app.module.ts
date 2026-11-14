@@ -1,9 +1,13 @@
+import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { CommonModule } from './common/common.module';
+import { GithubModule } from './github/github.module';
+import { ProjectsModule } from './projects/projects.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -11,6 +15,7 @@ import { UsersModule } from './users/users.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    CommonModule,
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({
@@ -20,12 +25,23 @@ import { UsersModule } from './users/users.module';
         password: config.get<string>('DB_PASSWORD'),
         host: config.get<string>('DB_HOST'),
         database: config.get<string>('DB_DATABASE'),
-        synchronize: config.get('DB_SYNCHRONIZE'),
+        synchronize: config.get<string>('DB_SYNCHRONIZE') === 'true',
         autoLoadEntities: true,
+      }),
+    }),
+    BullModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        connection: {
+          url: config.getOrThrow<string>('REDIS_URL'),
+          maxRetriesPerRequest: null,
+        },
       }),
     }),
     UsersModule,
     AuthModule,
+    GithubModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
