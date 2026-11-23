@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { Repository } from 'typeorm';
+import { TokenEncryptionService } from '../common/crypto/token-encryption.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User } from './entities/user.entity';
 import { Role } from './enums/role.enum';
@@ -12,6 +13,7 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    private readonly tokenEncryption: TokenEncryptionService,
   ) {}
 
   async create(dto: CreateUserDto): Promise<User> {
@@ -89,6 +91,24 @@ export class UsersService {
         )
       : null;
     await this.usersRepository.update(id, { hashedRefreshToken: hashed });
+  }
+
+  async setGithubAccessToken(id: string, token: string): Promise<void> {
+    const encrypted = this.tokenEncryption.encrypt(token);
+    await this.usersRepository.update(id, {
+      githubAccessTokenEncrypted: encrypted,
+    });
+  }
+
+  async getGithubAccessToken(id: string): Promise<string | null> {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      select: { id: true, githubAccessTokenEncrypted: true },
+    });
+    if (!user?.githubAccessTokenEncrypted) {
+      return null;
+    }
+    return this.tokenEncryption.decrypt(user.githubAccessTokenEncrypted);
   }
 
   async validateRefreshToken(id: string, token: string): Promise<User | null> {
