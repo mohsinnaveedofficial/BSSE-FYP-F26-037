@@ -1,0 +1,7 @@
+export enum WebhookDeliveryStatus {
+  RECEIVED = 'RECEIVED',
+  PROCESSING = 'PROCESSING',
+  PROCESSED = 'PROCESSED',
+  IGNORED = 'IGNORED',
+  FAILED = 'FAILED',
+}

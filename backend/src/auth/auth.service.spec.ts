@@ -25,6 +25,7 @@ describe('AuthService', () => {
     role: Role.TEAM_MEMBER,
     isEmailVerified: true,
     hashedRefreshToken: null,
+    githubAccessTokenEncrypted: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
