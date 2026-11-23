@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    env: local
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: nest-demo
+    static_configs:
+      - targets: ["nest-demo:3001"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+      - target_label: app
+        replacement: nest-demo
+      - target_label: env
+        replacement: local
