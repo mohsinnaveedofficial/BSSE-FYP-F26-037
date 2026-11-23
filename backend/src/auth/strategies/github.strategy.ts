@@ -15,12 +15,12 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
       clientID: configService.getOrThrow<string>('GITHUB_CLIENT_ID'),
       clientSecret: configService.getOrThrow<string>('GITHUB_CLIENT_SECRET'),
       callbackURL: configService.getOrThrow<string>('GITHUB_CALLBACK_URL'),
-      scope: ['repo', 'read:user', 'user:email'],
+      scope: ['user:email'],
     });
   }
 
   async validate(
-    accessToken: string,
+    _accessToken: string,
     _refreshToken: string,
     profile: Profile,
   ): Promise<User> {
@@ -39,7 +39,6 @@ export class GithubStrategy extends PassportStrategy(Strategy, 'github') {
       user = await this.usersService.createFromOAuth({ email, name });
     }
 
-    await this.usersService.setGithubAccessToken(user.id, accessToken);
     return user;
   }
 }
