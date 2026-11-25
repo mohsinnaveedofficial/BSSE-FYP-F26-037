@@ -154,7 +154,7 @@ export class IncidentsService {
 
     const release = await this.releasesRepository.findOne({
       where: { id: releaseId },
-      relations: ['project'],
+      relations: ['project', 'previousRelease'],
     });
 
     if (!release || !release.project) {
@@ -624,15 +624,12 @@ export class IncidentsService {
   private async findCommitsForRelease(release: Release): Promise<Commit[]> {
     const where: Record<string, unknown> = { projectId: release.projectId };
 
-    let since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     if (release.previousRelease?.statusOccurredAt) {
-      since = release.previousRelease.statusOccurredAt;
+      where.authoredAt = MoreThan(release.previousRelease.statusOccurredAt);
     }
 
     const commits = await this.commitsRepository.find({
-      where: {
-        projectId: release.projectId,
-      },
+      where,
       order: { authoredAt: 'DESC', createdAt: 'DESC' },
       take: 20,
     });
