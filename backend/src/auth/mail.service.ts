@@ -22,7 +22,12 @@ export class MailService {
     }
   }
 
-  async sendMail(to: string, subject: string, text: string): Promise<void> {
+  async sendMail(
+    to: string,
+    subject: string,
+    text: string,
+    options?: { html?: string; throwOnError?: boolean },
+  ): Promise<void> {
     const from =
       this.configService.get<string>('SMTP_FROM') ?? 'noreply@opsintel.local';
 
@@ -33,14 +38,20 @@ export class MailService {
           to,
           subject,
           text,
+          ...(options?.html ? { html: options.html } : {}),
         });
         return;
       } catch (error) {
         this.logger.error(`Failed to send email to ${to}: ${error}`);
+        if (options?.throwOnError) {
+          throw error;
+        }
       }
     }
 
-    this.logger.log(`[EMAIL DISPATCH] To: ${to} | Subject: ${subject} | Content: ${text}`);
+    this.logger.log(
+      `[EMAIL DISPATCH] To: ${to} | Subject: ${subject} | Content: ${text}`,
+    );
   }
 }
 
