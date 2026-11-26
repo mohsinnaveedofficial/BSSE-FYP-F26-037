@@ -1,9 +1,9 @@
 import Link from "next/link";
-import Header from "../components/landing/Header";
-import Footer from "../components/landing/Footer";
-import Cta from "../components/landing/Cta";
-import Reveal from "../components/landing/Reveal";
-import { TimelineCard, RootCauseCard, FixCard } from "../components/landing/Cards";
+import Header from "../../components/landing/Header";
+import Footer from "../../components/landing/Footer";
+import Cta from "../../components/landing/Cta";
+import Reveal from "../../components/landing/Reveal";
+import { TimelineCard, RootCauseCard, FixCard } from "../../components/landing/Cards";
 
 export const metadata = {
   title: "Platform — One operational model for your services · OpsIntel",

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Logo from "../components/landing/Logo";
+import Logo from "../../components/landing/Logo";
 
 export const metadata = { title: "Verification failed · OpsIntel" };
 
