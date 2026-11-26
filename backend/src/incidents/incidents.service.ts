@@ -4,7 +4,13 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
+import {
+  NOTIFICATIONS_QUEUE,
+  NOTIFICATION_JOB_INCIDENT_DETECTED,
+  NOTIFICATION_JOB_INCIDENT_RESOLVED,
+} from '../notifications/notifications.constants';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
@@ -57,6 +63,9 @@ export class IncidentsService {
     private readonly suspectRanker: NaiveSuspectRankingService,
     private readonly projectsService: ProjectsService,
     private readonly configService: ConfigService,
+    @Optional()
+    @InjectQueue(NOTIFICATIONS_QUEUE)
+    private readonly notificationsQueue?: Queue,
   ) {}
 
   /**
@@ -154,7 +163,7 @@ export class IncidentsService {
 
     const release = await this.releasesRepository.findOne({
       where: { id: releaseId },
-      relations: ['project', 'previousRelease'],
+      relations: { project: true, previousRelease: true },
     });
 
     if (!release || !release.project) {
@@ -433,6 +442,11 @@ export class IncidentsService {
         'system',
         { topSuspect: suspects[0] },
       );
+
+      await this.emitNotificationEvent(
+        NOTIFICATION_JOB_INCIDENT_DETECTED,
+        savedIncident.id,
+      );
     }
 
     check.status = 'SUCCESS';
@@ -521,7 +535,7 @@ export class IncidentsService {
       order: { detectedAt: 'DESC', createdAt: 'DESC' },
       skip: (page - 1) * perPage,
       take: perPage,
-      relations: ['release'],
+      relations: { release: true },
     });
 
     return { items, total, page, perPage };
@@ -533,7 +547,7 @@ export class IncidentsService {
   async findOne(id: string, userId: string): Promise<Incident> {
     const incident = await this.incidentsRepository.findOne({
       where: { id },
-      relations: ['project', 'release', 'timeline'],
+      relations: { project: true, release: true, timeline: true },
       order: {
         timeline: { createdAt: 'ASC' },
       },
@@ -596,7 +610,38 @@ export class IncidentsService {
       actor,
     );
 
+    if (toState === IncidentState.RESOLVED) {
+      await this.emitNotificationEvent(
+        NOTIFICATION_JOB_INCIDENT_RESOLVED,
+        saved.id,
+      );
+    }
+
     return saved;
+  }
+
+  private async emitNotificationEvent(
+    jobName: string,
+    incidentId: string,
+  ): Promise<void> {
+    if (!this.notificationsQueue) {
+      return;
+    }
+    try {
+      await this.notificationsQueue.add(
+        jobName,
+        { incidentId },
+        {
+          removeOnComplete: true,
+          removeOnFail: false,
+        },
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Failed to enqueue ${jobName} for incident ${incidentId}: ${msg}`,
+      );
+    }
   }
 
   private async recordTimelineEvent(

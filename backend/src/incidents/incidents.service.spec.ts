@@ -15,6 +15,11 @@ import { IncidentTimelineEvent } from './entities/incident-timeline-event.entity
 import { Incident } from './entities/incident.entity';
 import { IncidentState } from './enums/incident-state.enum';
 import { INCIDENT_DETECTION_QUEUE } from './incidents.constants';
+import {
+  NOTIFICATIONS_QUEUE,
+  NOTIFICATION_JOB_INCIDENT_DETECTED,
+  NOTIFICATION_JOB_INCIDENT_RESOLVED,
+} from '../notifications/notifications.constants';
 import { IncidentsService } from './incidents.service';
 import { LokiClientService } from './telemetry/loki-client.service';
 import { PrometheusClientService } from './telemetry/prometheus-client.service';
@@ -27,6 +32,7 @@ describe('IncidentsService', () => {
   let mockReleasesRepo: any;
   let mockCommitsRepo: any;
   let mockQueue: any;
+  let mockNotificationsQueue: any;
   let mockLokiClient: any;
   let mockPrometheusClient: any;
   let mockProjectsService: any;
@@ -147,6 +153,12 @@ describe('IncidentsService', () => {
           provide: getQueueToken(INCIDENT_DETECTION_QUEUE),
           useValue: mockQueue,
         },
+        {
+          provide: getQueueToken(NOTIFICATIONS_QUEUE),
+          useValue: (mockNotificationsQueue = {
+            add: jest.fn().mockResolvedValue({ id: 'notif-job-1' }),
+          }),
+        },
         { provide: LokiClientService, useValue: mockLokiClient },
         { provide: PrometheusClientService, useValue: mockPrometheusClient },
         { provide: ProjectsService, useValue: mockProjectsService },
@@ -233,6 +245,37 @@ describe('IncidentsService', () => {
       expect(result.incidentId).toBe('inc-1');
       expect(mockIncidentsRepo.save).toHaveBeenCalled();
       expect(mockTimelineRepo.save).toHaveBeenCalled();
+      expect(mockNotificationsQueue.add).toHaveBeenCalledWith(
+        NOTIFICATION_JOB_INCIDENT_DETECTED,
+        { incidentId: 'inc-1' },
+        expect.any(Object),
+      );
+    });
+
+    it('still creates incident when notification queue fails', async () => {
+      mockNotificationsQueue.add.mockRejectedValueOnce(
+        new Error('Redis connection lost'),
+      );
+
+      const postDeployLogs = Array.from({ length: 12 }, (_, i) => ({
+        timestamp: `2026-01-01T12:01:0${i % 9}Z`,
+        line: `ERROR TypeError: cannot read property 'id' of undefined\n    at AuthService.login (src/auth/auth.service.ts:${i + 1}:5)`,
+      }));
+
+      mockLokiClient.queryRange
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(postDeployLogs);
+
+      mockPrometheusClient.queryScalar
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0.5)
+        .mockResolvedValueOnce(100);
+
+      const result = await service.runDetectionCheck('rel-1', 3);
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.incidentCreated).toBe(true);
+      expect(result.incidentId).toBe('inc-1');
     });
 
     it('records check as ERROR and creates no incident when telemetry fails', async () => {
@@ -293,6 +336,11 @@ describe('IncidentsService', () => {
           id: 'inc-active',
           state: IncidentState.RESOLVED,
         }),
+      );
+      expect(mockNotificationsQueue.add).toHaveBeenCalledWith(
+        NOTIFICATION_JOB_INCIDENT_RESOLVED,
+        { incidentId: 'inc-active' },
+        expect.any(Object),
       );
     });
   });

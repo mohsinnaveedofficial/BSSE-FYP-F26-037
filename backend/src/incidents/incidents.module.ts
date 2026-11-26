@@ -3,6 +3,7 @@ import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Commit } from '../github/entities/commit.entity';
 import { Release } from '../github/entities/release.entity';
+import { NOTIFICATIONS_QUEUE } from '../notifications/notifications.constants';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsModule } from '../projects/projects.module';
 import { ErrorGroupingService } from './analyzer/error-grouping.service';
@@ -29,7 +30,10 @@ import { PrometheusClientService } from './telemetry/prometheus-client.service';
       Commit,
       Project,
     ]),
-    BullModule.registerQueue({ name: INCIDENT_DETECTION_QUEUE }),
+    BullModule.registerQueue(
+      { name: INCIDENT_DETECTION_QUEUE },
+      { name: NOTIFICATIONS_QUEUE },
+    ),
   ],
   controllers: [IncidentsController],
   providers: [

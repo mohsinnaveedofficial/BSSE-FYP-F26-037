@@ -75,7 +75,7 @@ export class IncidentsController {
   ) {
     const release = await this.releasesRepository.findOne({
       where: { id },
-      relations: ['project'],
+      relations: { project: true },
     });
 
     if (!release || !release.project) {

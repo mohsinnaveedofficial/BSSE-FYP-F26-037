@@ -7,6 +7,8 @@ import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { GithubModule } from './github/github.module';
+import { IncidentsModule } from './incidents/incidents.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { ProjectsModule } from './projects/projects.module';
 import { UsersModule } from './users/users.module';
 
@@ -42,6 +44,8 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     GithubModule,
     ProjectsModule,
+    IncidentsModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
