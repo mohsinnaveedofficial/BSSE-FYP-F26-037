@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
+import { TokenEncryptionService } from '../common/crypto/token-encryption.service';
 import { User } from './entities/user.entity';
 import { Role } from './enums/role.enum';
 import { UsersService } from './users.service';
@@ -25,6 +27,13 @@ describe('UsersService', () => {
         {
           provide: getRepositoryToken(User),
           useValue: mockRepo,
+        },
+        {
+          provide: TokenEncryptionService,
+          useValue: {
+            encrypt: jest.fn((value: string) => `enc:${value}`),
+            decrypt: jest.fn((value: string) => value.replace(/^enc:/, '')),
+          },
         },
       ],
     }).compile();
@@ -78,7 +87,10 @@ describe('UsersService', () => {
 
   it('should validate valid refresh token against hashed database value', async () => {
     const rawToken = 'valid-token';
-    const hashed = await bcrypt.hash(rawToken, 10);
+    const hashed = await bcrypt.hash(
+      crypto.createHash('sha256').update(rawToken).digest('hex'),
+      10,
+    );
     mockRepo.findOne.mockResolvedValue({
       id: 'user-uuid',
       email: 'user@test.com',
@@ -88,6 +100,24 @@ describe('UsersService', () => {
     const result = await service.validateRefreshToken('user-uuid', rawToken);
     expect(result).not.toBeNull();
     expect(result?.id).toBe('user-uuid');
+  });
+
+  it('encrypts GitHub access tokens before storing them', async () => {
+    await service.setGithubAccessToken('user-uuid', 'gho_raw_token');
+
+    expect(mockRepo.update).toHaveBeenCalledWith('user-uuid', {
+      githubAccessTokenEncrypted: 'enc:gho_raw_token',
+    });
+  });
+
+  it('decrypts stored GitHub access tokens on read', async () => {
+    mockRepo.findOne.mockResolvedValue({
+      id: 'user-uuid',
+      githubAccessTokenEncrypted: 'enc:gho_raw_token',
+    });
+
+    const token = await service.getGithubAccessToken('user-uuid');
+    expect(token).toBe('gho_raw_token');
   });
 
   it('should return null if refresh token does not match', async () => {

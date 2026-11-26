@@ -1,26 +1,168 @@
 @import "tailwindcss";
 
+@theme static {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-display: var(--font-sans);
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --line: #e3dfd5;
+  --line-strong: #cdc8bb;
+  --paper: #f4f2ec;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ═════════════ LANDING PAGE ═════════════ */
+@layer components {
+  .mono { font-family: var(--font-mono); }
+  .mono-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase;
   }
+  .display {
+    font-family: var(--font-display);
+    font-weight: 500; line-height: 1.04; letter-spacing: -0.03em;
+  }
+  .te { text-wrap: balance; }
+  .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+
+  /* backgrounds */
+  .paper-grid {
+    background-image:
+      linear-gradient(to right, rgba(12, 18, 16, 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(12, 18, 16, 0.045) 1px, transparent 1px);
+    background-size: 64px 64px;
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, #000 25%, transparent 80%);
+            mask-image: radial-gradient(ellipse 80% 70% at 50% 25%, #000 25%, transparent 80%);
+  }
+  .ink-grid {
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .grid-drift { animation: grid-drift 30s linear infinite; }
+  .hero-glow {
+    background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 20%), rgba(15, 95, 79, 0.1), transparent 62%);
+  }
+
+  /* hero */
+  .hero-tick { position: absolute; width: 14px; height: 14px; border: 0 solid rgba(12, 18, 16, 0.28); }
+  .hero-tick--tl { top: 0; left: 0; border-top-width: 1px; border-left-width: 1px; }
+  .hero-tick--tr { top: 0; right: 0; border-top-width: 1px; border-right-width: 1px; }
+  .hero-tick--bl { bottom: 0; left: 0; border-bottom-width: 1px; border-left-width: 1px; }
+  .hero-tick--br { bottom: 0; right: 0; border-bottom-width: 1px; border-right-width: 1px; }
+  .hero-rule { display: block; width: 32px; height: 1px; background: currentColor; opacity: 0.45; }
+  .kicker-viewport { position: relative; display: block; width: 220px; height: 16px; overflow: hidden; }
+  .kicker-item {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    white-space: nowrap; opacity: 0; transform: translateY(70%);
+    transition: opacity 0.5s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .kicker-item[data-active="true"] { opacity: 1; transform: none; }
+  .hero-fade { opacity: 0; animation: fade-up 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+  .hero-mask { position: relative; display: block; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+  .hero-rise { display: inline-block; transform: translateY(110%); animation: rise 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+  .hero-swipe {
+    position: absolute; inset: 0 auto 0 0; width: 34%;
+    background: linear-gradient(90deg, transparent, rgba(15, 95, 79, 0.16), transparent);
+    transform: translateX(-120%); animation: swipe 1.5s 0.9s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    pointer-events: none;
+  }
+  .pulse-dot { animation: pulse-dot 2.2s ease-in-out infinite; }
+  .signal-bar { transform-origin: bottom; animation: signal 1.8s ease-in-out infinite; }
+
+  /* incident ribbon */
+  .ribbon-seq { opacity: 0; animation: fade-up 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+  .ribbon-scan {
+    background: linear-gradient(90deg, transparent, rgba(99, 179, 156, 0.08), transparent);
+    animation: scan 7s linear infinite;
+  }
+  .ribbon-dot { transition: box-shadow 0.4s ease, transform 0.4s ease; }
+  .ribbon-body { transition: opacity 0.5s ease; }
+  .ribbon-node[data-state="idle"] .ribbon-body { opacity: 0.45; }
+  .ribbon-node[data-state="active"] .ribbon-dot { box-shadow: 0 0 0 5px rgba(99, 179, 156, 0.14); transform: scale(1.06); }
+  .ribbon-seg { background: #1e2a25; overflow: hidden; }
+  .ribbon-seg::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(90deg, #2f6b5c, #63b39c);
+    transform: scaleX(0); transform-origin: left; transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  .ribbon-seg[data-filled="true"]::after { transform: scaleX(1); }
+
+  /* marquee */
+  .marquee {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  }
+  .marquee-track { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+  .marquee:hover .marquee-track { animation-play-state: paused; }
+
+  /* nav */
+  .nav-link { position: relative; }
+  .nav-link::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px;
+    background: #0f5f4f; transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease;
+  }
+  .nav-link:hover::after { transform: scaleX(1); }
+
+  /* scroll reveal */
+  .reveal { transition: opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .reveal-up:not(.is-visible) { opacity: 0; transform: translateY(26px); }
+  .reveal:not(.is-visible) .stagger-item { opacity: 0; }
+  .reveal.is-visible .stagger-item { animation: stagger-in 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .reveal.is-visible .stagger-item:nth-child(1) { animation-delay: 120ms; }
+  .reveal.is-visible .stagger-item:nth-child(2) { animation-delay: 200ms; }
+  .reveal.is-visible .stagger-item:nth-child(3) { animation-delay: 280ms; }
+  .reveal.is-visible .stagger-item:nth-child(4) { animation-delay: 360ms; }
+  .reveal.is-visible .stagger-item:nth-child(5) { animation-delay: 440ms; }
+  .reveal.is-visible .stagger-item:nth-child(6) { animation-delay: 520ms; }
+
+  .lift { transition: transform 0.3s ease, border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease; }
+  .lift:hover { transform: translateY(-2px); }
+  .panel-in { animation: panel-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+  /* auth pages */
+  .auth-panel { background: #fcfbf7; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 30px 60px -36px rgba(12, 18, 16, 0.28); }
+  .auth-card { position: relative; overflow: hidden; padding: 28px; }
+  .auth-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, #1c6758, rgba(28, 103, 88, 0)); }
+  .field-input { background: #fff; border: 1px solid var(--line-strong); color: #0c1210; transition: border-color 0.2s, box-shadow 0.2s; }
+  .field-input::placeholder { color: #9aa19b; }
+  .field-input:focus { outline: 0; border-color: #0f5f4f; box-shadow: 0 0 0 3px rgba(15, 95, 79, 0.12); }
+  .auth-btn { transition: background-color 0.2s, border-color 0.2s, transform 0.15s; }
+  .auth-btn:active:not(:disabled) { transform: translateY(1px); }
+  .auth-glow { background: radial-gradient(60% 45% at 0% 38%, rgba(47, 107, 92, 0.3), transparent 70%); }
+  .auth-mark { position: absolute; width: 12px; height: 12px; border: 0 solid rgba(244, 242, 236, 0.22); }
+  .auth-mark--tl { top: 20px; left: 20px; border-top-width: 1px; border-left-width: 1px; }
+  .auth-mark--tr { top: 20px; right: 20px; border-top-width: 1px; border-right-width: 1px; }
+  .auth-mark--bl { bottom: 20px; left: 20px; border-bottom-width: 1px; border-left-width: 1px; }
+  .auth-mark--br { bottom: 20px; right: 20px; border-bottom-width: 1px; border-right-width: 1px; }
+  .auth-line { display: block; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+  .auth-line > span { display: inline-block; transform: translateY(110%); animation: rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s forwards; }
+  .auth-line:nth-child(2) > span { animation-delay: 0.3s; }
+  .auth-ledger-row { opacity: 0; animation: fade-up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+  .auth-track { transform: scaleX(0); transform-origin: left; animation: track 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s forwards; }
+  .auth-highlight { transition: background-color 0.3s; }
+  .auth-highlight:hover { background: rgba(244, 242, 236, 0.03); }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes rise { to { transform: translateY(0); } }
+@keyframes track { to { transform: scaleX(1); } }
+@keyframes swipe { 0% { transform: translateX(-120%); } 100% { transform: translateX(380%); } }
+@keyframes pulse-dot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+@keyframes signal { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
+@keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes grid-drift { from { background-position: 0 0; } to { background-position: 48px 48px; } }
+@keyframes stagger-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes panel-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-fade, .hero-rise, .ribbon-seq { animation: none; opacity: 1; transform: none; }
+  .auth-line > span, .auth-ledger-row, .auth-track { animation: none; opacity: 1; transform: none; }
+  .hero-swipe, .ribbon-scan, .grid-drift, .marquee-track, .pulse-dot, .signal-bar { animation: none; }
+  .reveal-up:not(.is-visible), .reveal:not(.is-visible) .stagger-item { opacity: 1; transform: none; }
 }
