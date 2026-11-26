@@ -1,5 +1,5 @@
-import AuthSplit from "../components/auth/AuthSplit";
-import VerifyEmailForm from "../components/auth/VerifyEmailForm";
+import AuthSplit from "../../components/auth/AuthSplit";
+import VerifyEmailForm from "../../components/auth/VerifyEmailForm";
 
 export const metadata = { title: "Verify email · OpsIntel" };
 

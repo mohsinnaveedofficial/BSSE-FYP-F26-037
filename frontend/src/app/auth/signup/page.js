@@ -1,5 +1,5 @@
-import AuthSplit from "../../components/auth/AuthSplit";
-import SignupForm from "../../components/auth/SignupForm";
+import AuthSplit from "../../../components/auth/AuthSplit";
+import SignupForm from "../../../components/auth/SignupForm";
 
 export const metadata = { title: "Create account · OpsIntel" };
 

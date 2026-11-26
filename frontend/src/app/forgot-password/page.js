@@ -1,5 +1,5 @@
-import AuthSplit from "../components/auth/AuthSplit";
-import ForgotForm from "../components/auth/ForgotForm";
+import AuthSplit from "../../components/auth/AuthSplit";
+import ForgotForm from "../../components/auth/ForgotForm";
 
 export const metadata = { title: "Reset password · OpsIntel" };
 

@@ -1,13 +1,13 @@
-import Header from "./components/landing/Header";
-import Hero from "./components/landing/Hero";
-import IncidentRibbon from "./components/landing/IncidentRibbon";
-import Marquee from "./components/landing/Marquee";
-import Reveal from "./components/landing/Reveal";
-import SectionHead from "./components/landing/SectionHead";
-import IncidentTabs from "./components/landing/IncidentTabs";
-import Faq from "./components/landing/Faq";
-import Footer from "./components/landing/Footer";
-import Cta from "./components/landing/Cta";
+import Header from "../components/landing/Header";
+import Hero from "../components/landing/Hero";
+import IncidentRibbon from "../components/landing/IncidentRibbon";
+import Marquee from "../components/landing/Marquee";
+import Reveal from "../components/landing/Reveal";
+import SectionHead from "../components/landing/SectionHead";
+import IncidentTabs from "../components/landing/IncidentTabs";
+import Faq from "../components/landing/Faq";
+import Footer from "../components/landing/Footer";
+import Cta from "../components/landing/Cta";
 
 export const metadata = {
   title: "OpsIntel — Ship with confidence. Recover with control.",
