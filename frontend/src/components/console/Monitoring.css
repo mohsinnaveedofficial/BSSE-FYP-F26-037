@@ -1,0 +1,69 @@
+/*
+  Monitoring page — only the small bits Tailwind can't express cleanly.
+  Everything is prefixed `mon-` so nothing collides with globals.css or other console pages.
+  Relies on the existing CSS variables from globals.css: --line, --line-strong.
+*/
+
+/* 4-up stat strip: 1px hairlines between cells */
+.mon-stat-strip {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--line);
+}
+.mon-stat-cell {
+  background: #fff;
+  padding: 14px 16px;
+}
+
+/* thin progress bar */
+.mon-bar-track {
+  height: 4px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #ece8de;
+}
+.mon-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* status dot */
+.mon-dot {
+  display: inline-block;
+  height: 6px;
+  width: 6px;
+  flex: none;
+  border-radius: 999px;
+}
+@keyframes mon-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+.mon-pulse-dot {
+  animation: mon-pulse 1.6s ease-in-out infinite;
+}
+
+/* log stream rows */
+.mon-log-row {
+  display: grid;
+  grid-template-columns: 58px 40px minmax(0, 1fr);
+  gap: 10px;
+  padding: 5px 12px;
+  border-bottom: 1px solid #f0ede4;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.mon-log-row:last-child { border-bottom: 0; }
+.mon-log-row:hover { background: #fbf9f4; }
+.mon-lvl-info { color: #8a918b; font-size: 9.5px; letter-spacing: 0.08em; padding-top: 1px; }
+.mon-lvl-warn { color: #b7791f; font-size: 9.5px; letter-spacing: 0.08em; padding-top: 1px; }
+.mon-lvl-error { color: #c1441d; font-size: 9.5px; letter-spacing: 0.08em; padding-top: 1px; }
+@media (max-width: 480px) {
+  .mon-log-row { grid-template-columns: 52px 34px minmax(0, 1fr); gap: 8px; padding: 5px 10px; }
+}

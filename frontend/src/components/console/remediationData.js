@@ -1,0 +1,128 @@
+// Demo data for the Remediation page.
+// diff line types: "hunk" | "add" | "del" | "ctx"
+// check states:    "passed" | "running" | "failed"
+
+export const REMEDIATION_STATUS = {
+  awaiting: "awaiting review",
+  changes: "changes requested",
+  approved: "approved",
+  merged: "merged",
+};
+
+export const pullRequests = [
+  {
+    id: 418,
+    repo: "checkout-api",
+    title: "fix(checkout): restore indexed idempotency lookup and chunk batches",
+    incident: "INC-2481",
+    author: "opsintel[bot]",
+    branch: "opsintel/inc-2481-idempotency-index",
+    stats: "+61 −24 · 3 files",
+    status: "awaiting",
+    summary:
+      "Restores the per-key indexed lookup and chunks batches at 50 keys. Adds a concurrent partial index on payment_idempotency(idempotency_key) so the new path stays indexed during rollout.",
+    checks: [
+      { label: "sandbox tests", state: "passed" },
+      { label: "migration dry-run", state: "passed" },
+      { label: "lint", state: "passed" },
+      { label: "human approval", state: "running" },
+    ],
+    validation: [
+      { label: "p95 capture latency", value: "318ms (from 2.41s)" },
+      { label: "query plan", value: "Index Scan · 0.4ms" },
+      { label: "unit + integration", value: "312 passed" },
+      { label: "migration safety", value: "concurrent, reversible" },
+      { label: "image digest", value: "unchanged" },
+    ],
+    diff: [
+      { t: "hunk", s: "@@ -41,18 +41,26 @@ func (s *Store) BatchLookup(ctx context.Context, keys []string)" },
+      { t: "del", s: "-  query := `SELECT key, state FROM payment_idempotency WHERE key = ANY($1)`" },
+      { t: "del", s: "-  rows, err := s.db.Query(ctx, query, keys)" },
+      { t: "add", s: "+  const chunkSize = 50" },
+      { t: "add", s: "+  var out []Record" },
+      { t: "add", s: "+  for start := 0; start < len(keys); start += chunkSize {" },
+      { t: "add", s: "+    end := min(start+chunkSize, len(keys))" },
+      { t: "add", s: "+    query := `SELECT key, state FROM payment_idempotency` +" },
+      { t: "add", s: "+      ` WHERE idempotency_key = ANY($1::text[])`" },
+      { t: "add", s: "+    rows, err := s.db.Query(ctx, query, keys[start:end])" },
+      { t: "add", s: "+    if err != nil { return nil, err }" },
+      { t: "add", s: "+    out = append(out, scanRows(rows)...)" },
+      { t: "add", s: "+  }" },
+      { t: "ctx", s: "   return out, nil" },
+      { t: "hunk", s: "@@ -0,0 +1,6 @@ -- migrations/0031_idempotency_index.sql" },
+      { t: "add", s: "+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_idempotency_key" },
+      { t: "add", s: "+  ON payment_idempotency (idempotency_key);" },
+    ],
+  },
+  {
+    id: 416,
+    repo: "payments-worker",
+    title: "fix(worker): separate settlement and webhook routing keys",
+    incident: "INC-2477",
+    author: "opsintel[bot]",
+    branch: "opsintel/inc-2477-routing-keys",
+    stats: "+27 −9 · 2 files",
+    status: "changes",
+    summary:
+      "Splits the shared routing key into dedicated settlement and webhook keys so a webhook backlog can no longer starve settlement consumers. Reviewer asked for a rollout flag before this merges.",
+    checks: [
+      { label: "sandbox tests", state: "passed" },
+      { label: "migration dry-run", state: "passed" },
+      { label: "lint", state: "passed" },
+      { label: "human approval", state: "failed" },
+    ],
+    validation: [
+      { label: "settlement queue depth", value: "0 (from 14.2k)" },
+      { label: "consumer lag", value: "under 2s" },
+      { label: "unit + integration", value: "184 passed" },
+      { label: "binding safety", value: "additive, reversible" },
+      { label: "image digest", value: "unchanged" },
+    ],
+    diff: [
+      { t: "hunk", s: "@@ -12,9 +12,14 @@ func Bindings(cfg Config) []Binding" },
+      { t: "del", s: '-  return []Binding{{Queue: "payments", Key: "payments.#"}}' },
+      { t: "add", s: "+  return []Binding{" },
+      { t: "add", s: '+    {Queue: "settlement", Key: "payments.settlement.*"},' },
+      { t: "add", s: '+    {Queue: "webhooks", Key: "payments.webhook.*"},' },
+      { t: "add", s: "+  }" },
+      { t: "hunk", s: "@@ -30,6 +35,12 @@ func Publish(ev Event) error" },
+      { t: "ctx", s: "   key := routingKey(ev)" },
+      { t: "add", s: "+  if ev.Kind == KindWebhook {" },
+      { t: "add", s: '+    key = "payments.webhook." + ev.Type' },
+      { t: "add", s: "+  }" },
+      { t: "ctx", s: "   return ch.Publish(exchange, key, ev.Body)" },
+    ],
+  },
+  {
+    id: 409,
+    repo: "search-indexer",
+    title: "chore(indexer): raise consumer session timeout",
+    incident: "INC-2463",
+    author: "opsintel[bot]",
+    branch: "opsintel/inc-2463-session-timeout",
+    stats: "+3 −1 · 1 file",
+    status: "merged",
+    summary:
+      "Raises the consumer session timeout from 10s to 30s so long GC pauses no longer trigger needless group rebalances. Merged after human approval.",
+    checks: [
+      { label: "sandbox tests", state: "passed" },
+      { label: "migration dry-run", state: "passed" },
+      { label: "lint", state: "passed" },
+      { label: "human approval", state: "passed" },
+    ],
+    validation: [
+      { label: "rebalances / hour", value: "0 (from 11)" },
+      { label: "consumer lag", value: "stable" },
+      { label: "unit + integration", value: "96 passed" },
+      { label: "config safety", value: "hot-reloadable" },
+      { label: "image digest", value: "unchanged" },
+    ],
+    diff: [
+      { t: "hunk", s: "@@ -8,7 +8,9 @@ consumer:" },
+      { t: "ctx", s: "   group_id: search-indexer" },
+      { t: "del", s: "-  session_timeout_ms: 10000" },
+      { t: "add", s: "+  session_timeout_ms: 30000" },
+      { t: "add", s: "+  heartbeat_interval_ms: 3000" },
+    ],
+  },
+];
