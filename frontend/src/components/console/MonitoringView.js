@@ -5,19 +5,18 @@ import {
   SERVICES,
   RANGES,
   SLO,
-  ERROR_BUDGET,
   STATS,
-  X_TICKS,
   CHARTS,
   LOGS,
   LOG_TOTAL,
+  RANGE_X_TICKS,
+  CHART_DOMAINS,
+  SERVICE_METRICS,
+  SERVICE_LOGS,
 } from "./monitoringData";
-
-/* ───────────── chart helpers (no chart library) ───────────── */
 
 const CH = { h: 124, left: 26, right: 2, top: 6, bottom: 30 };
 
-// Monotone-X cubic curve (same curve type the reference chart draws)
 function monotonePath(pts) {
   const n = pts.length;
   if (n < 2) return "";
@@ -50,13 +49,12 @@ function monotonePath(pts) {
   return d;
 }
 
-function MetricChart({ chart }) {
+export function MetricChart({ chart }) {
   const wrapRef = useRef(null);
   const [w, setW] = useState(463);
   const [hover, setHover] = useState(null);
   const [ready, setReady] = useState(false);
 
-  // draw-in reveal on mount (same left→right wipe recharts plays, 1500ms ease)
   useEffect(() => {
     const raf = requestAnimationFrame(() => setReady(true));
     return () => cancelAnimationFrame(raf);
@@ -72,7 +70,7 @@ function MetricChart({ chart }) {
     return () => ro.disconnect();
   }, []);
 
-  const { data, domain, yTicks, gridAt, color, unit, id } = chart;
+  const { data, domain, yTicks, gridAt, color, unit, id, xTicks } = chart;
   const [lo, hi] = domain;
   const plotW = w - CH.left - CH.right;
   const plotH = CH.h - CH.top - CH.bottom;
@@ -82,7 +80,6 @@ function MetricChart({ chart }) {
 
   const pts = useMemo(
     () => data.map((v, i) => [CH.left + (i * (w - CH.left - CH.right)) / (data.length - 1), yAt(v)]),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, w, lo, hi]
   );
   const line = useMemo(() => monotonePath(pts), [pts]);
@@ -139,7 +136,7 @@ function MetricChart({ chart }) {
           />
         ))}
 
-        {Object.entries(X_TICKS).map(([i, label]) => (
+        {Object.entries(xTicks).map(([i, label]) => (
           <text
             key={i}
             x={xAt(+i)}
@@ -217,7 +214,33 @@ function Sparkline({ stat }) {
   );
 }
 
-/* ───────────── page ───────────── */
+function getServiceCharts(service, range) {
+  const domains = CHART_DOMAINS[service]?.[range] || CHART_DOMAINS["checkout-api"]["24h"];
+  const xTicks = RANGE_X_TICKS[range];
+
+  return CHARTS.map((chart, index) => {
+    const [min, max, step] = domains[index];
+    const yTicks = Array.from({ length: 5 }, (_, tick) => min + step * tick);
+    const sourceMin = Math.min(...chart.data);
+    const sourceMax = Math.max(...chart.data);
+    const data =
+      service === "checkout-api"
+        ? chart.data
+        : chart.data.map((value) => {
+            const normalized = (value - sourceMin) / (sourceMax - sourceMin);
+            return min + (max - min) * (0.12 + normalized * 0.76);
+          });
+
+    return {
+      ...chart,
+      data,
+      domain: [min, max],
+      yTicks,
+      gridAt: [yTicks[0], yTicks[2], yTicks[4]],
+      xTicks,
+    };
+  });
+}
 
 export default function MonitoringView() {
   const [service, setService] = useState("checkout-api");
@@ -225,29 +248,31 @@ export default function MonitoringView() {
   const [level, setLevel] = useState("all");
   const [grep, setGrep] = useState("");
   const [paused, setPaused] = useState(false);
+  const [notice, setNotice] = useState("");
 
   const current = SERVICES.find((s) => s.name === service) || SERVICES[0];
+  const currentMetrics = SERVICE_METRICS[service] || SERVICE_METRICS["checkout-api"];
+  const charts = useMemo(() => getServiceCharts(service, range), [service, range]);
 
   const logs = useMemo(() => {
     const q = grep.trim().toLowerCase();
-    return LOGS.filter((l) => {
+    return (SERVICE_LOGS[service] || LOGS).filter((l) => {
       if (level === "warn" && l.level !== "warn") return false;
       if (level === "error" && l.level !== "error") return false;
       if (q && !`${l.svc} ${l.msg}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [level, grep]);
+  }, [service, level, grep]);
 
   return (
     <>
-      {/* page header */}
       <div className="border-b border-[var(--line)] bg-[#fbf9f4]">
         <div className="flex flex-col gap-4 px-4 py-5 lg:flex-row lg:items-start lg:justify-between lg:gap-10 lg:px-8 lg:py-6">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="h-1 w-1 rounded-full bg-[#0f5f4f]" />
               <span className="mono-label text-[#8a918b]">monitoring · production</span>
-              <span className="mono ml-1 text-[10px] text-[#a8ada7]">prometheus + loki</span>
+              <span className="mono ml-1 text-[10px] text-[#a8ada7]">prometheus + loki · demo data</span>
             </div>
             <h1 className="display mt-2.5 text-[26px] leading-[1.08] tracking-[-0.02em] text-[#0c1210] lg:text-[30px]">
               The signal behind the story.
@@ -263,6 +288,7 @@ export default function MonitoringView() {
                 <button
                   key={r}
                   type="button"
+                  aria-pressed={range === r}
                   data-on={range === r}
                   onClick={() => setRange(r)}
                   className="cursor-pointer"
@@ -273,6 +299,9 @@ export default function MonitoringView() {
             </div>
             <button
               type="button"
+              onClick={() =>
+                setNotice(`SLO editor opened for ${service}. Threshold changes are simulated and won't be saved in this preview.`)
+              }
               className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[12px] text-[#0c1210] transition-colors hover:bg-white"
             >
               <i className="ri-equalizer-line text-[13px]" />
@@ -282,10 +311,17 @@ export default function MonitoringView() {
         </div>
       </div>
 
-      {/* body */}
       <div className="px-4 py-5 lg:px-8 lg:py-6">
+        {notice && (
+          <div role="status" className="mb-4 flex items-start gap-2 rounded-[4px] border border-[#b8d5c9] bg-[#e6f0eb] px-3 py-2 text-[12px] text-[#285c4c]">
+            <i className="ri-information-line mt-0.5 text-[14px]" />
+            <p className="min-w-0 flex-1">{notice}</p>
+            <button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="cursor-pointer text-[#52776a] hover:text-[#0c1210]">
+              <i className="ri-close-line text-[15px]" />
+            </button>
+          </div>
+        )}
         <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-          {/* services rail */}
           <aside>
             <p className="mono-label mb-2 text-[#8a918b]">services</p>
             <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
@@ -295,6 +331,7 @@ export default function MonitoringView() {
                   <button
                     key={s.name}
                     type="button"
+                    aria-pressed={on}
                     onClick={() => setService(s.name)}
                     className={`flex flex-none cursor-pointer items-center gap-2 rounded-[4px] px-2 py-1.5 text-left transition-colors lg:w-full ${
                       on ? "bg-[#0c1210] text-[#f4f2ec]" : "text-[#4c544f] hover:bg-white"
@@ -315,12 +352,12 @@ export default function MonitoringView() {
               <p className="mono-label text-[#8a918b]">slo status</p>
               <div className="mt-2 flex items-end justify-between">
                 <span className="text-[19px] font-medium leading-none text-[#0c1210]">{SLO.value}</span>
-                <span className="mono text-[9.5px]" style={{ color: "#c1441d" }}>
-                  burn {SLO.burn}
+                <span className="mono text-[9.5px]" style={{ color: current.tone === "bad" ? "#c1441d" : "#0f5f4f" }}>
+                  burn {currentMetrics.errorBudget.sloBurn}
                 </span>
               </div>
               <div className="bar-track mt-2 block w-full">
-                <div className="bar-fill" style={{ width: `${current.score}%`, backgroundColor: "#0f5f4f" }} />
+                <div className="bar-fill" style={{ width: `${current.score}%`, backgroundColor: current.tone === "bad" ? "#c1441d" : "#0f5f4f" }} />
               </div>
               <p className="mono mt-2 text-[9px] uppercase leading-relaxed tracking-[0.08em] text-[#a8ada7]">
                 {SLO.target}
@@ -328,32 +365,33 @@ export default function MonitoringView() {
             </div>
           </aside>
 
-          {/* panels */}
           <div className="min-w-0">
             <div className="stat-strip mt-0 grid-cols-2 xl:grid-cols-4">
-              {STATS.map((s) => (
-                <div key={s.label} className="stat-cell">
-                  <p className="mono text-[9px] uppercase tracking-[0.14em] text-[#8a918b]">{s.label}</p>
-                  <p className="mt-1.5 text-[19px] font-medium leading-none tracking-[-0.02em] text-[#0c1210]">
-                    {s.value}
-                  </p>
-                  <div className="mt-2 flex items-end justify-between gap-2">
-                    <span
-                      className="mono text-[9px] tracking-[0.03em]"
-                      style={{ color: s.subTone === "bad" ? "#c1441d" : "#8a918b" }}
-                    >
-                      {s.sub}
-                    </span>
-                    <span className="hidden sm:block">
-                      <Sparkline stat={s} />
-                    </span>
+              {STATS.map((stat, index) => {
+                const [value, sub, subTone] = currentMetrics.stats[index];
+                const color = index === 0 && currentMetrics.tone === "bad" ? "#c1441d" : "#0f5f4f";
+                const displayedStat = { ...stat, value, sub, subTone, color };
+                return (
+                  <div key={stat.label} className="stat-cell">
+                    <p className="mono text-[9px] uppercase tracking-[0.14em] text-[#8a918b]">{stat.label}</p>
+                    <p className="mt-1.5 text-[19px] font-medium leading-none tracking-[-0.02em] text-[#0c1210]">
+                      {value}
+                    </p>
+                    <div className="mt-2 flex items-end justify-between gap-2">
+                      <span className="mono text-[9px] tracking-[0.03em]" style={{ color: subTone === "bad" ? "#c1441d" : "#8a918b" }}>
+                        {sub}
+                      </span>
+                      <span className="hidden sm:block">
+                        <Sparkline stat={displayedStat} />
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="mt-5 grid gap-5 xl:grid-cols-2">
-              {CHARTS.map((c) => (
+              {charts.map((c) => (
                 <section key={c.id} className="console-panel">
                   <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
                     <span className="mono-label text-[#8a918b]">{c.title}</span>
@@ -376,22 +414,25 @@ export default function MonitoringView() {
               <div className="grid gap-4 px-4 py-3.5 sm:grid-cols-3">
                 <div>
                   <p className="mono text-[9px] uppercase tracking-[0.12em] text-[#a8ada7]">budget consumed</p>
-                  <p className="mt-1 text-[14px] font-medium text-[#0c1210]">{ERROR_BUDGET.consumed}</p>
+                  <p className="mt-1 text-[14px] font-medium text-[#0c1210]">{currentMetrics.errorBudget.consumed}</p>
                 </div>
                 <div>
                   <p className="mono text-[9px] uppercase tracking-[0.12em] text-[#a8ada7]">burn rate</p>
-                  <p className="mt-1 text-[14px] font-medium text-[#0c1210]">{ERROR_BUDGET.burnRate}</p>
+                  <p className="mt-1 text-[14px] font-medium text-[#0c1210]">{currentMetrics.errorBudget.burnRate}</p>
                 </div>
                 <div>
                   <p className="mono text-[9px] uppercase tracking-[0.12em] text-[#a8ada7]">fast burn alerts</p>
-                  <p className="mt-1 text-[14px] font-medium text-[#0c1210]">{ERROR_BUDGET.fastBurn}</p>
+                  <p className="mt-1 text-[14px] font-medium text-[#0c1210]">{currentMetrics.errorBudget.fastBurn}</p>
                 </div>
               </div>
               <div className="px-4 pb-3.5">
                 <div className="bar-track block h-[5px] w-full">
                   <div
                     className="bar-fill"
-                    style={{ width: `${ERROR_BUDGET.consumedPct}%`, backgroundColor: "#0f5f4f" }}
+                    style={{
+                      width: `${currentMetrics.errorBudget.consumedPct}%`,
+                      backgroundColor: currentMetrics.tone === "bad" ? "#c1441d" : "#0f5f4f",
+                    }}
                   />
                 </div>
               </div>
@@ -418,6 +459,7 @@ export default function MonitoringView() {
                         <button
                           key={l}
                           type="button"
+                          aria-pressed={level === l}
                           data-on={level === l}
                           onClick={() => setLevel(l)}
                           className="cursor-pointer"
@@ -448,23 +490,39 @@ export default function MonitoringView() {
                 </div>
 
                 <div className="max-h-[300px] overflow-y-auto">
-                  {logs.map((l, i) => (
-                    <div key={`${l.t}-${i}`} className="log-row">
-                      <span className="text-[#a8ada7]">{l.t}</span>
-                      <span className={`lvl-${l.level} uppercase`}>{l.level}</span>
-                      <span className="min-w-0 text-[#3c443f]">
-                        <span className="mr-2 text-[#8a918b]">{l.svc}</span>
-                        {l.msg}
-                      </span>
+                  {logs.length > 0 ? (
+                    logs.map((l, i) => (
+                      <div key={`${l.t}-${i}`} className="log-row">
+                        <span className="text-[#a8ada7]">{l.t}</span>
+                        <span className={`lvl-${l.level} uppercase`}>{l.level}</span>
+                        <span className="min-w-0 text-[#3c443f]">
+                          <span className="mr-2 text-[#8a918b]">{l.svc}</span>
+                          {l.msg}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="flex items-center justify-center gap-2 px-4 py-8 text-[11px] text-[#8a918b]">
+                      <span>No log lines match this filter.</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLevel("all");
+                          setGrep("");
+                        }}
+                        className="cursor-pointer underline underline-offset-2 hover:text-[#0c1210]"
+                      >
+                        reset filters
+                      </button>
                     </div>
-                  ))}
+                  )}
                 </div>
 
                 <div className="mono flex items-center justify-between border-t border-[var(--line)] px-3 py-1.5 text-[8.5px] uppercase tracking-[0.1em] text-[#a8ada7]">
                   <span>
                     {logs.length} of {LOG_TOTAL} lines
                   </span>
-                  <span>loki · 30d retention</span>
+                  <span>demo log stream · not connected to Loki</span>
                 </div>
               </section>
             </div>

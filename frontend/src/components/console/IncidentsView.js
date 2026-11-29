@@ -30,7 +30,6 @@ export default function IncidentsView() {
 
   return (
     <>
-      {/* page header */}
       <div className="border-b border-[var(--line)] bg-[#fbf9f4]">
         <div className="flex flex-col gap-4 px-4 py-5 lg:flex-row lg:items-start lg:justify-between lg:gap-10 lg:px-8 lg:py-6">
           <div className="min-w-0">
@@ -59,9 +58,7 @@ export default function IncidentsView() {
         </div>
       </div>
 
-      {/* body */}
       <div className="px-4 py-5 lg:px-8 lg:py-6">
-        {/* summary + search */}
         <div className="mb-5 flex flex-col gap-3 border-b border-[var(--line)] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
             <span className="flex items-baseline gap-2">
@@ -94,11 +91,12 @@ export default function IncidentsView() {
           </div>
         </div>
 
-        {/* tabs */}
-        <div className="no-scrollbar -mt-1 mb-1 flex gap-4 overflow-x-auto border-b border-[var(--line)]">
+        <div className="no-scrollbar -mt-1 mb-1 flex gap-4 overflow-x-auto border-b border-[var(--line)]" role="tablist" aria-label="Filter incidents by status">
           {TABS.map((t) => (
             <button
               key={t.label}
+              role="tab"
+              aria-selected={tab === t.label}
               type="button"
               onClick={() => setTab(t.label)}
               className={`mono cursor-pointer whitespace-nowrap pb-2 text-[9.5px] uppercase tracking-[0.13em] transition-colors border-b-2 ${
@@ -112,8 +110,7 @@ export default function IncidentsView() {
           ))}
         </div>
 
-        {/* list */}
-        <ul>
+        <ul aria-live="polite">
           {rows.map((i) => (
             <li key={i.id} className="border-b border-[var(--line)]">
               <Link
@@ -152,9 +149,23 @@ export default function IncidentsView() {
               </Link>
             </li>
           ))}
+          {rows.length === 0 && (
+            <li className="flex flex-col items-center gap-2 border-b border-[var(--line)] py-10 text-center">
+              <p className="text-[13px] text-[#5d6660]">No incidents match these filters.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setTab("All");
+                  setQuery("");
+                }}
+                className="mono cursor-pointer text-[9.5px] uppercase tracking-[0.1em] text-[#0f5f4f] hover:underline"
+              >
+                Reset filters
+              </button>
+            </li>
+          )}
         </ul>
 
-        {/* footer */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <p className="mono text-[9px] uppercase tracking-[0.1em] text-[#a8ada7]">
             three candidate commits maximum are shown per incident

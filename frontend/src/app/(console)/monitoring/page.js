@@ -5,7 +5,6 @@ export const metadata = {
   description: "Metrics, SLO burn and logs across connected services.",
 };
 
-// Sidebar + topbar come from the shared (console)/layout.js (ConsoleShell) — this page renders only the main content.
 export default function MonitoringPage() {
   return <MonitoringView />;
 }

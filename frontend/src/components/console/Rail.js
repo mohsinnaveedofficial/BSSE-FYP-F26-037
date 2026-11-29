@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Popover from "./popover";
 import RoleChip from "./RoleChip";
 import { navGroups, isActive, workspace, user } from "./nav";
+import { useNotificationUnreadCount } from "./notificationReadState";
 
 const badgeTone = {
   warn: "bg-[#c1441d]/15 text-[#e08a6c]",
@@ -13,6 +14,7 @@ const badgeTone = {
 
 export default function Rail({ collapsed = false, onNavigate, onOpenPalette }) {
   const pathname = usePathname();
+  const unreadCount = useNotificationUnreadCount();
 
   return (
     <div className="console-rail flex h-full flex-col">
@@ -98,8 +100,10 @@ export default function Rail({ collapsed = false, onNavigate, onOpenPalette }) {
                 >
                   <span className="rail-ic"><i className={it.icon} /></span>
                   {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
-                  {!collapsed && it.badge && (
-                    <span className={`mono rounded-[3px] px-1 py-px text-[9px] leading-[14px] ${badgeTone[it.tone]}`}>{it.badge}</span>
+                  {!collapsed && (it.href === "/notifications" ? unreadCount > 0 : it.badge) && (
+                    <span className={`mono rounded-[3px] px-1 py-px text-[9px] leading-[14px] ${badgeTone[it.tone]}`}>
+                      {it.href === "/notifications" ? unreadCount : it.badge}
+                    </span>
                   )}
                 </Link>
               ))}

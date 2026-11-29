@@ -1,4 +1,3 @@
-// Single source of truth for the console sidebar, command palette and breadcrumb.
 export const workspace = {
   name: "Northwind Labs",
   slug: "northwind-labs",
@@ -28,7 +27,7 @@ export const navGroups = [
     items: [
       { label: "Monitoring", href: "/monitoring", icon: "ri-pulse-line" },
       { label: "Incidents", href: "/incidents", icon: "ri-alert-line", badge: "2", tone: "warn" },
-      { label: "Notifications", href: "/notifications", icon: "ri-notification-3-line", badge: "4", tone: "good" },
+      { label: "Notifications", href: "/notifications", icon: "ri-notification-3-line", tone: "good" },
     ],
   },
   {

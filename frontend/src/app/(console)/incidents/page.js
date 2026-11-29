@@ -5,7 +5,6 @@ export const metadata = {
   description: "Open incidents, investigations and remediation status.",
 };
 
-// Sidebar + topbar come from the shared (console)/layout.js (ConsoleShell) — this page renders only the main content.
 export default function IncidentsPage() {
   return <IncidentsView />;
 }

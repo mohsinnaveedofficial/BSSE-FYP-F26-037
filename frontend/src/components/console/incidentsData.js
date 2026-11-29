@@ -1,4 +1,3 @@
-// Incident rows taken from the reference Incidents page.
 
 export const STATUS_COLOR = {
   "awaiting approval": "#96680f",

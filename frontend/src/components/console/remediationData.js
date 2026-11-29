@@ -1,11 +1,9 @@
-// Demo data for the Remediation page.
-// diff line types: "hunk" | "add" | "del" | "ctx"
-// check states:    "passed" | "running" | "failed"
 
 export const REMEDIATION_STATUS = {
   awaiting: "awaiting review",
   changes: "changes requested",
   approved: "approved",
+  rejected: "rejected",
   merged: "merged",
 };
 
@@ -61,10 +59,10 @@ export const pullRequests = [
     incident: "INC-2477",
     author: "opsintel[bot]",
     branch: "opsintel/inc-2477-routing-keys",
-    stats: "+27 −9 · 2 files",
+    stats: "+34 −18 · 2 files",
     status: "changes",
     summary:
-      "Splits the shared routing key into dedicated settlement and webhook keys so a webhook backlog can no longer starve settlement consumers. Reviewer asked for a rollout flag before this merges.",
+      "Binds settlement and webhook consumers to distinct routing keys and adds a binding assertion in the startup probe.",
     checks: [
       { label: "sandbox tests", state: "passed" },
       { label: "migration dry-run", state: "passed" },
@@ -72,57 +70,43 @@ export const pullRequests = [
       { label: "human approval", state: "failed" },
     ],
     validation: [
-      { label: "settlement queue depth", value: "0 (from 14.2k)" },
-      { label: "consumer lag", value: "under 2s" },
-      { label: "unit + integration", value: "184 passed" },
-      { label: "binding safety", value: "additive, reversible" },
-      { label: "image digest", value: "unchanged" },
+      { label: "consume rate", value: "612/min (from 312)" },
+      { label: "binding overlap", value: "none detected" },
+      { label: "rollback rehearsal", value: "clean" },
     ],
     diff: [
-      { t: "hunk", s: "@@ -12,9 +12,14 @@ func Bindings(cfg Config) []Binding" },
-      { t: "del", s: '-  return []Binding{{Queue: "payments", Key: "payments.#"}}' },
-      { t: "add", s: "+  return []Binding{" },
-      { t: "add", s: '+    {Queue: "settlement", Key: "payments.settlement.*"},' },
-      { t: "add", s: '+    {Queue: "webhooks", Key: "payments.webhook.*"},' },
-      { t: "add", s: "+  }" },
-      { t: "hunk", s: "@@ -30,6 +35,12 @@ func Publish(ev Event) error" },
-      { t: "ctx", s: "   key := routingKey(ev)" },
-      { t: "add", s: "+  if ev.Kind == KindWebhook {" },
-      { t: "add", s: '+    key = "payments.webhook." + ev.Type' },
-      { t: "add", s: "+  }" },
-      { t: "ctx", s: "   return ch.Publish(exchange, key, ev.Body)" },
+      { t: "hunk", s: "@@ -18,9 +18,16 @@ def build_bindings()" },
+      { t: "del", s: '- return [Binding(queue="settlements", key="settlements.#")]' },
+      { t: "add", s: "+ return [" },
+      { t: "add", s: '+   Binding(queue="settlements", key="settlements.settlement.*"),' },
+      { t: "add", s: '+   Binding(queue="webhooks", key="settlements.webhook.*"),' },
+      { t: "add", s: "+ ]" },
     ],
   },
   {
     id: 409,
     repo: "search-indexer",
     title: "chore(indexer): raise consumer session timeout",
-    incident: "INC-2463",
+    incident: "INC-2470",
     author: "opsintel[bot]",
-    branch: "opsintel/inc-2463-session-timeout",
-    stats: "+3 −1 · 1 file",
+    branch: "opsintel/inc-2470-session-timeout",
+    stats: "+3 −3 · 1 files",
     status: "merged",
     summary:
-      "Raises the consumer session timeout from 10s to 30s so long GC pauses no longer trigger needless group rebalances. Merged after human approval.",
+      "Raises session.timeout.ms above observed rebalance duration and adds a lag guard.",
     checks: [
       { label: "sandbox tests", state: "passed" },
-      { label: "migration dry-run", state: "passed" },
       { label: "lint", state: "passed" },
       { label: "human approval", state: "passed" },
     ],
     validation: [
-      { label: "rebalances / hour", value: "0 (from 11)" },
-      { label: "consumer lag", value: "stable" },
-      { label: "unit + integration", value: "96 passed" },
-      { label: "config safety", value: "hot-reloadable" },
-      { label: "image digest", value: "unchanged" },
+      { label: "rebalance soak", value: "no lag spikes" },
+      { label: "throughput", value: "8.1k/s unchanged" },
     ],
     diff: [
-      { t: "hunk", s: "@@ -8,7 +8,9 @@ consumer:" },
-      { t: "ctx", s: "   group_id: search-indexer" },
-      { t: "del", s: "-  session_timeout_ms: 10000" },
-      { t: "add", s: "+  session_timeout_ms: 30000" },
-      { t: "add", s: "+  heartbeat_interval_ms: 3000" },
+      { t: "hunk", s: "@@ -6,7 +6,7 @@ consumer:" },
+      { t: "del", s: "- session_timeout_ms: 30000" },
+      { t: "add", s: "+ session_timeout_ms: 90000" },
     ],
   },
 ];

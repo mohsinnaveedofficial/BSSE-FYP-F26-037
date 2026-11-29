@@ -1,4 +1,3 @@
-// Demo data for the Rollbacks page.
 
 export const rollbackTargets = [
   {
@@ -49,7 +48,6 @@ export const lastExecution = {
   note: "Queue drained to zero before the switch; no failed settlements recorded.",
 };
 
-// result: "completed" | "aborted"
 export const rollbackHistory = [
   { service: "payments-worker", path: "v1.8.7 → v1.8.6", env: "production", by: "d.osei", when: "yesterday 11:04", duration: "54s", result: "completed" },
   { service: "checkout-api", path: "v2.13.9 → v2.13.8", env: "production", by: "r.okafor", when: "2026-11-14 08:31", duration: "41s", result: "completed" },

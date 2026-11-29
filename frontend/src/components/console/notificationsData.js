@@ -1,4 +1,3 @@
-// Notification feed taken from the reference Notifications page.
 
 export const TYPE_STYLE = {
   Approvals: { icon: "ri-checkbox-circle-line", color: "150, 104, 15" },
@@ -12,7 +11,6 @@ export const TYPE_FILTERS = ["All types", "Incidents", "Approvals", "Releases", 
 export const GROUPS = ["Today", "Yesterday", "Earlier this week"];
 
 export const NOTIFICATIONS = [
-  // ───────── Today
   {
     id: "n1", group: "Today", type: "Approvals", unread: true, href: "/remediation",
     title: "Fix PR #418 is waiting for your decision",
@@ -55,7 +53,6 @@ export const NOTIFICATIONS = [
     body: "incident.detected → hooks.northwind.dev · attempt 2 of 5",
     scope: "checkout-api", meta: "delivery", time: "3h ago",
   },
-  // ───────── Yesterday
   {
     id: "n8", group: "Yesterday", type: "Incidents", unread: false, href: "/incidents",
     title: "INC-2470 was mitigated",
@@ -74,7 +71,6 @@ export const NOTIFICATIONS = [
     body: "42 deploys · 96.2% success · 3 incidents · 1 rollback",
     scope: "workspace", meta: "digest", time: "yesterday 09:00",
   },
-  // ───────── Earlier this week
   {
     id: "n11", group: "Earlier this week", type: "Releases", unread: false, href: "/deployments",
     title: "Preview build failed for pull request #412",

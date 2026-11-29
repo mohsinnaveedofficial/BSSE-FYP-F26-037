@@ -1,5 +1,3 @@
-// Chart + sparkline data recovered from the reference Monitoring HTML (checkout-api · production · 24h).
-// Chart series are 40 points; sparkline arrays are the y-coordinates (0–18 box, 54px wide) used by the reference.
 
 export const SERVICES = [
   { name: "checkout-api", score: 91, tone: "bad" },
@@ -14,15 +12,7 @@ export const RANGES = ["15m", "1h", "24h"];
 
 export const SLO = {
   value: "99.90%",
-  burn: "4.1×",
   target: "target 99.90 · 30d window",
-};
-
-export const ERROR_BUDGET = {
-  consumed: "12%",
-  consumedPct: 12,
-  burnRate: "4.1× baseline",
-  fastBurn: "none",
 };
 
 export const STATS = [
@@ -31,9 +21,6 @@ export const STATS = [
   { label: "throughput", value: "1196.5", sub: "req/s", subTone: "mute", color: "#0f5f4f", spark: [3.9, 5.6, 6.6, 6.8, 7.1, 8.4, 11.0, 14.2, 16.5, 16.5, 14.2, 10.6, 7.4, 5.6, 5.3, 5.6, 5.5, 4.6, 3.5, 3.6, 5.7, 9.4, 13.3, 15.8, 16.0, 14.3, 11.9, 10.1, 9.3, 9.1, 8.3, 6.3, 3.6, 1.6, 1.5, 3.8, 7.5, 11.2, 13.4, 13.8], cy: 13.757356170399646 },
   { label: "saturation", value: "48%", sub: "cpu limit 2 vCPU", subTone: "mute", color: "#0f5f4f", spark: [14.2, 16.5, 16.5, 14.2, 10.6, 7.4, 5.5, 5.3, 5.6, 5.5, 4.5, 3.5, 3.6, 5.7, 9.4, 13.3, 15.8, 16.0, 14.3, 11.9, 10.1, 9.3, 9.1, 8.2, 6.3, 3.6, 1.6, 1.5, 3.7, 7.5, 11.2, 13.4, 13.7, 13.0, 12.3, 12.4, 12.9, 12.8, 11.1, 7.8], cy: 7.833333333333332 },
 ];
-
-// x-axis ticks used by the reference (index -> label)
-export const X_TICKS = { 0: "0m", 9: "45m", 18: "30m", 27: "15m", 36: "0m" };
 
 export const CHARTS = [
   {
@@ -69,3 +56,93 @@ export const LOGS = [
 ];
 
 export const LOG_TOTAL = 12;
+
+export const RANGE_X_TICKS = {
+  "15m": { 0: "0m", 9: "15m", 18: "30m", 27: "45m", 36: "0m" },
+  "1h": { 0: "0m", 9: "30m", 18: "0m", 27: "30m", 36: "0m" },
+  "24h": { 0: "0m", 9: "45m", 18: "30m", 27: "15m", 36: "0m" },
+};
+
+export const CHART_DOMAINS = {
+  "checkout-api": {
+    "15m": [[450, 1050, 150], [1000, 1800, 200]],
+    "1h": [[450, 1050, 150], [1000, 1800, 200]],
+    "24h": [[450, 1050, 150], [1000, 1800, 200]],
+  },
+  "storefront-web": {
+    "15m": [[700, 1100, 100], [1200, 2000, 200]],
+    "1h": [[400, 1200, 200], [1000, 2000, 250]],
+    "24h": [[400, 1200, 200], [1000, 2000, 250]],
+  },
+  "payments-worker": {
+    "15m": [[700, 1100, 100], [1200, 2000, 200]],
+    "1h": [[450, 1050, 150], [1000, 2000, 250]],
+    "24h": [[450, 1050, 150], [1000, 2000, 250]],
+  },
+  "search-indexer": {
+    "15m": [[735, 1155, 105], [1200, 1800, 150]],
+    "1h": [[400, 1200, 200], [1000, 1800, 200]],
+    "24h": [[400, 1200, 200], [1000, 1800, 200]],
+  },
+  "notify-gateway": {
+    "15m": [[450, 1050, 150], [1200, 2000, 200]],
+    "1h": [[400, 1200, 200], [1000, 2000, 250]],
+    "24h": [[400, 1200, 200], [1000, 2000, 250]],
+  },
+  "internal-admin": {
+    "15m": [[450, 1050, 150], [1050, 1650, 150]],
+    "1h": [[450, 1050, 150], [1000, 1800, 200]],
+    "24h": [[450, 1050, 150], [1000, 1800, 200]],
+  },
+};
+
+export const SERVICE_METRICS = {
+  "checkout-api": {
+    tone: "bad",
+    stats: [["0.70s", "+608%", "bad"], ["0.13%", "within budget"], ["1196.5", "req/s"], ["48%", "cpu limit 2 vCPU"]],
+    errorBudget: { consumed: "12%", consumedPct: 12, burnRate: "4.1× baseline", sloBurn: "4.1×", fastBurn: "none" },
+  },
+  "storefront-web": {
+    tone: "ok",
+    stats: [["1.00s", "−4%"], ["0.28%", "within budget"], ["1629.6", "req/s"], ["31%", "cpu limit 2 vCPU"]],
+    errorBudget: { consumed: "12%", consumedPct: 12, burnRate: "0.2× baseline", sloBurn: "0.2×", fastBurn: "none" },
+  },
+  "payments-worker": {
+    tone: "bad",
+    stats: [["0.86s", "+608%", "bad"], ["0.28%", "within budget"], ["1633.6", "req/s"], ["38%", "cpu limit 2 vCPU"]],
+    errorBudget: { consumed: "68%", consumedPct: 68, burnRate: "2.8× baseline", sloBurn: "2.8×", fastBurn: "2 firing" },
+  },
+  "search-indexer": {
+    tone: "ok",
+    stats: [["0.76s", "−4%"], ["0.25%", "within budget"], ["1471", "req/s"], ["50%", "cpu limit 2 vCPU"]],
+    errorBudget: { consumed: "12%", consumedPct: 12, burnRate: "0.4× baseline", sloBurn: "0.4×", fastBurn: "none" },
+  },
+  "notify-gateway": {
+    tone: "ok",
+    stats: [["0.55s", "−4%"], ["0.18%", "within budget"], ["1245.5", "req/s"], ["57%", "cpu limit 2 vCPU"]],
+    errorBudget: { consumed: "12%", consumedPct: 12, burnRate: "0.1× baseline", sloBurn: "0.1×", fastBurn: "none" },
+  },
+  "internal-admin": {
+    tone: "ok",
+    stats: [["0.83s", "−4%"], ["0.09%", "within budget"], ["1071.6", "req/s"], ["53%", "cpu limit 2 vCPU"]],
+    errorBudget: { consumed: "12%", consumedPct: 12, burnRate: "0.3× baseline", sloBurn: "0.3×", fastBurn: "none" },
+  },
+};
+
+export const SERVICE_LOGS = {
+  "checkout-api": LOGS,
+  "storefront-web": [
+    { t: "10:18:50", level: "info", svc: "storefront-web", msg: "GET /cart 200 84ms render=cache" },
+  ],
+  "payments-worker": [
+    { t: "10:18:47", level: "info", svc: "payments-worker", msg: "settlement.batch consumed=42 lag=2480s queue=settlements" },
+    { t: "10:18:48", level: "warn", svc: "payments-worker", msg: "queue.depth value=6204 threshold=5000" },
+  ],
+  "search-indexer": [
+    { t: "10:18:52", level: "info", svc: "search-indexer", msg: "reindex.partition id=7 lag=0s throughput=8120/s" },
+  ],
+  "notify-gateway": [
+    { t: "10:18:57", level: "info", svc: "notify-gateway", msg: "email.batch size=120 provider=primary status=ok" },
+  ],
+  "internal-admin": [],
+};

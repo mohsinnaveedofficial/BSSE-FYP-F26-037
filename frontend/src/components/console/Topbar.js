@@ -6,6 +6,7 @@ import Popover from "./popover";
 import Seg from "./Seg";
 import RoleChip from "./RoleChip";
 import { workspace, user, titleFor } from "./nav";
+import { useNotificationUnreadCount } from "./notificationReadState";
 
 const notifications = [
   ["ri-alert-line", "bg-[#f6e3da] text-[#c1441d]", "SLO burn alert — checkout-api", "INC-2481 · 09:42"],
@@ -17,6 +18,7 @@ const notifications = [
 export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile, onOpenPalette }) {
   const pathname = usePathname();
   const router = useRouter();
+  const unreadCount = useNotificationUnreadCount();
 
   return (
     <header className="sticky top-0 z-30 flex h-[56px] flex-none items-center justify-between gap-4 border-b border-[var(--line)] bg-[#fbf9f4]/95 px-4 backdrop-blur-md lg:px-6">
@@ -75,9 +77,11 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile, onOp
               className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-[5px] text-[#4c544f] transition-colors hover:bg-[#0c1210]/[0.05] hover:text-[#0c1210]"
             >
               <i className="ri-notification-3-line text-[16px]" />
-              <span className="absolute right-1 top-1 flex h-[13px] min-w-[13px] items-center justify-center rounded-full bg-[#c1441d] px-[3px] text-[8.5px] font-medium leading-none text-white">
-                4
-              </span>
+              {unreadCount > 0 && (
+                <span className="absolute right-1 top-1 flex h-[13px] min-w-[13px] items-center justify-center rounded-full bg-[#c1441d] px-[3px] text-[8.5px] font-medium leading-none text-white">
+                  {unreadCount}
+                </span>
+              )}
             </button>
           )}
         >
@@ -85,7 +89,9 @@ export default function Topbar({ collapsed, onToggleCollapse, onOpenMobile, onOp
             <div>
               <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
                 <span className="mono-label text-[#8a918b]">notifications</span>
-                <span className="mono text-[10px] text-[#c1441d]">4 unread</span>
+                <span className="mono text-[10px] text-[#c1441d]">
+                  {unreadCount === 0 ? "all caught up" : `${unreadCount} unread`}
+                </span>
               </div>
               {notifications.map(([icon, tone, title, meta]) => (
                 <Link

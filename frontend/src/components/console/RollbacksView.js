@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   rollbackTargets,
   safetyGates,
@@ -10,13 +10,44 @@ import {
 } from "./rollbacksData";
 
 export default function RollbacksView() {
-  const [requested, setRequested] = useState({});
+  const [approved, setApproved] = useState({});
+  const [selectedTarget, setSelectedTarget] = useState(null);
+  const [reviewed, setReviewed] = useState(false);
+  const [notice, setNotice] = useState("");
 
-  const request = (id) => setRequested((r) => ({ ...r, [id]: true }));
+  useEffect(() => {
+    if (!selectedTarget) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setSelectedTarget(null);
+        setReviewed(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedTarget]);
+
+  const closeDialog = () => {
+    setSelectedTarget(null);
+    setReviewed(false);
+  };
+
+  const confirmRollback = () => {
+    if (!selectedTarget || !reviewed) return;
+    const time = new Date().toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+    setApproved((current) => ({ ...current, [selectedTarget.id]: time }));
+    setNotice(
+      `Rollback approved for ${selectedTarget.service}. Queued to return to ${selectedTarget.to}. Not executed in this demo.`
+    );
+    closeDialog();
+  };
 
   return (
     <>
-      {/* Page header */}
       <div className="border-b border-[var(--line)] bg-[#fbf9f4]">
         <div className="flex flex-col gap-4 px-4 py-5 lg:flex-row lg:items-start lg:justify-between lg:gap-10 lg:px-8 lg:py-6">
           <div className="min-w-0">
@@ -38,24 +69,23 @@ export default function RollbacksView() {
           <div className="flex flex-none flex-wrap items-center gap-2">
             <span className="mono inline-flex items-center gap-1.5 rounded-[3px] border border-[var(--line-strong)] px-2 py-1 text-[9px] uppercase tracking-[0.1em] text-[#5d6660]">
               <i className="ri-lock-2-line text-[10px]" />
-              admin approval required
+              your approval required
             </span>
           </div>
         </div>
       </div>
 
       <div className="px-4 py-5 lg:px-8 lg:py-6">
-        {/* Role notice */}
-        <div className="mb-4 flex flex-wrap items-center gap-2 border-l-2 border-[#96680f] bg-[#f6e3da]/40 px-3 py-2">
-          <i className="ri-information-line text-[13px] text-[#96680f]" />
-          <p className="text-[11.5px] leading-relaxed text-[#4c544f]">
-            Your role can request a rollback but not approve one. Requests appear in the
-            admin inbox.
-          </p>
-        </div>
+        {notice && (
+          <div role="status" aria-live="polite" className="mb-4 flex items-start justify-between gap-3 rounded-[4px] border border-[#b8d5c9] bg-[#e6f0eb] px-3 py-2 text-[12px] text-[#285c4c]">
+            <p>{notice}</p>
+            <button type="button" aria-label="Dismiss notification" onClick={() => setNotice("")} className="cursor-pointer text-[#285c4c] hover:text-[#0c1210]">
+              <i className="ri-close-line text-[14px]" />
+            </button>
+          </div>
+        )}
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-          {/* Available targets */}
           <section className="console-panel overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
               <span className="mono-label text-[#8a918b]">available targets</span>
@@ -65,7 +95,7 @@ export default function RollbacksView() {
             </div>
             <ul>
               {rollbackTargets.map((t) => {
-                const done = !!requested[t.id];
+                const approvedAt = approved[t.id];
                 return (
                   <li
                     key={t.id}
@@ -93,20 +123,24 @@ export default function RollbacksView() {
                         </p>
                       </div>
                       <div className="flex flex-none flex-col items-end gap-1.5">
-                        <button
-                          type="button"
-                          disabled={done}
-                          onClick={() => request(t.id)}
-                          className={`mono whitespace-nowrap rounded-[3px] px-2.5 py-1.5 text-[9.5px] uppercase tracking-[0.08em] transition-colors border ${
-                            done
-                              ? "cursor-default border-[#0f5f4f]/40 bg-[#0f5f4f]/[0.06] text-[#0f5f4f]"
-                              : "cursor-pointer border-[var(--line-strong)] text-[#4c544f] hover:border-[#0c1210]"
-                          }`}
-                        >
-                          {done ? "Requested" : "Request rollback"}
-                        </button>
+                        {approvedAt ? (
+                          <span role="status" className="mono rounded-[3px] border border-[#0f5f4f]/40 bg-[#0f5f4f]/[0.06] px-2.5 py-1.5 text-[9.5px] uppercase tracking-[0.08em] text-[#0f5f4f]">
+                            approved · {approvedAt} UTC
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTarget(t);
+                              setReviewed(false);
+                            }}
+                            className="mono cursor-pointer whitespace-nowrap rounded-[3px] border border-[var(--line-strong)] px-2.5 py-1.5 text-[9.5px] uppercase tracking-[0.08em] text-[#4c544f] transition-colors hover:border-[#0c1210]"
+                          >
+                            Approve &amp; execute
+                          </button>
+                        )}
                         <span className="mono text-[8.5px] uppercase tracking-[0.08em] text-[#a8ada7]">
-                          {done ? "sent to admin inbox" : t.reason}
+                          {t.reason}
                         </span>
                       </div>
                     </div>
@@ -116,7 +150,6 @@ export default function RollbacksView() {
             </ul>
           </section>
 
-          {/* Side column */}
           <aside className="flex flex-col gap-5">
             <section className="console-panel">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
@@ -152,7 +185,6 @@ export default function RollbacksView() {
           </aside>
         </div>
 
-        {/* History */}
         <section className="console-panel mt-5 overflow-hidden">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
             <span className="mono-label text-[#8a918b]">rollback history</span>
@@ -201,6 +233,67 @@ export default function RollbacksView() {
           </div>
         </section>
       </div>
+
+      {selectedTarget && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0c1210]/50 px-4 py-6"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDialog();
+          }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="rollback-approval-title" className="w-full max-w-[500px] rounded-[6px] border border-[var(--line-strong)] bg-[#fbf9f4] shadow-[0_24px_70px_rgba(12,18,16,0.28)]">
+            <div className="border-b border-[var(--line)] px-5 py-4">
+              <p className="mono-label text-[#8a918b]">rollback approval</p>
+              <h2 id="rollback-approval-title" className="mt-1 text-[17px] font-medium text-[#0c1210]">
+                Return {selectedTarget.service} to {selectedTarget.to}?
+              </h2>
+            </div>
+            <div className="space-y-3 px-5 py-4">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {[
+                  ["Service", selectedTarget.service],
+                  ["Current", selectedTarget.from],
+                  ["Target", `${selectedTarget.to} · ${selectedTarget.digest}`],
+                  ["Environment", selectedTarget.env],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="mono text-[8.5px] uppercase tracking-[0.1em] text-[#a8ada7]">{label}</dt>
+                    <dd className="mono mt-0.5 text-[10.5px] text-[#0c1210]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="border-t border-[var(--line)] pt-3 text-[11px] leading-[1.55] text-[#5d6660]">
+                Approval queues the rollback; the platform still resolves the target and checks migrations before starting.
+              </p>
+              <label className="flex cursor-pointer items-start gap-2 border-t border-[var(--line)] pt-3 text-[11px] leading-[1.5] text-[#4c544f]">
+                <input
+                  type="checkbox"
+                  checked={reviewed}
+                  onChange={(event) => setReviewed(event.target.checked)}
+                  className="mt-0.5 accent-[#0f5f4f]"
+                />
+                I reviewed the target and the safety checks for {selectedTarget.service}.
+              </label>
+              <p className="mono text-[8.5px] uppercase tracking-[0.08em] text-[#a8ada7]">
+                simulated decision · recorded for this demo session only
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[var(--line)] px-5 py-3">
+              <button type="button" onClick={closeDialog} className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[11px] text-[#4c544f] hover:bg-white">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!reviewed}
+                onClick={confirmRollback}
+                className="cursor-pointer rounded-[4px] bg-[#0c1210] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Confirm rollback
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
