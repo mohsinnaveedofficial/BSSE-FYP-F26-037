@@ -1,15 +1,12 @@
 import Link from "next/link";
 import Reveal from "./Reveal";
 
-// Optional: put an image in /public and set its path (e.g. "/cta-bg.jpg").
-// If left empty, the built-in topographic SVG background is used.
 const CTA_IMAGE = "";
 
 const W = 1600;
 const H = 800;
 const LINES = 34;
 
-// Deterministic (no Math.random) so server and client render identically
 function yAt(i, x) {
   const base = (i / (LINES - 1)) * H * 1.1 - 40;
   const amp = 40 + (i % 5) * 10;
@@ -63,13 +60,11 @@ function TopoBackground() {
 export default function Cta() {
   return (
     <section className="group relative overflow-hidden bg-[#0c1210] text-[#f4f2ec]">
-      {/* Background layer: zooms slightly when the pointer is over the section */}
       <div
         aria-hidden="true"
         className="absolute inset-0 origin-center opacity-50 transition-transform duration-[1400ms] ease-out group-hover:scale-[1.04]"
       >
         {CTA_IMAGE ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             alt=""
             src={CTA_IMAGE}
