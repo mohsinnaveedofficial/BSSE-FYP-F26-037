@@ -2,38 +2,66 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Field from "./Field";
 import Notice from "./Notice";
-
-const rules = [
-  ["At least 10 characters", (p) => p.length >= 10],
-  ["One uppercase letter", (p) => /[A-Z]/.test(p)],
-  ["One lowercase letter", (p) => /[a-z]/.test(p)],
-  ["One number", (p) => /\d/.test(p)],
-  ["One symbol (!@#$...)", (p) => /[^A-Za-z0-9]/.test(p)],
-];
+import { createPasswordCredential, savePreviewAccount } from "./previewAccount";
+import { getPasswordScore, passwordRules } from "./passwordPolicy";
 
 const levels = ["–", "Weak", "Weak", "Fair", "Good", "Strong"];
 const barColor = { weak: "bg-[#c1441d]", fair: "bg-[#c28a2b]", good: "bg-[#0f5f4f]" };
 
 export default function SignupForm() {
+  const router = useRouter();
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const results = rules.map(([, test]) => test(password));
-  const score = results.filter(Boolean).length;
+  const results = passwordRules.map(([, test]) => test(password));
+  const score = getPasswordScore(password);
   const tone = score <= 2 ? "weak" : score === 3 ? "fair" : "good";
 
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault();
-    if (score < rules.length || !agreed) return;
-    // TODO: connect to your auth flow
+    setError("");
+
+    if (score < passwordRules.length) {
+      setError("Choose a password that meets all five requirements.");
+      return;
+    }
+
+    if (!agreed) {
+      setError("Agree to the acceptable use policy to create your account.");
+      return;
+    }
+
+    const formData = new FormData(e.currentTarget);
+    const account = {
+      name: String(formData.get("name")).trim(),
+      email: String(formData.get("email")).trim(),
+      company: String(formData.get("company")).trim(),
+      emailVerified: false,
+      createdAt: new Date().toISOString(),
+    };
+
+    setIsSubmitting(true);
+    try {
+      const credential = await createPasswordCredential(password);
+      savePreviewAccount({ ...account, ...credential });
+    } catch {
+      setError("We couldn't securely save your account in this browser. Check that browser storage and Web Crypto are available, then try again.");
+      setIsSubmitting(false);
+      return;
+    }
+
+    router.push("/signup-success");
   }
 
   return (
     <>
       <div className="auth-card auth-panel mt-7">
-        <form noValidate onSubmit={onSubmit} className="space-y-4">
+        <form onSubmit={onSubmit} className="space-y-4">
           <Field id="name" label="Full name" icon="ri-user-line" type="text" placeholder="Dana Kovac" autoComplete="name" required />
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -63,14 +91,14 @@ export default function SignupForm() {
             />
             <div className="mt-3 flex items-center gap-3">
               <div className="grid flex-1 grid-cols-5 gap-1">
-                {rules.map((_, i) => (
+                {passwordRules.map((_, i) => (
                   <span key={i} className={`h-[3px] rounded-full transition-colors ${i < score ? barColor[tone] : "bg-[var(--line)]"}`} />
                 ))}
               </div>
               <span className="mono w-10 text-right text-[9.5px] uppercase tracking-[0.12em] text-[#9aa19b]">{levels[score]}</span>
             </div>
             <ul className="mt-3 grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
-              {rules.map(([label], i) => (
+              {passwordRules.map(([label], i) => (
                 <li key={label} className={`flex items-center gap-2 text-[11.5px] transition-colors ${results[i] ? "text-[#0f5f4f]" : "text-[#7a827c]"}`}>
                   <i className={`${results[i] ? "ri-check-line" : "ri-subtract-line"} text-[12px]`} />
                   {label}
@@ -91,15 +119,17 @@ export default function SignupForm() {
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="auth-btn flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#0c1210] px-4 text-[13.5px] font-medium text-[#f4f2ec] hover:bg-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Create account<i className="ri-arrow-right-line text-[14px]" />
+            {isSubmitting ? "Creating account…" : <>Create account<i className="ri-arrow-right-line text-[14px]" /></>}
           </button>
+          {error && <p role="alert" className="text-[12px] leading-relaxed text-[#b23f20]">{error}</p>}
         </form>
 
         <div className="mt-6">
           <Notice title="Preview environment">
-            Your account is created in this browser only. The verification step is simulated — no email is sent.
+            Your account is created in this browser only. The password is stored as a salted hash; email verification is simulated and no email is sent.
           </Notice>
         </div>
       </div>

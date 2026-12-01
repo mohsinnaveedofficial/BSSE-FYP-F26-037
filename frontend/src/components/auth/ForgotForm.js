@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Field from "./Field";
 import Notice from "./Notice";
+import { createPasswordResetRequest, getPreviewAccount } from "./previewAccount";
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -11,15 +12,28 @@ export default function ForgotForm() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [resetHref, setResetHref] = useState("");
 
   function onSubmit(e) {
     e.preventDefault();
     setSentTo("");
+    setResetHref("");
     const value = email.trim();
     if (!value) return setError("Enter your work email.");
     if (!emailRe.test(value)) return setError("Enter a valid email address.");
     setError("");
-    // TODO: connect to your auth flow
+
+    try {
+      const account = getPreviewAccount();
+      if (account && account.email.toLowerCase() === value.toLowerCase()) {
+        const request = createPasswordResetRequest(value);
+        setResetHref(`/reset-password?token=${encodeURIComponent(request.token)}`);
+      }
+    } catch {
+      setError("We couldn't prepare a reset link in this browser. Check that site storage is available and try again.");
+      return;
+    }
+
     setSentTo(value);
   }
 
@@ -62,7 +76,12 @@ export default function ForgotForm() {
         {sentTo && (
           <div className="mt-6">
             <Notice title="Reset link requested">
-              If an account exists for {sentTo}, a reset link is on its way. This preview does not send email.
+              If an account exists for {sentTo}, a reset link is ready in this browser. This preview does not send email.
+              {resetHref && (
+                <Link href={resetHref} className="mt-2 inline-flex cursor-pointer font-medium text-[#0f5f4f] underline underline-offset-4">
+                  Open reset link
+                </Link>
+              )}
             </Notice>
           </div>
         )}

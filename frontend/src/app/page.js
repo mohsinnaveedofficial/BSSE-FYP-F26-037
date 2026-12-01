@@ -65,7 +65,6 @@ export default function Home() {
           <Marquee />
         </Hero>
 
-        {/* The operational gap */}
         <section className="border-b border-[var(--line)] bg-[#f4f2ec]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <div className="grid gap-12 lg:grid-cols-[0.95fr_1.05fr] lg:gap-20">
@@ -110,7 +109,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 01 How it works */}
         <section id="how-it-works" className="scroll-mt-24 border-b border-[var(--line)] bg-[#fbf9f4]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <SectionHead
@@ -141,7 +139,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 02 Inside the incident */}
         <section className="relative overflow-hidden bg-[#0c1210] text-[#f4f2ec]">
           <div className="ink-grid absolute inset-0 opacity-60" aria-hidden="true" />
           <div className="relative mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
@@ -158,7 +155,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 03 Capabilities */}
         <section className="border-b border-[var(--line)] bg-[#f4f2ec]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <SectionHead
@@ -188,7 +184,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 04 Positioning */}
         <section className="border-b border-[var(--line)] bg-[#fbf9f4]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <SectionHead
@@ -220,7 +215,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 05 Safety */}
         <section id="safety" className="scroll-mt-24 border-b border-[var(--line)] bg-[#f4f2ec]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <SectionHead
@@ -274,7 +268,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 06 FAQ */}
         <section id="faq" className="scroll-mt-24 border-b border-[var(--line)] bg-[#fbf9f4]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <SectionHead

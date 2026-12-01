@@ -74,7 +74,6 @@ export default function PlatformPage() {
     <>
       <Header />
       <main>
-        {/* Hero */}
         <section className="relative overflow-hidden border-b border-[var(--line)]">
           <div className="paper-grid absolute inset-0 opacity-55" aria-hidden="true" />
           <div
@@ -175,7 +174,6 @@ export default function PlatformPage() {
           </div>
         </section>
 
-        {/* Investigation */}
         <section id="investigate" className="relative scroll-mt-24 overflow-hidden bg-[#0c1210] text-[#f4f2ec]">
           <div className="ink-grid absolute inset-0 opacity-50" aria-hidden="true" />
           <div className="relative mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
@@ -205,7 +203,6 @@ export default function PlatformPage() {
           </div>
         </section>
 
-        {/* Remediation */}
         <section id="remediate" className="scroll-mt-24 border-b border-[var(--line)] bg-[#f4f2ec]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <Head
@@ -234,7 +231,6 @@ export default function PlatformPage() {
           </div>
         </section>
 
-        {/* Integrations */}
         <section id="integrations" className="scroll-mt-24 border-b border-[var(--line)] bg-[#fbf9f4]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-24">
             <Head
@@ -271,7 +267,6 @@ export default function PlatformPage() {
           </div>
         </section>
 
-        {/* Principles */}
         <section className="border-b border-[var(--line)] bg-[#f4f2ec]">
           <div className="mx-auto w-full px-6 py-16 lg:px-10 lg:py-20">
             <p className="mono-label text-[#8a918b]">operating principles</p>
