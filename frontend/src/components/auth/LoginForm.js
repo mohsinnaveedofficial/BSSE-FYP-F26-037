@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Field from "./Field";
 import Notice from "./Notice";
-import { getPreviewAccount, verifyPreviewPassword } from "./previewAccount";
+import { getGithubAuthUrl, useLoginMutation } from "@/lib/api/hooks";
+import { normalizeApiError } from "@/lib/api/client";
+import { loginSchema, validateWithSchema } from "@/lib/validation/schemas";
 
 const btn =
   "auth-btn flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md px-4 text-[13.5px] font-medium disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer bg-[#0c1210] text-[#f4f2ec] hover:bg-[#0f5f4f]";
@@ -14,55 +16,51 @@ export default function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const loginMutation = useLoginMutation();
 
   async function onSubmit(e) {
     e.preventDefault();
     setError("");
-    setIsSubmitting(true);
+    setFieldErrors({});
+
+    const parsed = validateWithSchema(loginSchema, { email, password });
+    if (!parsed.success) {
+      setFieldErrors(parsed.errors);
+      setError(parsed.firstError);
+      return;
+    }
 
     try {
-      const account = getPreviewAccount();
-      if (!account || account.email.toLowerCase() !== email.trim().toLowerCase()) {
-        setError("Email or password is incorrect.");
-        return;
-      }
-
-      if (!account.emailVerified) {
-        setError("Verify your email before signing in.");
-        return;
-      }
-
-      if (!(await verifyPreviewPassword(account, password))) {
-        setError("Email or password is incorrect.");
-        return;
-      }
-
+      await loginMutation.mutateAsync(parsed.data);
       router.push("/dashboard");
-    } catch {
-      setError("We couldn't check your saved account in this browser. Check that site storage and Web Crypto are available.");
-    } finally {
-      setIsSubmitting(false);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
     }
   }
 
   return (
     <>
       <div className="auth-card auth-panel mt-7">
-        <form onSubmit={onSubmit} className="space-y-4">
-          <Field
-            id="email"
-            label="Work email"
-            icon="ri-mail-line"
-            type="email"
-            placeholder="you@company.com"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <div>
+        <form noValidate onSubmit={onSubmit} className="space-y-4">
+          <div className={fieldErrors.email ? "[&_.field-input]:border-[#c1441d]" : ""}>
+            <Field
+              id="email"
+              label="Work email"
+              icon="ri-mail-line"
+              type="email"
+              placeholder="you@company.com"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: undefined }));
+              }}
+            />
+          </div>
+          <div className={fieldErrors.password ? "[&_.field-input]:border-[#c1441d]" : ""}>
             <Field
               id="password"
               label="Password"
@@ -72,7 +70,10 @@ export default function LoginForm() {
               autoComplete="current-password"
               required
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: undefined }));
+              }}
             />
             <div className="mt-2 text-right">
               <Link href="/forgot-password" className="cursor-pointer text-[11.5px] font-medium text-[#0f5f4f] underline-offset-4 hover:underline">
@@ -80,22 +81,31 @@ export default function LoginForm() {
               </Link>
             </div>
           </div>
-          <button type="submit" className={btn} disabled={isSubmitting}>
-            {isSubmitting ? "Signing in…" : <>Sign in<i className="ri-arrow-right-line text-[14px]" /></>}
+          <button type="submit" className={btn} disabled={loginMutation.isPending}>
+            {loginMutation.isPending ? "Signing in…" : <>Sign in<i className="ri-arrow-right-line text-[14px]" /></>}
           </button>
+
+          <a
+            href={getGithubAuthUrl()}
+            className="auth-btn flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[var(--line-strong)] bg-transparent px-4 text-[13.5px] font-medium text-[#0c1210] hover:border-[#0c1210]/40 hover:bg-[#fbf9f4]"
+          >
+            <i className="ri-github-fill text-[15px]" />
+            Continue with GitHub
+          </a>
+
           {error && <p role="alert" className="text-[12px] leading-relaxed text-[#b23f20]">{error}</p>}
         </form>
 
         <div className="mt-6">
-          <Notice title="Preview authentication">
-            Passwords are stored as salted hashes in this browser only. No credentials reach a server and no email is sent.
+          <Notice title="Session security">
+            Authentication uses HttpOnly JWT cookies with automatic refresh token rotation.
           </Notice>
         </div>
 
         <p className="mono mt-5 text-[10px] leading-relaxed text-[#9aa19b]">
           having trouble?{" "}
           <Link href="/verify-email" className="cursor-pointer text-[#5d6660] underline underline-offset-4">
-            resend verification
+            verify email with OTP
           </Link>
         </p>
       </div>

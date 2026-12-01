@@ -5,12 +5,17 @@ import { usePathname } from "next/navigation";
 import Rail from "./Rail";
 import Topbar from "./Topbar";
 import CommandPalette from "./CommandPalette";
+import { useMe } from "@/lib/api/hooks";
+import { useRealtimeEvents } from "@/lib/socket/realtime";
 
 export default function ConsoleShell({ children }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const { data: me } = useMe();
+  useRealtimeEvents({ enabled: Boolean(me) });
 
   useEffect(() => setMobileOpen(false), [pathname]);
 

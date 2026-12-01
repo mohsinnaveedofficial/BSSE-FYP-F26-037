@@ -2,6 +2,92 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import {
+  useIncident,
+  useUpdateIncidentStateMutation,
+} from "@/lib/api/hooks";
+import { useRealtimeEvents } from "@/lib/socket/realtime";
+import {
+  updateIncidentStateSchema,
+  validateWithSchema,
+} from "@/lib/validation/schemas";
+
+function mapBackendIncidentToDetail(apiIncident) {
+  if (!apiIncident) return null;
+  const suspects = apiIncident.suspects ?? [];
+  const topSuspect = suspects[0];
+  const errorGroup = apiIncident.errorGroups?.[0];
+  const timeline = apiIncident.timeline ?? [];
+
+  return {
+    id: apiIncident.id,
+    title: apiIncident.title,
+    service: apiIncident.project?.name || apiIncident.project?.githubRepoFullName || "service",
+    environment: apiIncident.release?.environment || "production",
+    status: apiIncident.state,
+    severity: apiIncident.severity,
+    detected: apiIncident.detectedAt
+      ? new Date(apiIncident.detectedAt).toLocaleString()
+      : "recently",
+    summary:
+      apiIncident.evidence?.reason ||
+      errorGroup?.message ||
+      "Statistical anomaly detected after deployment.",
+    pullRequest: "—",
+    rollbackVersion: apiIncident.release?.previousReleaseId
+      ? `release ${apiIncident.release.previousReleaseId.slice(0, 8)}`
+      : "previous digest",
+    deployment: apiIncident.release?.sha?.slice(0, 7) || "—",
+    metrics: [
+      {
+        label: "Error logs ratio",
+        value: `${apiIncident.evidence?.signals?.errorLogs?.ratio ?? 0}x`,
+        note: `baseline ${apiIncident.evidence?.signals?.errorLogs?.baselineCount ?? 0} → post ${apiIncident.evidence?.signals?.errorLogs?.postDeployCount ?? 0}`,
+      },
+      {
+        label: "5xx rate",
+        value: `${((apiIncident.evidence?.signals?.metrics5xx?.postDeployRate ?? 0) * 100).toFixed(2)}%`,
+        note: `total traffic ${apiIncident.evidence?.signals?.metrics5xx?.totalTraffic ?? 0}`,
+      },
+      {
+        label: "Confidence",
+        value: apiIncident.evidence?.confidence != null
+          ? `${Math.round(apiIncident.evidence.confidence * 100)}%`
+          : "—",
+        note: topSuspect ? `top suspect ${topSuspect.sha.slice(0, 7)}` : "no suspect yet",
+      },
+    ],
+    chart: {
+      title: "Error signal",
+      unit: "count",
+      domain: [0, Math.max(10, apiIncident.evidence?.signals?.errorLogs?.postDeployCount ?? 10)],
+      ticks: [0, 5, 10],
+      values: [
+        apiIncident.evidence?.signals?.errorLogs?.baselineCount ?? 0,
+        apiIncident.evidence?.signals?.errorLogs?.baselineCount ?? 0,
+        apiIncident.evidence?.signals?.errorLogs?.postDeployCount ?? 0,
+        apiIncident.evidence?.signals?.errorLogs?.postDeployCount ?? 0,
+      ],
+      labels: ["baseline", "deploy", "post", "now"],
+    },
+    candidates: suspects.map((s) => ({
+      commit: s.sha.slice(0, 7),
+      author: s.author || "unknown",
+      score: Math.round(s.score * 100),
+      message: s.message,
+      reason: s.reason,
+      files: s.matchedFiles ?? [],
+      diff: [],
+    })),
+    timeline: timeline.map((ev) => ({
+      time: new Date(ev.createdAt).toLocaleTimeString(),
+      actor: ev.actor,
+      event: `${ev.fromState ? `${ev.fromState} → ` : ""}${ev.toState}${ev.reason ? `: ${ev.reason}` : ""}`,
+    })),
+    checks: [],
+    stackTrace: errorGroup?.sampleStackTrace || "",
+  };
+}
 
 const responseOptions = [
   {
@@ -157,13 +243,37 @@ function DecisionDialog({ kind, incident, response, onClose, onApprove, onReject
   );
 }
 
-export default function IncidentDetailView({ incident }) {
+export default function IncidentDetailView({ incidentId, fallbackIncident, incident: propIncident }) {
+  const { data: liveIncident, isLoading } = useIncident(incidentId, {
+    enabled: Boolean(incidentId) && !fallbackIncident,
+  });
+  useRealtimeEvents({
+    enabled: Boolean(incidentId) && !fallbackIncident,
+    incidentId: incidentId || null,
+  });
+  const updateStateMutation = useUpdateIncidentStateMutation();
+
+  const incident = useMemo(() => {
+    if (liveIncident) return mapBackendIncidentToDetail(liveIncident);
+    return propIncident || fallbackIncident;
+  }, [liveIncident, propIncident, fallbackIncident]);
+
   const [acknowledged, setAcknowledged] = useState(false);
   const [notice, setNotice] = useState("");
   const [selectedResponse, setSelectedResponse] = useState("pr");
   const [dialog, setDialog] = useState(null);
   const [decision, setDecision] = useState(null);
-  const [expandedCandidate, setExpandedCandidate] = useState(incident.candidates[0]?.commit || null);
+  const [expandedCandidate, setExpandedCandidate] = useState(
+    incident?.candidates?.[0]?.commit || null
+  );
+
+  if (!incident) {
+    return (
+      <div className="px-4 py-10 text-center text-[13px] text-[#5d6660]">
+        {isLoading ? "Loading incident details…" : "Incident not found."}
+      </div>
+    );
+  }
 
   const selected = responseOptions.find((option) => option.id === selectedResponse) || responseOptions[0];
   const actionLabel = {
@@ -198,12 +308,30 @@ export default function IncidentDetailView({ incident }) {
     };
   }, [decision, incident.pullRequest, incident.rollbackVersion]);
 
-  function approveResponse() {
+  async function approveResponse() {
+    if (liveIncident?.id) {
+      const parsed = validateWithSchema(updateIncidentStateSchema, {
+        state: "RESOLVED",
+        reason: `Approved ${selected.title} in console`,
+      });
+      if (parsed.success) {
+        await updateStateMutation.mutateAsync({ id: liveIncident.id, ...parsed.data });
+      }
+    }
     setDecision({ kind: "approved", response: selected.id, time: "just now" });
     setDialog(null);
   }
 
-  function rejectResponse(reason) {
+  async function rejectResponse(reason) {
+    if (liveIncident?.id) {
+      const parsed = validateWithSchema(updateIncidentStateSchema, {
+        state: "DISMISSED",
+        reason: reason || "Rejected in console",
+      });
+      if (parsed.success) {
+        await updateStateMutation.mutateAsync({ id: liveIncident.id, ...parsed.data });
+      }
+    }
     setDecision({ kind: "rejected", reason, time: "just now" });
     setDialog(null);
   }

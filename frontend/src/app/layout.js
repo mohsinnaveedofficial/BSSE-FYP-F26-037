@@ -1,5 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "remixicon/fonts/remixicon.css";
+import AppProviders from "@/components/providers/AppProviders";
 import "./globals.css";
 
 const geist = Geist({
@@ -21,7 +22,9 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
-      <body className="bg-[#f4f2ec] font-sans text-[#111815] antialiased">{children}</body>
+      <body className="bg-[#f4f2ec] font-sans text-[#111815] antialiased">
+        <AppProviders>{children}</AppProviders>
+      </body>
     </html>
   );
 }

@@ -6,9 +6,9 @@ export const metadata = { title: "Choose a new password · OpsIntel" };
 
 async function ResetPasswordContent({ searchParams }) {
   const params = await searchParams;
-  const token = typeof params?.token === "string" ? params.token : "";
+  const email = typeof params?.email === "string" ? params.email : "";
 
-  return <PasswordResetView token={token} />;
+  return <PasswordResetView initialEmail={email} />;
 }
 
 export default function ResetPasswordPage({ searchParams }) {

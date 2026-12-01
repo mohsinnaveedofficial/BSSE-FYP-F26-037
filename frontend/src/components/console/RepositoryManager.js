@@ -1,96 +1,69 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import RepositoryTable, {
-  availableRepositories,
-  initialRepositories,
-} from "./RepositoryTable";
+import { useEffect, useState } from "react";
+import { toast } from "@/components/ui/toast";
+import RepositoryTable from "./RepositoryTable";
+import {
+  useCreateProjectMutation,
+  useGithubRepos,
+  useProjects,
+} from "@/lib/api/hooks";
+import { createProjectSchema, validateWithSchema } from "@/lib/validation/schemas";
 
-const STORAGE_KEY = "opsintel-connected-repositories";
-const initialNames = initialRepositories.map(({ name }) => name);
-const initialSnapshot = JSON.stringify(initialNames);
-const repositoryChangeEvent = "opsintel-repositories-changed";
-let memoryConnectedNames = initialNames;
-let connectedNamesInitialized = false;
+function mapProjectToRow(project) {
+  const stackLabel =
+    project.stack && project.stack !== "UNKNOWN" ? project.stack : "Detected pending";
+  const hasTelemetry = Boolean(project.lokiLabels || project.prometheusJob);
 
-function parseConnectedNames(snapshot) {
-  try {
-    const savedNames = JSON.parse(snapshot);
-    if (Array.isArray(savedNames) && savedNames.every((name) => typeof name === "string")) {
-      return [
-        ...new Set([
-          ...initialNames,
-          ...availableRepositories
-            .filter(({ name }) => savedNames.includes(name))
-            .map(({ name }) => name),
-        ]),
-      ];
-    }
-  } catch {
-    return initialNames;
-  }
-  return initialNames;
-}
-
-function getConnectedSnapshot() {
-  if (!connectedNamesInitialized) {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) memoryConnectedNames = parseConnectedNames(saved);
-    } catch {
-      memoryConnectedNames = initialNames;
-    }
-    connectedNamesInitialized = true;
-  }
-  return JSON.stringify(memoryConnectedNames);
-}
-
-function subscribeToConnectedNames(onChange) {
-  window.addEventListener("storage", onChange);
-  window.addEventListener(repositoryChangeEvent, onChange);
-  return () => {
-    window.removeEventListener("storage", onChange);
-    window.removeEventListener(repositoryChangeEvent, onChange);
+  return {
+    id: project.id,
+    name: project.name || project.githubRepoFullName,
+    status: project.stack === "UNKNOWN" ? "analysing" : "ready",
+    attention: false,
+    desc: project.githubRepoFullName,
+    stack: [stackLabel, project.defaultBranch || "main"],
+    more: project.isPrivate ? "private" : "public",
+    meta: `${project.defaultBranch} · ${project.prometheusJob || "no prom job"}`,
+    steps: [true, project.stack !== "UNKNOWN", hasTelemetry],
+    done: hasTelemetry ? "3/3" : project.stack !== "UNKNOWN" ? "2/3" : "1/3",
+    coverage: "—",
+    health: project.stack !== "UNKNOWN" ? 95 : 80,
+    healthColor: project.stack !== "UNKNOWN" ? "#0f5f4f" : "#96680f",
+    last: project.updatedAt
+      ? new Date(project.updatedAt).toLocaleDateString()
+      : "recently",
   };
 }
 
-function saveConnectedNames(names) {
-  memoryConnectedNames = names;
-  let saved = true;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(names));
-  } catch {
-    saved = false;
-  }
-  window.dispatchEvent(new Event(repositoryChangeEvent));
-  return saved;
-}
-
 export default function RepositoryManager() {
-  const connectedSnapshot = useSyncExternalStore(
-    subscribeToConnectedNames,
-    getConnectedSnapshot,
-    () => initialSnapshot,
-  );
-  const connectedNames = parseConnectedNames(connectedSnapshot);
-  const [selectedNames, setSelectedNames] = useState([]);
   const [connectOpen, setConnectOpen] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [notice, setNotice] = useState("");
-  const syncTimer = useRef(null);
+  const [manualRepo, setManualRepo] = useState("");
+  const [selectedRepos, setSelectedRepos] = useState([]);
+  const [formError, setFormError] = useState("");
 
-  const repositories = [
-    ...initialRepositories,
-    ...availableRepositories.filter(({ name }) => connectedNames.includes(name)),
-  ];
-  const availableToConnect = availableRepositories.filter(
-    ({ name }) => !connectedNames.includes(name),
+  const {
+    data: projectsData,
+    isLoading: projectsLoading,
+    refetch: refetchProjects,
+    isFetching: projectsFetching,
+  } = useProjects({ page: 1, perPage: 50 });
+
+  const {
+    data: githubReposData,
+    isLoading: githubLoading,
+    refetch: refetchGithub,
+  } = useGithubRepos(
+    { page: 1, perPage: 50 },
+    { enabled: connectOpen }
   );
 
-  useEffect(() => {
-    return () => clearTimeout(syncTimer.current);
-  }, []);
+  const createProject = useCreateProjectMutation();
+
+  const projects = projectsData?.items ?? [];
+  const repositories = projects.map(mapProjectToRow);
+  const availableToConnect = (githubReposData?.items ?? []).filter(
+    (repo) => !repo.connected
+  );
 
   useEffect(() => {
     if (!connectOpen) return undefined;
@@ -101,33 +74,54 @@ export default function RepositoryManager() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [connectOpen]);
 
-  function toggleSelection(name) {
-    setSelectedNames((current) =>
-      current.includes(name)
-        ? current.filter((selected) => selected !== name)
-        : [...current, name],
+  function toggleSelection(fullName) {
+    setSelectedRepos((current) =>
+      current.includes(fullName)
+        ? current.filter((item) => item !== fullName)
+        : [...current, fullName]
     );
   }
 
-  function connectSelected() {
-    const selected = availableToConnect.filter(({ name }) => selectedNames.includes(name));
-    if (selected.length === 0) return;
+  async function connectSelected() {
+    setFormError("");
+    const targets = [...selectedRepos];
+    if (manualRepo.trim()) {
+      const parsed = validateWithSchema(createProjectSchema, {
+        githubRepoFullName: manualRepo.trim(),
+      });
+      if (!parsed.success) {
+        setFormError(parsed.firstError);
+        return;
+      }
+      targets.push(parsed.data.githubRepoFullName);
+    }
 
-    const saveSucceeded = saveConnectedNames([
-      ...new Set([...connectedNames, ...selected.map(({ name }) => name)]),
-    ]);
-    setSelectedNames([]);
+    const uniqueTargets = [...new Set(targets)];
+    if (uniqueTargets.length === 0) {
+      setFormError("Select a repository or enter owner/repo.");
+      return;
+    }
+
+    for (const fullName of uniqueTargets) {
+      const parsed = validateWithSchema(createProjectSchema, {
+        githubRepoFullName: fullName,
+      });
+      if (!parsed.success) {
+        setFormError(parsed.firstError);
+        return;
+      }
+      await createProject.mutateAsync(parsed.data);
+    }
+
+    setSelectedRepos([]);
+    setManualRepo("");
     setConnectOpen(false);
-    setNotice(`${selected.map(({ name }) => name).join(", ")} queued for analysis. No repository files were changed.${saveSucceeded ? "" : " This browser could not save the selection, so it will be temporary."}`);
   }
 
-  function requestResync() {
-    if (syncing) return;
-    setSyncing(true);
-    setNotice(
-      `Re-sync queued for ${repositories.length} repositories. Live GitHub sync is not configured in this frontend.`,
-    );
-    syncTimer.current = setTimeout(() => setSyncing(false), 1200);
+  async function requestResync() {
+    await refetchProjects();
+    if (connectOpen) await refetchGithub();
+    toast.add({ title: "Repositories synced with backend.", type: "success" });
   }
 
   return (
@@ -139,7 +133,7 @@ export default function RepositoryManager() {
               <span className="h-1 w-1 rounded-full bg-[#0f5f4f]" />
               <span className="mono-label text-[#8a918b]">repositories</span>
               <span className="mono ml-1 text-[10px] text-[#a8ada7]">
-                {repositories.length} connected
+                {projectsLoading ? "loading…" : `${repositories.length} connected`}
               </span>
             </div>
             <h1 className="display mt-2.5 text-[26px] leading-[1.08] tracking-[-0.02em] text-[#0c1210] lg:text-[30px]">
@@ -154,16 +148,18 @@ export default function RepositoryManager() {
             <button
               type="button"
               onClick={requestResync}
-              disabled={syncing}
+              disabled={projectsFetching}
               className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[12px] text-[#0c1210] transition-colors hover:bg-white disabled:cursor-wait disabled:opacity-60"
             >
-              <i className={`ri-refresh-line text-[13px] ${syncing ? "animate-spin" : ""}`} />
-              {syncing ? "Queueing…" : "Re-sync"}
+              <i className={`ri-refresh-line text-[13px] ${projectsFetching ? "animate-spin" : ""}`} />
+              {projectsFetching ? "Syncing…" : "Re-sync"}
             </button>
             <button
               type="button"
               onClick={() => {
-                setSelectedNames([]);
+                setSelectedRepos([]);
+                setManualRepo("");
+                setFormError("");
                 setConnectOpen(true);
               }}
               className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#0c1210] px-3 py-1.5 text-[12px] font-medium text-[#f4f2ec] transition-colors hover:bg-[#0f5f4f]"
@@ -174,24 +170,6 @@ export default function RepositoryManager() {
           </div>
         </div>
       </div>
-
-      {notice && (
-        <div
-          role="status"
-          className="mx-4 mt-4 flex items-start gap-2 rounded-[4px] border border-[#b8d5c9] bg-[#e6f0eb] px-3 py-2 text-[12px] text-[#285c4c] lg:mx-8"
-        >
-          <i className="ri-information-line mt-0.5 text-[14px]" />
-          <p className="min-w-0 flex-1">{notice}</p>
-          <button
-            type="button"
-            onClick={() => setNotice("")}
-            className="cursor-pointer text-[#52776a] hover:text-[#0c1210]"
-            aria-label="Dismiss message"
-          >
-            <i className="ri-close-line text-[15px]" />
-          </button>
-        </div>
-      )}
 
       <RepositoryTable repositories={repositories} />
 
@@ -210,7 +188,7 @@ export default function RepositoryManager() {
           >
             <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] px-5 py-4">
               <div>
-                <p className="mono-label text-[#8a918b]">GitHub · northwind-labs</p>
+                <p className="mono-label text-[#8a918b]">GitHub · Repositories</p>
                 <h2
                   id="connect-repository-title"
                   className="mt-1 text-[18px] font-medium tracking-[-0.02em] text-[#0c1210]"
@@ -227,85 +205,91 @@ export default function RepositoryManager() {
                 <i className="ri-close-line text-[17px]" />
               </button>
             </div>
+
+            <div className="border-b border-[var(--line)] px-5 py-3">
+              <label htmlFor="manual-repo" className="mono block text-[9.5px] uppercase tracking-[0.12em] text-[#8a918b]">
+                Connect by full name (owner/repo)
+              </label>
+              <input
+                id="manual-repo"
+                type="text"
+                placeholder="acme/checkout-api"
+                value={manualRepo}
+                onChange={(e) => {
+                  setManualRepo(e.target.value);
+                  if (formError) setFormError("");
+                }}
+                className="field-input mt-1.5 h-9 w-full rounded-[4px] px-3 text-[12.5px]"
+              />
+              {formError && (
+                <p role="alert" className="mt-1.5 text-[11.5px] text-[#c1441d]">
+                  {formError}
+                </p>
+              )}
+            </div>
+
             <p className="mono px-5 py-3 text-[9px] uppercase tracking-[0.1em] text-[#8a918b]">
-              Read-only scope requested · write scope is granted per repository
+              Or pick from your GitHub repositories
             </p>
-            <ul className="space-y-1 px-3">
-              {availableToConnect.map((repository) => {
-                const selected = selectedNames.includes(repository.name);
+
+            <div className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {githubLoading && (
+                <p className="px-5 py-6 text-center text-[12.5px] text-[#7a817b]">
+                  Loading GitHub repositories…
+                </p>
+              )}
+              {!githubLoading && availableToConnect.length === 0 && (
+                <p className="px-5 py-6 text-center text-[12.5px] text-[#7a817b]">
+                  No additional GitHub repositories found. Enter owner/repo above to connect directly.
+                </p>
+              )}
+              {availableToConnect.map((repo) => {
+                const checked = selectedRepos.includes(repo.fullName);
                 return (
-                  <li key={repository.name}>
-                    <button
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => toggleSelection(repository.name)}
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-[4px] border px-3 py-2.5 text-left transition-colors ${
-                        selected
-                          ? "border-[#8bb7a5] bg-[#e8f1ec]"
-                          : "border-transparent hover:border-[var(--line)] hover:bg-white"
-                      }`}
-                    >
-                      <span className="flex h-5 w-5 flex-none items-center justify-center rounded-[3px] border border-[var(--line-strong)] bg-white text-[#0f5f4f]">
-                        {selected && <i className="ri-check-line text-[13px]" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[12.5px] font-medium text-[#0c1210]">
-                          {repository.name}
+                  <label
+                    key={repo.id}
+                    className="flex cursor-pointer items-start gap-3 px-5 py-3.5 transition-colors hover:bg-white"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSelection(repo.fullName)}
+                      className="mt-1 h-4 w-4 cursor-pointer accent-[#0f5f4f]"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="mono text-[13px] font-medium text-[#0c1210]">
+                          {repo.fullName}
                         </span>
-                        <span className="mono mt-0.5 block truncate text-[9.5px] text-[#8a918b]">
-                          {repository.stack[0]} · private · sample repository
+                        <span className="mono rounded-[3px] border border-[var(--line)] px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em] text-[#7a817b]">
+                          {repo.private ? "private" : "public"}
                         </span>
                       </span>
-                      <span className="mono text-[9px] text-[#8a918b]">
-                        {repository.meta.split(" · ")[0]}
+                      <span className="mt-1 block text-[11.5px] text-[#7a817b]">
+                        Default branch: {repo.defaultBranch}
                       </span>
-                    </button>
-                  </li>
+                    </span>
+                  </label>
                 );
               })}
-              {availableToConnect.length === 0 && (
-                <li className="px-3 py-7 text-center">
-                  <p className="text-[13px] text-[#4c544f]">All sample repositories are connected.</p>
-                  <p className="mono mt-1 text-[9px] text-[#8a918b]">
-                    Live repository discovery is not configured in this frontend.
-                  </p>
-                </li>
-              )}
-            </ul>
-            <div className="mx-5 mt-3 border-t border-[var(--line)] pt-3">
-              <p className="text-[11.5px] leading-[1.6] text-[#5d6660]">
-                OpsIntel will analyse the module graph and propose setup changes. No files are
-                written back to the repository.
-              </p>
-              <div className="mt-4 flex items-center justify-between gap-3 pb-4">
-                <span className="mono text-[9.5px] uppercase tracking-[0.08em] text-[#8a918b]">
-                  {selectedNames.length} selected
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConnectOpen(false)}
-                    className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[11px] text-[#4c544f] hover:bg-white"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={connectSelected}
-                    disabled={selectedNames.length === 0}
-                    className="cursor-pointer rounded-[4px] bg-[#0c1210] px-3 py-1.5 text-[11px] font-medium text-white hover:bg-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    Connect{selectedNames.length ? ` ${selectedNames.length}` : ""}
-                  </button>
-                </div>
-              </div>
-              <Link
-                href="/integrations"
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-5 py-4">
+              <button
+                type="button"
                 onClick={() => setConnectOpen(false)}
-                className="mono mb-4 inline-flex text-[9px] uppercase tracking-[0.1em] text-[#0f5f4f] hover:underline"
+                className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[12px] text-[#4c544f] hover:bg-white"
               >
-                Review GitHub scopes →
-              </Link>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={connectSelected}
+                disabled={createProject.isPending}
+                className="cursor-pointer rounded-[4px] bg-[#0c1210] px-3.5 py-1.5 text-[12px] font-medium text-[#f4f2ec] hover:bg-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {createProject.isPending ? "Connecting…" : "Connect"}
+              </button>
             </div>
           </section>
         </div>

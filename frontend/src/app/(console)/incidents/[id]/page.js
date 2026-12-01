@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import IncidentDetailView from "@/components/console/IncidentDetailView";
 import {
   INCIDENT_DETAILS,
@@ -17,9 +16,8 @@ export async function generateMetadata({ params }) {
 
 async function IncidentDetailContent({ params }) {
   const { id } = await params;
-  const incident = INCIDENT_DETAILS[id];
-  if (!incident) notFound();
-  return <IncidentDetailView incident={incident} />;
+  const fallbackIncident = INCIDENT_DETAILS[id] || null;
+  return <IncidentDetailView incidentId={id} fallbackIncident={fallbackIncident} />;
 }
 
 export default function IncidentDetailPage({ params }) {

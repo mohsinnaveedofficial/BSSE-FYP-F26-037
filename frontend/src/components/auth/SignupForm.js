@@ -5,18 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Field from "./Field";
 import Notice from "./Notice";
-import { createPasswordCredential, savePreviewAccount } from "./previewAccount";
 import { getPasswordScore, passwordRules } from "./passwordPolicy";
+import { getGithubAuthUrl, useRegisterMutation } from "@/lib/api/hooks";
+import { normalizeApiError } from "@/lib/api/client";
+import { registerSchema, validateWithSchema } from "@/lib/validation/schemas";
 
 const levels = ["–", "Weak", "Weak", "Fair", "Good", "Strong"];
 const barColor = { weak: "bg-[#c1441d]", fair: "bg-[#c28a2b]", good: "bg-[#0f5f4f]" };
 
 export default function SignupForm() {
   const router = useRouter();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const registerMutation = useRegisterMutation();
 
   const results = passwordRules.map(([, test]) => test(password));
   const score = getPasswordScore(password);
@@ -25,6 +29,12 @@ export default function SignupForm() {
   async function onSubmit(e) {
     e.preventDefault();
     setError("");
+
+    const parsed = validateWithSchema(registerSchema, { name, email, password });
+    if (!parsed.success) {
+      setError(parsed.firstError);
+      return;
+    }
 
     if (score < passwordRules.length) {
       setError("Choose a password that meets all five requirements.");
@@ -36,46 +46,41 @@ export default function SignupForm() {
       return;
     }
 
-    const formData = new FormData(e.currentTarget);
-    const account = {
-      name: String(formData.get("name")).trim(),
-      email: String(formData.get("email")).trim(),
-      company: String(formData.get("company")).trim(),
-      emailVerified: false,
-      createdAt: new Date().toISOString(),
-    };
-
-    setIsSubmitting(true);
     try {
-      const credential = await createPasswordCredential(password);
-      savePreviewAccount({ ...account, ...credential });
-    } catch {
-      setError("We couldn't securely save your account in this browser. Check that browser storage and Web Crypto are available, then try again.");
-      setIsSubmitting(false);
-      return;
+      await registerMutation.mutateAsync(parsed.data);
+      router.push(`/verify-email?email=${encodeURIComponent(parsed.data.email)}`);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
     }
-
-    router.push("/signup-success");
   }
 
   return (
     <>
       <div className="auth-card auth-panel mt-7">
-        <form onSubmit={onSubmit} className="space-y-4">
-          <Field id="name" label="Full name" icon="ri-user-line" type="text" placeholder="Dana Kovac" autoComplete="name" required />
+        <form noValidate onSubmit={onSubmit} className="space-y-4">
+          <Field
+            id="name"
+            label="Full name"
+            icon="ri-user-line"
+            type="text"
+            placeholder="Dana Kovac"
+            autoComplete="name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+          />
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field id="email" label="Work email" icon="ri-mail-line" type="email" placeholder="you@company.com" autoComplete="email" required />
-            <Field
-              id="company"
-              label="Company"
-              icon="ri-building-line"
-              type="text"
-              placeholder="Northwind"
-              autoComplete="organization"
-              labelRight={<span className="mono text-[9.5px] uppercase tracking-[0.14em] text-[#9aa19b]">optional</span>}
-            />
-          </div>
+          <Field
+            id="email"
+            label="Work email"
+            icon="ri-mail-line"
+            type="email"
+            placeholder="you@company.com"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
 
           <div>
             <Field
@@ -119,17 +124,26 @@ export default function SignupForm() {
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={registerMutation.isPending}
             className="auth-btn flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#0c1210] px-4 text-[13.5px] font-medium text-[#f4f2ec] hover:bg-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isSubmitting ? "Creating account…" : <>Create account<i className="ri-arrow-right-line text-[14px]" /></>}
+            {registerMutation.isPending ? "Creating account…" : <>Create account<i className="ri-arrow-right-line text-[14px]" /></>}
           </button>
+
+          <a
+            href={getGithubAuthUrl()}
+            className="auth-btn flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[var(--line-strong)] bg-transparent px-4 text-[13.5px] font-medium text-[#0c1210] hover:border-[#0c1210]/40 hover:bg-[#fbf9f4]"
+          >
+            <i className="ri-github-fill text-[15px]" />
+            Sign up with GitHub
+          </a>
+
           {error && <p role="alert" className="text-[12px] leading-relaxed text-[#b23f20]">{error}</p>}
         </form>
 
         <div className="mt-6">
-          <Notice title="Preview environment">
-            Your account is created in this browser only. The password is stored as a salted hash; email verification is simulated and no email is sent.
+          <Notice title="Email verification">
+            We will send a 6-digit verification code to your email address after signup.
           </Notice>
         </div>
       </div>

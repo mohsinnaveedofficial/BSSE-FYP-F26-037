@@ -3,38 +3,33 @@
 import { useState } from "react";
 import Link from "next/link";
 import Field from "./Field";
-import Notice from "./Notice";
-import { createPasswordResetRequest, getPreviewAccount } from "./previewAccount";
-
-const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { useForgotPasswordMutation } from "@/lib/api/hooks";
+import { normalizeApiError } from "@/lib/api/client";
+import { sendOtpSchema, validateWithSchema } from "@/lib/validation/schemas";
 
 export default function ForgotForm() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState("");
-  const [resetHref, setResetHref] = useState("");
+  const forgotMutation = useForgotPasswordMutation();
 
-  function onSubmit(e) {
+  async function onSubmit(e) {
     e.preventDefault();
     setSentTo("");
-    setResetHref("");
-    const value = email.trim();
-    if (!value) return setError("Enter your work email.");
-    if (!emailRe.test(value)) return setError("Enter a valid email address.");
     setError("");
 
-    try {
-      const account = getPreviewAccount();
-      if (account && account.email.toLowerCase() === value.toLowerCase()) {
-        const request = createPasswordResetRequest(value);
-        setResetHref(`/reset-password?token=${encodeURIComponent(request.token)}`);
-      }
-    } catch {
-      setError("We couldn't prepare a reset link in this browser. Check that site storage is available and try again.");
+    const parsed = validateWithSchema(sendOtpSchema, { email });
+    if (!parsed.success) {
+      setError(parsed.firstError);
       return;
     }
 
-    setSentTo(value);
+    try {
+      await forgotMutation.mutateAsync(parsed.data);
+      setSentTo(parsed.data.email);
+    } catch (err) {
+      setError(normalizeApiError(err).message);
+    }
   }
 
   return (
@@ -64,35 +59,32 @@ export default function ForgotForm() {
               </p>
             )}
           </div>
-
           <button
             type="submit"
+            disabled={forgotMutation.isPending}
             className="auth-btn flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#0c1210] px-4 text-[13.5px] font-medium text-[#f4f2ec] hover:bg-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Request reset link<i className="ri-arrow-right-line text-[14px]" />
+            {forgotMutation.isPending ? "Sending…" : <>Send reset code<i className="ri-arrow-right-line text-[14px]" /></>}
           </button>
-        </form>
 
-        {sentTo && (
-          <div className="mt-6">
-            <Notice title="Reset link requested">
-              If an account exists for {sentTo}, a reset link is ready in this browser. This preview does not send email.
-              {resetHref && (
-                <Link href={resetHref} className="mt-2 inline-flex cursor-pointer font-medium text-[#0f5f4f] underline underline-offset-4">
-                  Open reset link
-                </Link>
-              )}
-            </Notice>
-          </div>
-        )}
+          {sentTo && (
+            <div role="status" className="rounded-md border border-[#b9d7cc] bg-[#edf6f2] px-3.5 py-3 text-[12px] leading-[1.6] text-[#0f5f4f]">
+              <p className="font-medium">Reset code sent to {sentTo}</p>
+              <Link
+                href={`/reset-password?email=${encodeURIComponent(sentTo)}`}
+                className="mt-1.5 inline-flex items-center gap-1 font-medium underline underline-offset-4"
+              >
+                Enter code and choose new password
+                <i className="ri-arrow-right-line text-[13px]" />
+              </Link>
+            </div>
+          )}
+        </form>
       </div>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-[12.5px]">
-        <Link href="/auth/login" className="cursor-pointer font-medium text-[#0f5f4f] underline-offset-4 hover:underline">
+      <div className="mt-6">
+        <Link href="/auth/login" className="cursor-pointer text-[12.5px] font-medium text-[#0f5f4f] underline-offset-4 hover:underline">
           Back to sign in
-        </Link>
-        <Link href="/auth/signup" className="cursor-pointer text-[#5d6660] underline-offset-4 hover:underline">
-          Create an account
         </Link>
       </div>
     </>
