@@ -1,0 +1,6 @@
+WrappedError: could not sync inventory
+    at InventorySync.run (/app/dist/inventory/sync.js:70:15)
+    at processTicksAndRejections (node:internal/process/task_queues:95:5)
+Caused by: TimeoutError: Timeout of 5000ms exceeded for https://api.partner.example/v2/items?page=17
+    at ClientRequest.<anonymous> (/app/node_modules/got/dist/source/core/index.js:612:25)
+    at Object.onceWrapper (node:events:633:26)

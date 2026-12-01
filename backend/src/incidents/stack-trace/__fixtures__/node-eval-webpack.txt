@@ -1,0 +1,5 @@
+TypeError [ERR_INVALID_ARG_TYPE]: The "path" argument must be of type string. Received undefined
+    at Object.join (node:path:1268:7)
+    at eval (webpack-internal:///./src/server/assets.ts:21:30)
+    at eval (eval at <anonymous> (webpack-internal:///./src/server/render.ts:5:1), <anonymous>:1:1)
+    at renderPage (webpack-internal:///(rsc)/./src/server/render.ts:88:12)

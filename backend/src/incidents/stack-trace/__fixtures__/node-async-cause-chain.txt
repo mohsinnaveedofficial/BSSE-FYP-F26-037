@@ -1,0 +1,17 @@
+Error: Failed to load order o-4821 for user 9d3b2c1e-1f2a-4b7c-9d0e-123456789abc
+    at OrdersService.loadOrder (/usr/src/app/dist/orders/orders.service.js:57:19)
+    at async Promise.all (index 1)
+    at async OrdersService.summarize (/usr/src/app/dist/orders/orders.service.js:81:22)
+    at async OrdersController.summary (/usr/src/app/dist/orders/orders.controller.js:44:20)
+    at async /usr/src/app/node_modules/@nestjs/core/router/router-execution-context.js:46:28
+    at async /usr/src/app/node_modules/@nestjs/core/router/router-proxy.js:9:17 {
+  [cause]: Error: connect ECONNREFUSED 10.0.3.12:5432
+      at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1555:16)
+      at Pool.connect (/usr/src/app/node_modules/pg-pool/index.js:45:11) {
+    errno: -111,
+    code: 'ECONNREFUSED',
+    syscall: 'connect',
+    address: '10.0.3.12',
+    port: 5432
+  }
+}

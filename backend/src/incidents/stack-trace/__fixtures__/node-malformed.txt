@@ -1,0 +1,2 @@
+{"level":50,"time":1700000000000,"msg":"upstream exploded <<<
+%%% not a stack trace at all ^^^

@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Not, Repository } from 'typeorm';
+import { IncidentsService } from '../incidents/incidents.service';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsService } from '../projects/projects.service';
 import { Release } from './entities/release.entity';
@@ -40,6 +41,9 @@ export class ReleaseIngestionService {
     private readonly githubAppService: GithubAppService,
     private readonly commitIngestionService: CommitIngestionService,
     private readonly projectsService: ProjectsService,
+    @Optional()
+    @Inject(forwardRef(() => IncidentsService))
+    private readonly incidentsService?: IncidentsService,
   ) {}
 
   async ingestDeployment(
@@ -215,7 +219,11 @@ export class ReleaseIngestionService {
     }
 
     try {
-      return await this.releasesRepository.save(release);
+      const saved = await this.releasesRepository.save(release);
+      if (saved.status === 'success' && this.incidentsService) {
+        await this.incidentsService.scheduleChecks(saved);
+      }
+      return saved;
     } catch (error) {
       if (!isUniqueViolation(error)) {
         throw error;

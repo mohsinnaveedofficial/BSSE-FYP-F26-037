@@ -45,6 +45,20 @@ export class IncidentsController {
     );
   }
 
+  /** Stored detection decisions, including checks that did not fire. */
+  @Get('projects/:id/detection-checks')
+  listChecks(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListIncidentsQueryDto,
+  ) {
+    return this.incidentsService.listChecksForProject(
+      id,
+      user.id,
+      query.perPage ?? 30,
+    );
+  }
+
   @Get('incidents/:id')
   findOne(
     @CurrentUser() user: User,

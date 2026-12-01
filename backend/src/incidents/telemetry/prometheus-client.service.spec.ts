@@ -95,3 +95,49 @@ describe('PrometheusClientService', () => {
     });
   });
 });
+
+describe('PrometheusClientService range and vector queries', () => {
+  const originalFetch = global.fetch;
+  const service = new PrometheusClientService({
+    get: jest.fn((key: string) => (key === 'PROMETHEUS_URL' ? 'http://prom:9090' : undefined)),
+  } as unknown as ConfigService);
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('queryRange passes step and parses samples, keeping NaN as NaN', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: jest.fn().mockResolvedValue({
+        status: 'success',
+        data: { resultType: 'matrix', result: [{ metric: {}, values: [[1, '0.05'], [2, 'NaN']] }] },
+      }),
+    } as any);
+    const out = await service.queryRange('histogram_quantile(0.95, x)', new Date(1000), new Date(2000), 30);
+    const url = new URL((global.fetch as jest.Mock).mock.calls[0][0]);
+    expect(url.pathname).toBe('/api/v1/query_range');
+    expect(url.searchParams.get('step')).toBe('30');
+    expect(out[0].values[0]).toEqual([1, 0.05]);
+    expect(Number.isNaN(out[0].values[1][1])).toBe(true);
+  });
+
+  it('queryVector returns labelled numeric samples', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: jest.fn().mockResolvedValue({
+        status: 'success',
+        data: { resultType: 'vector', result: [{ metric: { route: '/orders' }, value: [1, '12'] }] },
+      }),
+    } as any);
+    expect(await service.queryVector('sum by (route) (x)', new Date())).toEqual([
+      { metric: { route: '/orders' }, value: 12 },
+    ]);
+  });
+
+  it('queryRange throws on HTTP errors', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 503, text: jest.fn().mockResolvedValue('') } as any);
+    await expect(service.queryRange('q', new Date(), new Date(), 30)).rejects.toThrow('Prometheus returned HTTP 503');
+  });
+});

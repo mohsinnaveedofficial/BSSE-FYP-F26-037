@@ -1,0 +1,29 @@
+{
+  "run_id": "20261130T103456782Z-nest-infra-bad-env",
+  "status": "completed",
+  "started_at": "2026-11-30T10:34:58.130192+00:00",
+  "code_version": {
+    "commit": "d130a52b30ddd07cadad2433977f6740a560377e",
+    "dirty": true,
+    "tracked_diff_sha256": "cd297dc7db27f9d17d88bfa19697974d2231754377ab7393157b29f6ddbbc19e"
+  },
+  "dataset_version": "0.1.0",
+  "manifest_sha256": "1f9344cba868eab17ec132e6e98f5468e1659df775c79b405ddd7ab911a1b242",
+  "scenario_ids": [
+    "nest-infra-bad-env"
+  ],
+  "seed": 101,
+  "benchmark_mode": true,
+  "settings": {
+    "baseline_seconds": 60.0,
+    "detect_seconds": 60.0,
+    "wait_check_seconds": 155.0,
+    "rps": 10.0,
+    "soak_seconds": null,
+    "detector_fast_window_minutes": 1,
+    "detector_slow_window_minutes": 2,
+    "fast_check_delay_ms": "75000",
+    "slow_check_delay_ms": "135000"
+  },
+  "completed_at": "2026-11-30T10:38:22.753665+00:00"
+}

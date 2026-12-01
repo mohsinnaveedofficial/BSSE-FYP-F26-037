@@ -1,0 +1,476 @@
+{
+  "app": "nest-demo",
+  "repo_path": "D:\\Mohsin Old Data\\javascript\\opsintel\\bench\\.work\\repos\\nest-demo",
+  "commit_count": 35,
+  "head_sha": "d130a52b30ddd07cadad2433977f6740a560377e",
+  "commits": [
+    {
+      "index": 0,
+      "sha": "f44703a1c28721dc62ce778282af4932ab93e436",
+      "message": "chore: initial nest-demo service scaffold",
+      "timestamp": "2026-01-01T10:00:00Z",
+      "files": []
+    },
+    {
+      "index": 1,
+      "sha": "7e8679ad78f4d25e4f66db481e59bdb2ce9ca345",
+      "message": "chore: add initial SQL migration baseline",
+      "timestamp": "2026-01-01T11:00:00Z",
+      "files": [
+        "db/migrations/001_init.sql"
+      ]
+    },
+    {
+      "index": 2,
+      "sha": "9f33ebab766f8cf359c5f528e4852886cfd83d83",
+      "message": "docs: add CHANGELOG for 1.0.x releases",
+      "timestamp": "2026-01-01T12:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 3,
+      "sha": "cc4b8d8f3e6b83458f3fe3c1798492dcb666a6e3",
+      "message": "chore(config): add .env.example template",
+      "timestamp": "2026-01-01T13:00:00Z",
+      "files": [
+        "backend/.env.example",
+        "backend/package.json",
+        "backend/src/github/github.module.ts",
+        "backend/src/github/release-ingestion.service.ts",
+        "backend/src/incidents/analyzer/error-grouping.service.ts",
+        "backend/src/incidents/detection/cause-hints.ts",
+        "backend/src/incidents/detection/decision-engine.ts",
+        "backend/src/incidents/detection/detection-orchestrator.service.ts",
+        "backend/src/incidents/detection/detection-orchestrator.spec.ts",
+        "backend/src/incidents/detection/detection.spec.ts",
+        "backend/src/incidents/detection/detection.types.ts",
+        "backend/src/incidents/detection/detector-config.service.ts",
+        "backend/src/incidents/detection/detector-config.ts",
+        "backend/src/incidents/detection/replay/replay.spec.ts",
+        "backend/src/incidents/detection/replay/replay.ts",
+        "backend/src/incidents/detection/replay/snapshot-adapter.ts",
+        "backend/src/incidents/detection/replay/synthetic-run.ts",
+        "backend/src/incidents/detection/replay/tune-thresholds.cli.ts",
+        "backend/src/incidents/detection/severity.ts",
+        "backend/src/incidents/detection/signal-evaluators.ts",
+        "backend/src/incidents/detection/signal-queries.ts",
+        "backend/src/incidents/detection/simulation.spec.ts",
+        "backend/src/incidents/detection/stats/multiple-testing.ts",
+        "backend/src/incidents/detection/stats/random.ts",
+        "backend/src/incidents/detection/stats/rank-tests.ts",
+        "backend/src/incidents/detection/stats/rate-ratio.ts",
+        "backend/src/incidents/detection/stats/special-functions.ts",
+        "backend/src/incidents/detection/stats/stats.spec.ts",
+        "backend/src/incidents/detection/test-utils.ts",
+        "backend/src/incidents/entities/incident.entity.ts",
+        "backend/src/incidents/fingerprint/fingerprint.spec.ts",
+        "backend/src/incidents/fingerprint/fingerprint.ts",
+        "backend/src/incidents/fingerprint/message-normalizer.ts",
+        "backend/src/incidents/fingerprint/noise-filter.ts",
+        "backend/src/incidents/incidents-detection-checks.controller.spec.ts",
+        "backend/src/incidents/incidents.constants.ts",
+        "backend/src/incidents/incidents.controller.ts",
+        "backend/src/incidents/incidents.module.ts",
+        "backend/src/incidents/incidents.processor.spec.ts",
+        "backend/src/incidents/incidents.processor.ts",
+        "backend/src/incidents/incidents.service.spec.ts",
+        "backend/src/incidents/incidents.service.ts",
+        "backend/src/incidents/stack-trace/__fixtures__/node-async-cause-chain.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-caused-by.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-eval-webpack.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-malformed.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-minified-bundle.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-multiline-message.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-nest-null-deref.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-truncated.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/node-windows-esm.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-async-311-carets.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-chained-cause.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-exception-group.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-fastapi-keyerror.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-log-prefix.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-malformed.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-multiline-message.txt",
+        "backend/src/incidents/stack-trace/__fixtures__/python-truncated.txt",
+        "backend/src/incidents/stack-trace/frame-utils.ts",
+        "backend/src/incidents/stack-trace/node-stack-parser.ts",
+        "backend/src/incidents/stack-trace/path-mapper.ts",
+        "backend/src/incidents/stack-trace/python-stack-parser.ts",
+        "backend/src/incidents/stack-trace/stack-trace-parser.spec.ts",
+        "backend/src/incidents/stack-trace/stack-trace-parser.ts",
+        "backend/src/incidents/stack-trace/stack-trace.types.ts",
+        "backend/src/incidents/telemetry/loki-client.service.spec.ts",
+        "backend/src/incidents/telemetry/loki-client.service.ts",
+        "backend/src/incidents/telemetry/prometheus-client.service.spec.ts",
+        "backend/src/incidents/telemetry/prometheus-client.service.ts",
+        "backend/src/incidents/telemetry/series.spec.ts",
+        "backend/src/incidents/telemetry/series.ts",
+        "backend/tsconfig.build.json",
+        "bench/.work/repos/nest-demo/.env.example",
+        "bench/.work/repos/nest-demo/CHANGELOG.md",
+        "bench/.work/repos/nest-demo/Dockerfile",
+        "bench/.work/repos/nest-demo/README.md",
+        "bench/.work/repos/nest-demo/db/migrations/001_init.sql",
+        "bench/.work/repos/nest-demo/package-lock.json",
+        "bench/.work/repos/nest-demo/package.json",
+        "bench/.work/repos/nest-demo/src/app.module.ts",
+        "bench/.work/repos/nest-demo/src/filters/all-exceptions.filter.ts",
+        "bench/.work/repos/nest-demo/src/health/health.controller.spec.ts",
+        "bench/.work/repos/nest-demo/src/health/health.controller.ts",
+        "bench/.work/repos/nest-demo/src/health/health.module.ts",
+        "bench/.work/repos/nest-demo/src/main.ts",
+        "bench/.work/repos/nest-demo/src/metrics/metrics.controller.ts",
+        "bench/.work/repos/nest-demo/src/metrics/metrics.module.ts",
+        "bench/.work/repos/nest-demo/src/middleware/metrics.middleware.ts",
+        "bench/.work/repos/nest-demo/src/orders/orders.controller.spec.ts",
+        "bench/.work/repos/nest-demo/src/orders/orders.controller.ts",
+        "bench/.work/repos/nest-demo/src/orders/orders.data.ts",
+        "bench/.work/repos/nest-demo/src/orders/orders.module.ts",
+        "bench/.work/repos/nest-demo/src/users/users.controller.spec.ts",
+        "bench/.work/repos/nest-demo/src/users/users.controller.ts",
+        "bench/.work/repos/nest-demo/src/users/users.data.ts",
+        "bench/.work/repos/nest-demo/src/users/users.module.ts",
+        "bench/.work/repos/nest-demo/traffic-gen.js",
+        "bench/.work/repos/nest-demo/tsconfig.json",
+        "bench/README.md",
+        "bench/demo-apps/fastapi-demo/Dockerfile",
+        "bench/demo-apps/fastapi-demo/app/__init__.py",
+        "bench/demo-apps/fastapi-demo/app/data.py",
+        "bench/demo-apps/fastapi-demo/app/main.py",
+        "bench/demo-apps/fastapi-demo/app/routes/__init__.py",
+        "bench/demo-apps/fastapi-demo/app/routes/health.py",
+        "bench/demo-apps/fastapi-demo/app/routes/orders.py",
+        "bench/demo-apps/fastapi-demo/app/routes/users.py",
+        "bench/demo-apps/fastapi-demo/requirements.txt",
+        "bench/demo-apps/fastapi-demo/tests/test_app.py",
+        "bench/demo-apps/nest-demo/src/health/health.controller.spec.ts",
+        "bench/demo-apps/nest-demo/src/orders/orders.controller.spec.ts",
+        "bench/demo-apps/nest-demo/src/users/users.controller.spec.ts",
+        "bench/demo-apps/nest-demo/tsconfig.json",
+        "bench/docker-compose.bench.yml",
+        "bench/infra/backend.Dockerfile",
+        "bench/infra/prometheus.bench.yml",
+        "bench/injectors/inject_fault.py",
+        "bench/injectors/recipes.json",
+        "bench/manifest.json",
+        "bench/manifest.schema.json",
+        "bench/results/20261130T075124Z/raw_results.json",
+        "bench/results/20261130T075124Z/scenarios/nest-null-deref-orders/loki_snapshot.json",
+        "bench/results/20261130T075124Z/scenarios/nest-null-deref-orders/prometheus_snapshot.json",
+        "bench/results/20261130T075124Z/scenarios/nest-null-deref-orders/result.json",
+        "bench/results/20261130T075124Z/summary.json",
+        "bench/results/20261130T075124Z/summary.md",
+        "bench/results/20261130T082421Z/scenarios/nest-null-deref-orders/loki_snapshot.json",
+        "bench/results/20261130T082421Z/scenarios/nest-null-deref-orders/prometheus_snapshot.json",
+        "bench/results/20261130T082421Z/scenarios/nest-null-deref-orders/result.json",
+        "bench/scripts/baseline.py",
+        "bench/scripts/eval_results.py",
+        "bench/scripts/generate_history.py",
+        "bench/scripts/run_bench.py",
+        "bench/scripts/traffic_gen.py",
+        "bench/scripts/validate_manifest.py",
+        "bench/tests/test_bench.py",
+        "docs/DETECTION.md",
+        "extensions.txt",
+        "frontend/src/app/admin/audit/page.js",
+        "frontend/src/app/admin/billing/page.js",
+        "frontend/src/app/admin/evaluation/page.js",
+        "frontend/src/app/admin/integrations/page.js",
+        "frontend/src/app/admin/layout.js",
+        "frontend/src/app/admin/monitoring/page.js",
+        "frontend/src/app/admin/page.js",
+        "frontend/src/app/admin/settings/page.js",
+        "frontend/src/app/admin/users/page.js",
+        "frontend/src/app/admin/workspaces/page.js",
+        "frontend/src/app/auth/login/page.js",
+        "frontend/src/app/globals.css",
+        "frontend/src/app/layout.js",
+        "frontend/src/components/admin/AdminNavbar.js",
+        "frontend/src/components/admin/AdminShell.js",
+        "frontend/src/components/admin/AdminSidebar.js",
+        "frontend/vercel.json"
+      ]
+    },
+    {
+      "index": 4,
+      "sha": "ede24442fc0e57cb07b0c180549a33dd5eaebc28",
+      "message": "feat(health): document readiness check semantics",
+      "timestamp": "2026-01-01T14:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/health/health.controller.ts"
+      ]
+    },
+    {
+      "index": 5,
+      "sha": "1e9958937b1f7c0dd37e5fabdaaa58edd9fda26e",
+      "message": "refactor(users): add lookup helper comment",
+      "timestamp": "2026-01-01T15:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/users/users.data.ts"
+      ]
+    },
+    {
+      "index": 6,
+      "sha": "c16b0d205ae857ef3226c9930ce43a8498c7931b",
+      "message": "refactor(orders): add order data invariant note",
+      "timestamp": "2026-01-01T16:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/orders/orders.data.ts"
+      ]
+    },
+    {
+      "index": 7,
+      "sha": "992b4f2423c71846b29700f4f74498a963b49165",
+      "message": "test(health): add uptime non-negative assertion",
+      "timestamp": "2026-01-01T17:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/health/health.controller.spec.ts"
+      ]
+    },
+    {
+      "index": 8,
+      "sha": "ff47643dd70e5d748b007e63c389f659a981cb99",
+      "message": "chore(ci): add release notes entry for v1.0.1",
+      "timestamp": "2026-01-01T18:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 9,
+      "sha": "3a0b3b2d37dfe14cbe28ff7cd839f9d5a0c268b4",
+      "message": "feat(metrics): document prometheus label cardinality",
+      "timestamp": "2026-01-01T19:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/metrics/metrics.controller.ts"
+      ]
+    },
+    {
+      "index": 10,
+      "sha": "567f85d081698490ac8e8a01a1a4c31acd52e3ce",
+      "message": "refactor(orders): clarify controller route comments",
+      "timestamp": "2026-01-01T20:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/orders/orders.controller.ts"
+      ]
+    },
+    {
+      "index": 11,
+      "sha": "0b07f1fccbe9ba7f65689539f297b1066baebc10",
+      "message": "refactor(users): clarify controller route comments",
+      "timestamp": "2026-01-01T21:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/users/users.controller.ts"
+      ]
+    },
+    {
+      "index": 12,
+      "sha": "d4390539599fa682a8695e562a32fb1c09abe72d",
+      "message": "chore(db): add index migration 002_orders_user_idx.sql",
+      "timestamp": "2026-01-01T22:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/db/migrations/002_orders_user_idx.sql"
+      ]
+    },
+    {
+      "index": 13,
+      "sha": "a49a7aead644c326f746b90727aa86b6295d8cb4",
+      "message": "docs: update README with benchmark notes",
+      "timestamp": "2026-01-01T23:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/README.md"
+      ]
+    },
+    {
+      "index": 14,
+      "sha": "7dad96cf81b294c91bd261e2422fd18b3c670bea",
+      "message": "chore: bump changelog for v1.0.2",
+      "timestamp": "2026-01-02T00:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 15,
+      "sha": "307d28bfef94f5479530d1e2e20bae77dec9e539",
+      "message": "refactor(filter): document exception filter fields",
+      "timestamp": "2026-01-02T01:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/filters/all-exceptions.filter.ts"
+      ]
+    },
+    {
+      "index": 16,
+      "sha": "d0488037450943591bf5d29277fd3b806e5575d6",
+      "message": "test(users): note 404 coverage in users spec",
+      "timestamp": "2026-01-02T02:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/users/users.controller.spec.ts"
+      ]
+    },
+    {
+      "index": 17,
+      "sha": "1f4d05a58834c0c72a2737a1216f298628f9b480",
+      "message": "test(orders): note item listing coverage",
+      "timestamp": "2026-01-02T03:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/orders/orders.controller.spec.ts"
+      ]
+    },
+    {
+      "index": 18,
+      "sha": "497c0f6f39b5b01dc7ecb424f8b1409a37e0be6e",
+      "message": "chore(config): add LOG_FORMAT note to .env.example",
+      "timestamp": "2026-01-02T04:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/.env.example"
+      ]
+    },
+    {
+      "index": 19,
+      "sha": "19c756fc74fab1c05c4043f21dd96763e06b33db",
+      "message": "feat(orders): add order status helper utility",
+      "timestamp": "2026-01-02T05:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/orders/orders.helpers.ts"
+      ]
+    },
+    {
+      "index": 20,
+      "sha": "fc4abb8787e6bcfef132c5a12a344cea7eb75400",
+      "message": "feat(users): add user email domain helper",
+      "timestamp": "2026-01-02T06:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/users/users.helpers.ts"
+      ]
+    },
+    {
+      "index": 21,
+      "sha": "72a67be5104138066180c5bb15e76fa1ccb8f86b",
+      "message": "chore: bump changelog for v1.0.3",
+      "timestamp": "2026-01-02T07:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 22,
+      "sha": "e446606bb6479ccea1fad530b63600a97e9ccbf2",
+      "message": "refactor(app): document pino customProps",
+      "timestamp": "2026-01-02T08:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/app.module.ts"
+      ]
+    },
+    {
+      "index": 23,
+      "sha": "7ac84159432fd1363d425f56f4dfebbf038a085e",
+      "message": "refactor(main): document graceful listen host",
+      "timestamp": "2026-01-02T09:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/main.ts"
+      ]
+    },
+    {
+      "index": 24,
+      "sha": "61479b61b4614e0e1529f53de5054c999c9a0091",
+      "message": "chore(db): add migration 003_orders_status_idx.sql",
+      "timestamp": "2026-01-02T10:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/db/migrations/003_orders_status_idx.sql"
+      ]
+    },
+    {
+      "index": 25,
+      "sha": "6c38b80ccfb4a3cd2c201f028b8eade76929695e",
+      "message": "docs: add SLO target notes to README",
+      "timestamp": "2026-01-02T11:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/README.md"
+      ]
+    },
+    {
+      "index": 26,
+      "sha": "19f5a7677721160e43af9bf0f0b482b9aa162e5b",
+      "message": "chore: bump changelog for v1.0.4",
+      "timestamp": "2026-01-02T12:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 27,
+      "sha": "ec7d5266404ef51bfbd02ea63b8f28baab175a56",
+      "message": "refactor(orders): annotate helper exports",
+      "timestamp": "2026-01-02T13:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/orders/orders.helpers.ts"
+      ]
+    },
+    {
+      "index": 28,
+      "sha": "e8e63351f5bf1765358dfb7013d7266c91045556",
+      "message": "refactor(users): annotate helper exports",
+      "timestamp": "2026-01-02T14:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/users/users.helpers.ts"
+      ]
+    },
+    {
+      "index": 29,
+      "sha": "cea19abebae32d8a5445e9314034ee1e312c83b8",
+      "message": "chore(config): document APP_VERSION in .env.example",
+      "timestamp": "2026-01-02T15:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/.env.example"
+      ]
+    },
+    {
+      "index": 30,
+      "sha": "317a865a472565f7464357ce635bfe3c37ecf863",
+      "message": "refactor(metrics): add histogram bucket comment",
+      "timestamp": "2026-01-02T16:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/metrics/metrics.module.ts"
+      ]
+    },
+    {
+      "index": 31,
+      "sha": "1d2a1ad4db0364a1e764dc566095fbf1e06bc606",
+      "message": "chore: bump changelog for v1.0.5",
+      "timestamp": "2026-01-02T17:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 32,
+      "sha": "a3877d0f9b84786550fbbec27c8c261e388ef7a5",
+      "message": "refactor(orders): minor formatting comment",
+      "timestamp": "2026-01-02T18:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/orders/orders.controller.ts"
+      ]
+    },
+    {
+      "index": 33,
+      "sha": "5d736b2ee916839ad8373554e2f26e81cdaa7006",
+      "message": "refactor(users): minor formatting comment",
+      "timestamp": "2026-01-02T19:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/src/users/users.controller.ts"
+      ]
+    },
+    {
+      "index": 34,
+      "sha": "d130a52b30ddd07cadad2433977f6740a560377e",
+      "message": "chore: tag release baseline v1.1.0",
+      "timestamp": "2026-01-02T20:00:00Z",
+      "files": [
+        "bench/.work/repos/nest-demo/CHANGELOG.md"
+      ]
+    }
+  ]
+}

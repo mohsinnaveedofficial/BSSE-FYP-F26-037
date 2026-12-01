@@ -1,0 +1,4 @@
+{
+  "status": "preexisting_empty_unexplained",
+  "note": "This result directory was already empty when the bounded runner setup began; its cause is unknown."
+}

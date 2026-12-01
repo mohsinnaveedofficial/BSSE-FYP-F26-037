@@ -98,3 +98,63 @@ describe('LokiClientService', () => {
     });
   });
 });
+
+describe('LokiClientService metric queries', () => {
+  const originalFetch = global.fetch;
+  const service = new LokiClientService({
+    get: jest.fn((key: string) => (key === 'LOKI_URL' ? 'http://loki:3100/' : undefined)),
+  } as unknown as ConfigService);
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+  const respond = (result: unknown) => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: jest.fn().mockResolvedValue({ status: 'success', data: { result } }),
+    } as any);
+  };
+
+  it('queryMetricRange sends step and returns numeric series', async () => {
+    respond([{ metric: { version: '1.0' }, values: [[1700000030, '4'], [1700000060, '0']] }]);
+    const out = await service.queryMetricRange(
+      'sum(count_over_time({app="x"}[30s]))',
+      new Date(1700000000_000),
+      new Date(1700000060_000),
+      30,
+    );
+    const url = new URL((global.fetch as jest.Mock).mock.calls[0][0]);
+    expect(url.pathname).toBe('/loki/api/v1/query_range');
+    expect(url.searchParams.get('step')).toBe('30');
+    expect(url.searchParams.get('start')).toBe('1700000000');
+    expect(out).toEqual([{ metric: { version: '1.0' }, values: [[1700000030, 4], [1700000060, 0]] }]);
+  });
+
+  it('queryInstant and queryScalar read vectors', async () => {
+    respond([
+      { metric: { version: 'a' }, value: [1700000060, '3'] },
+      { metric: { version: 'b' }, value: [1700000060, '2'] },
+    ]);
+    expect(await service.queryInstant('q', new Date(1700000060_000))).toEqual([
+      { metric: { version: 'a' }, value: 3 },
+      { metric: { version: 'b' }, value: 2 },
+    ]);
+    respond([{ metric: {}, value: [1, '3'] }, { metric: {}, value: [1, 'NaN'] }, { metric: {}, value: [1, '2'] }]);
+    expect(await service.queryScalar('q', new Date())).toBe(5);
+    respond([]);
+    expect(await service.queryScalar('q', new Date())).toBe(0);
+  });
+
+  it('metric queries throw on HTTP errors', async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, text: jest.fn().mockResolvedValue('boom') } as any);
+    await expect(service.queryMetricRange('q', new Date(), new Date(), 30)).rejects.toThrow('Loki returned HTTP 500');
+  });
+
+  it('queryRange can read the most recent lines first', async () => {
+    respond([]);
+    await service.queryRange('{app="x"}', new Date(), new Date(), 500, 'BACKWARD');
+    const url = new URL((global.fetch as jest.Mock).mock.calls[0][0]);
+    expect(url.searchParams.get('direction')).toBe('BACKWARD');
+    expect(url.searchParams.get('limit')).toBe('500');
+  });
+});

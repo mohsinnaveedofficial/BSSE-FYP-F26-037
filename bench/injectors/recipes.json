@@ -1,0 +1,351 @@
+{
+  "schema_version": "1.0",
+  "recipes": {
+    "nest_null_deref_orders": {
+      "app": "nest-demo",
+      "fault_type": "null_deref",
+      "commit_message": "feat(orders): include order notes in detail response",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    if (BUG_ENABLED) {",
+          "replacement": "    if (true) {"
+        }
+      ]
+    },
+    "nest_null_deref_user_lookup": {
+      "app": "nest-demo",
+      "fault_type": "null_deref",
+      "commit_message": "feat(users): normalize user email in detail endpoint",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "src/users/users.controller.ts",
+          "op": "replace",
+          "target": "    const user = USERS.find((u) => u.id === id);\n    if (!user) throw new NotFoundException(`User ${id} not found`);\n    return user;",
+          "replacement": "    const user = USERS.find((u) => u.id === id);\n    return { ...user, domain: (user as any).email.split('@')[1] };"
+        }
+      ]
+    },
+    "nest_unhandled_exc_orders_list": {
+      "app": "nest-demo",
+      "fault_type": "unhandled_exception",
+      "commit_message": "feat(orders): validate order cache on list",
+      "defaults": {
+        "error_message": "Order cache store unavailable"
+      },
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    return { data: ORDERS, total: ORDERS.length };",
+          "replacement": "    throw new Error('{error_message}');"
+        }
+      ]
+    },
+    "nest_unhandled_exc_orders_items": {
+      "app": "nest-demo",
+      "fault_type": "unhandled_exception",
+      "commit_message": "feat(orders): enforce inventory check on order items",
+      "defaults": {
+        "error_message": "Inventory service assertion failed"
+      },
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    return { data: order.items, total: order.items.length };",
+          "replacement": "    throw new Error('{error_message}');"
+        }
+      ]
+    },
+    "nest_config_env_missing_secret": {
+      "app": "nest-demo",
+      "fault_type": "config_env_error",
+      "commit_message": "chore(config): require ORDERS_SIGNING_KEY on order detail",
+      "defaults": {
+        "env_var": "ORDERS_SIGNING_KEY"
+      },
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    return order;",
+          "replacement": "    const key = process.env.{env_var};\n    if (!key) throw new Error('Missing required env {env_var}');\n    return order;"
+        }
+      ]
+    },
+    "nest_bad_dep_bump": {
+      "app": "nest-demo",
+      "fault_type": "bad_dependency_bump",
+      "commit_message": "chore(deps): bump internal-metrics-codec to 2.0.0",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "package.json",
+          "op": "replace",
+          "target": "\"uuid\": \"^10.0.0\"",
+          "replacement": "\"uuid\": \"^11.0.0\""
+        },
+        {
+          "file": "src/users/users.controller.ts",
+          "op": "replace",
+          "target": "    return { data: USERS, total: USERS.length };",
+          "replacement": "    const { v7 } = require('uuid') as { v7?: () => string };\n    if (typeof v7 !== 'function') throw new TypeError('uuid.v7 is not a function after dependency bump');\n    return { data: USERS, total: USERS.length };"
+        }
+      ]
+    },
+    "nest_latency_regression_orders": {
+      "app": "nest-demo",
+      "fault_type": "latency_regression",
+      "commit_message": "perf(orders): add synchronous audit enrichment on order lookup",
+      "defaults": {
+        "delay_ms": 1500
+      },
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "  @Get(':id')\n  findOne(@Param('id') id: string) {",
+          "replacement": "  @Get(':id')\n  async findOne(@Param('id') id: string) {\n    await new Promise((resolve) => setTimeout(resolve, {delay_ms}));"
+        }
+      ]
+    },
+    "nest_memory_leak_orders": {
+      "app": "nest-demo",
+      "fault_type": "memory_leak",
+      "commit_message": "perf(orders): cache order snapshots in memory",
+      "defaults": {
+        "alloc_bytes": 262144
+      },
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "const BUG_ENABLED = process.env.BUG_ENABLED === 'true';",
+          "replacement": "const BUG_ENABLED = process.env.BUG_ENABLED === 'true';\nconst ORDER_CACHE: Buffer[] = [];"
+        },
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    return { data: ORDERS, total: ORDERS.length };",
+          "replacement": "    ORDER_CACHE.push(Buffer.alloc({alloc_bytes}, 1));\n    return { data: ORDERS, total: ORDERS.length };"
+        }
+      ]
+    },
+    "nest_migration_break_orders": {
+      "app": "nest-demo",
+      "fault_type": "migration_break",
+      "commit_message": "db(migration): drop legacy metadata column from orders",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "db/migrations/004_drop_orders_metadata.sql",
+          "op": "append",
+          "target": "",
+          "replacement": "ALTER TABLE orders DROP COLUMN IF EXISTS metadata;\n"
+        },
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    return order;",
+          "replacement": "    throw new Error('QueryFailedError: column \"metadata\" of relation \"orders\" does not exist');"
+        }
+      ]
+    },
+    "nest_silent_wrong_output_orders": {
+      "app": "nest-demo",
+      "fault_type": "silent_wrong_output",
+      "commit_message": "fix(orders): apply promo multiplier to order total",
+      "defaults": {
+        "multiplier": 0
+      },
+      "patches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "op": "replace",
+          "target": "    return order;",
+          "replacement": "    return { ...order, total: order.total * {multiplier} };"
+        }
+      ]
+    },
+    "fastapi_null_deref_orders": {
+      "app": "fastapi-demo",
+      "fault_type": "null_deref",
+      "commit_message": "feat(orders): include order notes in detail response",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    if BUG_ENABLED:",
+          "replacement": "    if True:"
+        }
+      ]
+    },
+    "fastapi_null_deref_user_lookup": {
+      "app": "fastapi-demo",
+      "fault_type": "null_deref",
+      "commit_message": "feat(users): include email domain in user lookup",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "app/routes/users.py",
+          "op": "replace",
+          "target": "    if user is None:\n        raise HTTPException(status_code=404, detail=f\"User {user_id} not found\")\n    return user",
+          "replacement": "    return {**user, \"domain\": user[\"email\"].split(\"@\")[1]}"
+        }
+      ]
+    },
+    "fastapi_unhandled_exc_orders_list": {
+      "app": "fastapi-demo",
+      "fault_type": "unhandled_exception",
+      "commit_message": "feat(orders): validate order cache on list",
+      "defaults": {
+        "error_message": "Order cache store unavailable"
+      },
+      "patches": [
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    return {\"data\": ORDERS, \"total\": len(ORDERS)}",
+          "replacement": "    raise RuntimeError(\"{error_message}\")"
+        }
+      ]
+    },
+    "fastapi_unhandled_exc_users_list": {
+      "app": "fastapi-demo",
+      "fault_type": "unhandled_exception",
+      "commit_message": "feat(users): enforce directory sync on user list",
+      "defaults": {
+        "error_message": "Directory sync client failed"
+      },
+      "patches": [
+        {
+          "file": "app/routes/users.py",
+          "op": "replace",
+          "target": "    return {\"data\": USERS, \"total\": len(USERS)}",
+          "replacement": "    raise RuntimeError(\"{error_message}\")"
+        }
+      ]
+    },
+    "fastapi_config_env_missing_secret": {
+      "app": "fastapi-demo",
+      "fault_type": "config_env_error",
+      "commit_message": "chore(config): require ORDERS_SIGNING_KEY on order detail",
+      "defaults": {
+        "env_var": "ORDERS_SIGNING_KEY"
+      },
+      "patches": [
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    return order",
+          "replacement": "    _ = os.environ[\"{env_var}\"]\n    return order"
+        }
+      ]
+    },
+    "fastapi_bad_dep_bump": {
+      "app": "fastapi-demo",
+      "fault_type": "bad_dependency_bump",
+      "commit_message": "chore(deps): bump httpx to 1.0.0-alpha and use new client api",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "requirements.txt",
+          "op": "replace",
+          "target": "httpx==0.28.1",
+          "replacement": "httpx==0.28.1\n# bumped client api expectation"
+        },
+        {
+          "file": "app/routes/users.py",
+          "op": "replace",
+          "target": "    return {\"data\": USERS, \"total\": len(USERS)}",
+          "replacement": "    import httpx\n    if not hasattr(httpx, \"NonExistentV1Client\"):\n        raise ImportError(\"httpx.NonExistentV1Client missing after dependency bump\")\n    return {\"data\": USERS, \"total\": len(USERS)}"
+        }
+      ]
+    },
+    "fastapi_latency_regression_orders": {
+      "app": "fastapi-demo",
+      "fault_type": "latency_regression",
+      "commit_message": "perf(orders): add synchronous audit enrichment on order lookup",
+      "defaults": {
+        "delay_s": 1.5
+      },
+      "patches": [
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "import os",
+          "replacement": "import os\nimport time"
+        },
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    return order",
+          "replacement": "    time.sleep({delay_s})\n    return order"
+        }
+      ]
+    },
+    "fastapi_memory_leak_orders": {
+      "app": "fastapi-demo",
+      "fault_type": "memory_leak",
+      "commit_message": "perf(orders): cache order snapshots in memory",
+      "defaults": {
+        "alloc_bytes": 262144
+      },
+      "patches": [
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "BUG_ENABLED = os.getenv(\"BUG_ENABLED\", \"false\").lower() == \"true\"",
+          "replacement": "BUG_ENABLED = os.getenv(\"BUG_ENABLED\", \"false\").lower() == \"true\"\n_ORDER_CACHE = []"
+        },
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    return {\"data\": ORDERS, \"total\": len(ORDERS)}",
+          "replacement": "    _ORDER_CACHE.append(bytearray({alloc_bytes}))\n    return {\"data\": ORDERS, \"total\": len(ORDERS)}"
+        }
+      ]
+    },
+    "fastapi_migration_break_orders": {
+      "app": "fastapi-demo",
+      "fault_type": "migration_break",
+      "commit_message": "db(migration): drop legacy metadata column from orders",
+      "defaults": {},
+      "patches": [
+        {
+          "file": "db/migrations/005_drop_orders_metadata.sql",
+          "op": "append",
+          "target": "",
+          "replacement": "ALTER TABLE orders DROP COLUMN IF EXISTS metadata;\n"
+        },
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    return order",
+          "replacement": "    raise RuntimeError('OperationalError: no such column: orders.metadata')"
+        }
+      ]
+    },
+    "fastapi_silent_wrong_output_orders": {
+      "app": "fastapi-demo",
+      "fault_type": "silent_wrong_output",
+      "commit_message": "fix(orders): apply promo multiplier to order total",
+      "defaults": {
+        "multiplier": 0
+      },
+      "patches": [
+        {
+          "file": "app/routes/orders.py",
+          "op": "replace",
+          "target": "    return order",
+          "replacement": "    return {**order, \"total\": order[\"total\"] * {multiplier}}"
+        }
+      ]
+    }
+  }
+}

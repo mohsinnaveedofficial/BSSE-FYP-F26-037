@@ -1,0 +1,5 @@
+[2026-03-02 14:21:07,512] ERROR in app: Exception on /orders/42 [GET]
+Traceback (most recent call last):
+  File "/app/app/orders/routes.py", line 52, in get_order
+    return jsonify(order.metadata.notes)
+AttributeError: 'NoneType' object has no attribute 'notes'

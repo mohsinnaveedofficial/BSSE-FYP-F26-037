@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/app/app/users/repo.py", line 40, in create_user
+    cur.execute("insert into users(email) values (%s)", (email,))
+  File "/usr/local/lib/python3.11/site-packages/psycopg2/extras.py", line 236, in execute
+    return super().execute(query, vars)
+psycopg2.errors.UniqueViolation: duplicate key value violates unique constraint "users_email_key"
+DETAIL:  Key (email)=(jane.doe@example.com) already exists.
+CONTEXT:  SQL statement "insert into users"

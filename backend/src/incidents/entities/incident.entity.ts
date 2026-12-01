@@ -11,6 +11,11 @@ import {
 } from 'typeorm';
 import { Project } from '../../projects/entities/project.entity';
 import { Release } from '../../github/entities/release.entity';
+import type {
+  CauseHints,
+  DetectionRecord,
+  ReleaseCorrelation,
+} from '../detection/detection.types';
 import { IncidentSeverity } from '../enums/incident-severity.enum';
 import { IncidentState } from '../enums/incident-state.enum';
 import { IncidentTimelineEvent } from './incident-timeline-event.entity';
@@ -19,13 +24,28 @@ export interface ErrorGroupSummary {
   fingerprint: string;
   count: number;
   message: string;
-  topFrame?: {
+  topFrame?: {
+    file: string;
+    function: string;
+    line?: number;
+    repoPath?: string;
+  };
+  sampleStackTrace?: string;
+  isNew: boolean;
+  /** Normalized error type that went into the fingerprint. */
+  errorType?: string;
+  /** Recipe version of `fingerprint`; see FINGERPRINT_VERSION. */
+  fingerprintVersion?: number;
+  /** Leading frames of the sample trace, innermost first. */
+  frames?: Array<{
     file: string;
     function: string;
     line?: number;
-  };
-  sampleStackTrace?: string;
-  isNew: boolean;
+    column?: number;
+    isApp: boolean;
+    /** Path comparable with commit diff filenames. */
+    repoPath?: string;
+  }>;
 }
 
 export interface RankedSuspect {
@@ -61,6 +81,11 @@ export interface IncidentEvidence {
   pValue?: number;
   confidence?: number;
   reason: string;
+  /** Full explainable record of the detection run that created the incident. */
+  detection?: DetectionRecord;
+  /** Structured evidence for the later code-change vs not-code decision. */
+  causeHints?: CauseHints;
+  releaseCorrelation?: ReleaseCorrelation;
 }
 
 @Entity()

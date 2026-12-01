@@ -1,0 +1,24 @@
+Traceback (most recent call last):
+  File "/app/app/db/session.py", line 31, in fetch_one
+    cur.execute(sql, params)
+  File "/usr/local/lib/python3.11/site-packages/psycopg2/extras.py", line 236, in execute
+    return super().execute(query, vars)
+psycopg2.OperationalError: could not connect to server: Connection refused
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/app/app/orders/service.py", line 18, in load_order
+    row = fetch_one("select * from orders where id = %s", (order_id,))
+  File "/app/app/db/session.py", line 35, in fetch_one
+    raise RepositoryError("order lookup failed") from exc
+app.db.errors.RepositoryError: order lookup failed
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/app/app/main.py", line 77, in handler
+    return service.load_order(order_id)
+  File "/app/app/orders/service.py", line 24, in load_order
+    raise HTTPException(status_code=502, detail="upstream")
+fastapi.exceptions.HTTPException: 502: upstream
