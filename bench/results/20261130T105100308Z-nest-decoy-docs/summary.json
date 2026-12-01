@@ -1,0 +1,128 @@
+{
+  "run_id": "20261130T105100308Z-nest-decoy-docs",
+  "code_version": "d130a52",
+  "dataset_version": "0.1.0",
+  "total_scenarios": 1,
+  "detection": {
+    "true_positives": 0,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "true_negatives": 1,
+    "overall_recall": null,
+    "overall_precision": null,
+    "crash_fault_recall": null,
+    "latency_or_rate_recall": null,
+    "decoy_false_alarm_rate": 0.0,
+    "false_alarms_per_service_day": 0.0,
+    "by_fault_type": {},
+    "latency_seconds": {
+      "count": 0,
+      "median": null,
+      "min": null,
+      "max": null
+    }
+  },
+  "attribution": {
+    "status": "STUB_STAGE_2",
+    "note": "Attribution metrics and baselines are out of scope for Stage 1 and will be populated in Stage 2.",
+    "top_1": null,
+    "top_3": null,
+    "mrr": null,
+    "baselines": {
+      "latest_commit": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "file_overlap_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "llm_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "nest-decoy-docs",
+      "app": "nest-demo",
+      "split": "train",
+      "fault_type": "none",
+      "scenario_type": "decoy",
+      "difficulty": "easy",
+      "expected_detection": false,
+      "expected_action": "none",
+      "actual_action": null,
+      "passed": true,
+      "cause_hints": null,
+      "culprit_commit_sha": null,
+      "head_sha": "b68bd423da86bd53493bf16246e3be75ec033ee6",
+      "detected": false,
+      "incident_id": null,
+      "incident_release_sha": null,
+      "detection_latency_s": null,
+      "suspects": [],
+      "fault_commits": [
+        {
+          "sha": "b68bd423da86bd53493bf16246e3be75ec033ee6",
+          "message": "chore: release housekeeping 1",
+          "is_culprit": false,
+          "files": [
+            ".bench_history.json",
+            "CHANGELOG.md"
+          ]
+        }
+      ],
+      "baseline_traffic": {
+        "sent": 598,
+        "ok": 555,
+        "status_4xx": 43,
+        "status_5xx": 0,
+        "conn_err": 0
+      },
+      "post_traffic": {
+        "sent": 597,
+        "ok": 542,
+        "status_4xx": 55,
+        "status_5xx": 0,
+        "conn_err": 0
+      },
+      "deploy_at": "2026-11-30T10:53:30.805213+00:00",
+      "timestamps": {
+        "scenario_started_at": "2026-11-30T10:51:10.208579+00:00",
+        "baseline_deploy_in_progress_at": "2026-11-30T10:52:16.684725+00:00",
+        "baseline_traffic_started_at": "2026-11-30T10:52:16.684737+00:00",
+        "baseline_traffic_ended_at": "2026-11-30T10:53:16.685110+00:00",
+        "fault_deploy_success_at": "2026-11-30T10:53:30.805213+00:00",
+        "post_traffic_started_at": "2026-11-30T10:53:30.822712+00:00",
+        "post_traffic_ended_at": "2026-11-30T10:54:30.823424+00:00",
+        "first_matching_incident_observed_at": null,
+        "completed_at": "2026-11-30T10:57:08.630468+00:00"
+      },
+      "seeds": {
+        "baseline": 101,
+        "post_deploy": 102
+      },
+      "detection_correlation": {
+        "required_release_sha": "b68bd423da86bd53493bf16246e3be75ec033ee6",
+        "matched_release_sha": null
+      },
+      "completed_at": "2026-11-30T10:57:08.630468+00:00",
+      "metadata": {
+        "code_version": {
+          "commit": "d130a52b30ddd07cadad2433977f6740a560377e",
+          "dirty": true,
+          "tracked_diff_sha256": "cd297dc7db27f9d17d88bfa19697974d2231754377ab7393157b29f6ddbbc19e"
+        },
+        "dataset_version": "0.1.0"
+      }
+    }
+  ]
+}

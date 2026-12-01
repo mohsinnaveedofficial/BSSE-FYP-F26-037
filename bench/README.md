@@ -44,8 +44,12 @@ bench/
 Validate the manifest anytime with:
 
 ```bash
+python -m pip install -r bench/requirements.txt
 python bench/scripts/validate_manifest.py
 ```
+
+The validator applies `manifest.schema.json` as JSON Schema Draft 2020-12, then
+performs the additional repository-split, recipe, and dataset-count checks.
 
 ## Adding a New Fault Recipe
 
@@ -60,25 +64,102 @@ python -m unittest bench/tests/test_bench.py
 
 ## Running Scenarios
 
-Benchmark mode shrinks the backend's detection windows (`INCIDENT_INITIAL_DELAY_MS=25000`, `INCIDENT_INITIAL_WINDOW_MINUTES=1`, `DETECTOR_COOLDOWN_MINUTES=0`) so each scenario completes in ~2 minutes.
+The default is **normal detection timing**: 3-minute fast and 15-minute slow
+windows, with matching check delays. Select `--benchmark-mode` explicitly to
+use 1-minute and 2-minute windows; the corresponding checks run after 75 and
+135 seconds (including the 15-second telemetry ingestion allowance). Benchmark
+mode defaults to 60 seconds of baseline traffic, 60 seconds after deployment,
+and up to 155 seconds of check polling. It also uses 5-second detector query
+steps (normal mode uses 30 seconds), so a 1-minute latency window can satisfy
+the default six-sample minimum. This is a shortened test mode, not the default
+behavior.
+
+Install the runner's Python dependency before validating or running:
 
 ```bash
-# Run a single scenario
+python -m pip install -r bench/requirements.txt
+```
+
+Examples:
+
+```bash
+# Run one scenario with normal 3m/15m detection timing
 python bench/scripts/run_bench.py --scenario nest-null-deref-orders
 
-# Run a subset by tag (e.g. smoke)
-python bench/scripts/run_bench.py --tag smoke
+# Run a subset by tag using shortened benchmark timing
+python bench/scripts/run_bench.py --tag smoke --benchmark-mode
 
-# Run all 32 scenarios
-python bench/scripts/run_bench.py --all
+# Run all 32 scenarios (explicitly opt in)
+python bench/scripts/run_bench.py --all --benchmark-mode
+
+# Keep services running, for example when using an existing benchmark stack
+python bench/scripts/run_bench.py --scenario nest-decoy-docs --benchmark-mode --keep-up
 ```
+
+Each run gets a unique directory and immediately writes `run_metadata.json`
+(code commit/dirty state and diff hash, dataset version and manifest hash,
+scenario IDs, timestamps, mode, check windows/delays, and seed). Each scenario
+records baseline and post-deploy seeds, traffic/deploy/check timestamps,
+release SHA correlation, and results. `runner.log` captures console and
+Compose output. Failures and Ctrl-C/SIGTERM aborts write structured records
+with the error, traceback, and recent log output. Existing empty result
+folders are marked `preexisting_empty_unexplained`; the runner does not infer
+why they were empty.
+
+The clean baseline deployment is left `in_progress`, so it does not schedule
+its own release checks. Incident polling only accepts an incident whose
+associated release SHA matches the scenario's deployed SHA. This prevents a
+baseline/older release incident from being reported as a fast detection of the
+fault release.
+
+#### Historical detection-latency variation
+
+The two saved `nest-null-deref-orders` results report 60.47 seconds and 14.27
+seconds. The earlier runner scheduled target-release checks no sooner than 25
+seconds after deployment, so 14.27 seconds cannot be the target release's own
+scheduled check. The runner also marked the clean baseline release successful
+(scheduling its own checks) and accepted the first project incident without
+checking its release SHA; this allowed an incident from another release to be
+measured against the fault deploy. The 60.47-second result is consistent with
+the configured 60-second long-check delay. Existing artifacts do not contain
+the release SHA for the 14.27-second incident, so they cannot identify the
+specific earlier check or prove the precise 60.47-second check that fired.
+The runner now avoids checks on the clean baseline and requires a matching
+release SHA; this addresses the evidenced attribution/scheduling cause rather
+than changing the scrape interval.
+
+The bounded latency-regression run did not alert. Its snapshot shows p95 moving
+from approximately 5ms before deploy to approximately 1.8-2.4s afterward, but
+the 1-minute fast window with the normal 30-second query step supplied at most
+two latency samples; the detector requires at least six samples in both
+windows. Benchmark mode now configures a 5-second query step for future
+short-window runs. The latency scenario was not rerun after this adjustment.
+
+### Clean soak (not run as part of scenario execution)
+
+The runner also supports a configurable clean-traffic soak which enables
+one-minute monitoring, sends no fault, and counts incidents detected after
+clean traffic starts:
+
+```bash
+python bench/scripts/run_bench.py --soak --soak-seconds 900 --benchmark-mode --keep-up
+```
+
+The default clean period is 900 seconds (15 minutes). In benchmark mode, the
+minimum runtime is the selected clean period plus up to 155 seconds for checks,
+then stack/app startup and telemetry snapshot time (typically about 18 minutes
+for the default). Normal mode waits up to 930 seconds for the 15-minute slow
+check, so the same soak takes at least about 30 minutes plus startup. The
+command writes a `soak_result.json` with the false-alarm count; this command
+has not been run as part of the bounded scenario pass.
 
 ## Reading Results & Baseline Gate
 
 Each run writes `bench/results/<run_id>/`:
-- `summary.json` and `summary.md` (tagged with `code_version` and `dataset_version`)
+- `run_metadata.json`, `runner.log`, and (for scenario runs) `summary.json` and `summary.md`
 - `scenarios/<scenario_id>/result.json`
 - `scenarios/<scenario_id>/loki_snapshot.json` and `prometheus_snapshot.json` (raw telemetry for offline training)
+- `failure.json` or per-scenario `failure.json` if execution fails or is aborted
 
 Check a run against the starting targets:
 
@@ -91,3 +172,4 @@ Starting targets:
 - Latency / error-rate fault recall >= 70%
 - False alarms <= 1 per service per day
 - Median detection latency <= 2 minutes (120s)
+- False alarms per service per day is **N/A** until at least one decoy has real result data; it is not reported as zero when no decoy was run.

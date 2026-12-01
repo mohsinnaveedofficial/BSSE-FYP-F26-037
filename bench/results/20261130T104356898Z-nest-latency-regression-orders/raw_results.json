@@ -1,0 +1,76 @@
+[
+  {
+    "scenario_id": "nest-latency-regression-orders",
+    "app": "nest-demo",
+    "split": "train",
+    "fault_type": "latency_regression",
+    "scenario_type": "plain_fault",
+    "difficulty": "medium",
+    "expected_detection": true,
+    "expected_action": "code_change",
+    "actual_action": null,
+    "passed": false,
+    "cause_hints": null,
+    "culprit_commit_sha": "31937041b8b69db9ef15e0be19bebf10edcb3a40",
+    "head_sha": "31937041b8b69db9ef15e0be19bebf10edcb3a40",
+    "detected": false,
+    "incident_id": null,
+    "incident_release_sha": null,
+    "detection_latency_s": null,
+    "suspects": [],
+    "fault_commits": [
+      {
+        "sha": "31937041b8b69db9ef15e0be19bebf10edcb3a40",
+        "message": "perf(orders): add synchronous audit enrichment on order lookup",
+        "is_culprit": true,
+        "files": [
+          ".bench_history.json",
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    ],
+    "baseline_traffic": {
+      "sent": 598,
+      "ok": 555,
+      "status_4xx": 43,
+      "status_5xx": 0,
+      "conn_err": 0
+    },
+    "post_traffic": {
+      "sent": 172,
+      "ok": 159,
+      "status_4xx": 13,
+      "status_5xx": 0,
+      "conn_err": 0
+    },
+    "deploy_at": "2026-11-30T10:47:21.260385+00:00",
+    "timestamps": {
+      "scenario_started_at": "2026-11-30T10:44:05.664857+00:00",
+      "baseline_deploy_in_progress_at": "2026-11-30T10:45:07.217651+00:00",
+      "baseline_traffic_started_at": "2026-11-30T10:45:07.217661+00:00",
+      "baseline_traffic_ended_at": "2026-11-30T10:46:07.217864+00:00",
+      "fault_deploy_success_at": "2026-11-30T10:47:21.260385+00:00",
+      "post_traffic_started_at": "2026-11-30T10:47:21.309459+00:00",
+      "post_traffic_ended_at": "2026-11-30T10:48:22.339791+00:00",
+      "first_matching_incident_observed_at": null,
+      "completed_at": "2026-11-30T10:50:59.964772+00:00"
+    },
+    "seeds": {
+      "baseline": 101,
+      "post_deploy": 102
+    },
+    "detection_correlation": {
+      "required_release_sha": "31937041b8b69db9ef15e0be19bebf10edcb3a40",
+      "matched_release_sha": null
+    },
+    "completed_at": "2026-11-30T10:50:59.964772+00:00",
+    "metadata": {
+      "code_version": {
+        "commit": "d130a52b30ddd07cadad2433977f6740a560377e",
+        "dirty": true,
+        "tracked_diff_sha256": "cd297dc7db27f9d17d88bfa19697974d2231754377ab7393157b29f6ddbbc19e"
+      },
+      "dataset_version": "0.1.0"
+    }
+  }
+]

@@ -107,7 +107,7 @@ def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str
         for r in decoys
     )
     false_alarms_per_service_day = (
-        round((fp / max(1.0, total_decoy_s)) * 86400.0, 2) if decoys else 0.0
+        round((fp / max(1.0, total_decoy_s)) * 86400.0, 2) if decoys else None
     )
 
     summary = {
@@ -180,15 +180,18 @@ def _render_markdown(summary: Dict[str, Any]) -> str:
         "",
         "## Per-Scenario Results",
         "",
-        "| Scenario | App | Type | Expected | Detected | Latency (s) | Incident ID |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| Scenario | App | Type | Expected | Detected | Actual cause | Latency (s) | Top suspect | Incident ID |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in summary["scenarios"]:
         lat_s = f"{r['detection_latency_s']:.1f}" if r.get("detection_latency_s") is not None else "-"
         inc = r.get("incident_id") or "-"
+        suspects = r.get("suspects") or []
+        top_suspect = f"{suspects[0].get('sha', '-')[:7]} ({suspects[0].get('score', '-')})" if suspects else "-"
         lines.append(
             f"| `{r['scenario_id']}` | `{r['app']}` | `{r['fault_type']}` | "
-            f"`{r['expected_detection']}` | `{r['detected']}` | {lat_s} | `{inc}` |"
+            f"`{r['expected_detection']}` | `{r['detected']}` | `{r.get('actual_action') or 'N/A'}` | "
+            f"{lat_s} | `{top_suspect}` | `{inc}` |"
         )
 
     lines.extend([

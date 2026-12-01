@@ -1,0 +1,249 @@
+{
+  "scenario_id": "nest-multi-suspect-null-deref",
+  "app": "nest-demo",
+  "split": "train",
+  "fault_type": "null_deref",
+  "scenario_type": "multi_suspect",
+  "difficulty": "hard",
+  "expected_detection": true,
+  "expected_action": "code_change",
+  "actual_action": null,
+  "passed": false,
+  "cause_hints": {
+    "verdict": "UNCERTAIN",
+    "features": {
+      "oomKills": {
+        "note": "no OOM events",
+        "detail": {
+          "post": 0,
+          "baseline": 0
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "gradualOnset": {
+        "note": "no steady ramp",
+        "detail": {
+          "spearman": -0.8,
+          "lastThirdMean": 0,
+          "firstThirdMean": 40
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "onsetAtDeploy": {
+        "note": "no bucket exceeded the baseline noise band",
+        "detail": {
+          "toleranceSeconds": 90,
+          "elevatedThreshold": 44.641,
+          "onsetSecondsAfterDeploy": null
+        },
+        "weight": 0,
+        "direction": "UNKNOWN"
+      },
+      "newFingerprint": {
+        "note": "every error fingerprint also appeared in the baseline",
+        "detail": {
+          "share": 0,
+          "newEvents": 0,
+          "totalEvents": 109
+        },
+        "weight": -0.15,
+        "direction": "NOT_CODE"
+      },
+      "crossVersionSpread": {
+        "note": "errors are concentrated in one version",
+        "detail": {
+          "versions": 1,
+          "totalEvents": 109,
+          "topVersionShare": 1,
+          "otherVersionShare": null
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "dependencyTimeouts": {
+        "note": "dependency timeouts/refusals did not increase materially",
+        "detail": {
+          "post": 0,
+          "baseline": 0,
+          "increase": 0,
+          "shareOfErrors": 0
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "hostResourceErrors": {
+        "note": "host or resource errors did not increase materially",
+        "detail": {
+          "post": 0,
+          "baseline": 0,
+          "increase": 0,
+          "shareOfErrors": 0
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "endpointConcentration": {
+        "note": "100% of the 5xx increase is on /orders/:id",
+        "detail": {
+          "topRoute": "/orders/:id",
+          "topShare": 1,
+          "increaseTotal": 54.2327,
+          "routesWithIncrease": 1
+        },
+        "weight": 0.2,
+        "direction": "CODE"
+      }
+    },
+    "codeScore": 0.05,
+    "evidenceFor": [
+      "100% of the 5xx increase is on /orders/:id"
+    ],
+    "evidenceAgainst": [
+      "every error fingerprint also appeared in the baseline"
+    ]
+  },
+  "culprit_commit_sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74",
+  "head_sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34",
+  "detected": true,
+  "incident_id": "e1cea965-cf8b-4ec4-8a47-5a39567cbf63",
+  "incident_release_sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34",
+  "detection_latency_s": 135.321973,
+  "suspects": [
+    {
+      "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34",
+      "score": 30,
+      "author": "OpsIntel Bench",
+      "reason": "Latest commit in release (fallback candidate)",
+      "message": "chore: release housekeeping 3",
+      "matchedFiles": []
+    },
+    {
+      "sha": "c28bf67256559d804fc0e80791ed61411d57710e",
+      "score": 25,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "refactor: clarify comments in src/users/users.controller.ts",
+      "matchedFiles": []
+    },
+    {
+      "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f",
+      "score": 20,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+      "matchedFiles": []
+    },
+    {
+      "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74",
+      "score": 15,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "feat(orders): include order notes in detail response",
+      "matchedFiles": []
+    },
+    {
+      "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+      "score": 10,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "chore: tag release baseline v1.1.0",
+      "matchedFiles": []
+    },
+    {
+      "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1",
+      "score": 10,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "refactor(users): minor formatting comment",
+      "matchedFiles": []
+    },
+    {
+      "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286",
+      "score": 10,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "refactor(orders): minor formatting comment",
+      "matchedFiles": []
+    }
+  ],
+  "fault_commits": [
+    {
+      "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74",
+      "message": "feat(orders): include order notes in detail response",
+      "is_culprit": true,
+      "files": [
+        ".bench_history.json",
+        "src/orders/orders.controller.ts"
+      ]
+    },
+    {
+      "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f",
+      "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+      "is_culprit": false,
+      "files": [
+        "src/orders/orders.controller.ts"
+      ]
+    },
+    {
+      "sha": "c28bf67256559d804fc0e80791ed61411d57710e",
+      "message": "refactor: clarify comments in src/users/users.controller.ts",
+      "is_culprit": false,
+      "files": [
+        "src/users/users.controller.ts"
+      ]
+    },
+    {
+      "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34",
+      "message": "chore: release housekeeping 3",
+      "is_culprit": false,
+      "files": [
+        "CHANGELOG.md"
+      ]
+    }
+  ],
+  "baseline_traffic": {
+    "sent": 598,
+    "ok": 555,
+    "status_4xx": 43,
+    "status_5xx": 0,
+    "conn_err": 0
+  },
+  "post_traffic": {
+    "sent": 598,
+    "ok": 489,
+    "status_4xx": 55,
+    "status_5xx": 54,
+    "conn_err": 0
+  },
+  "deploy_at": "2026-11-30T10:41:37.804027+00:00",
+  "timestamps": {
+    "scenario_started_at": "2026-11-30T10:38:29.846745+00:00",
+    "baseline_deploy_in_progress_at": "2026-11-30T10:39:24.759112+00:00",
+    "baseline_traffic_started_at": "2026-11-30T10:39:24.759124+00:00",
+    "baseline_traffic_ended_at": "2026-11-30T10:40:24.759803+00:00",
+    "fault_deploy_success_at": "2026-11-30T10:41:37.804027+00:00",
+    "post_traffic_started_at": "2026-11-30T10:41:37.830253+00:00",
+    "post_traffic_ended_at": "2026-11-30T10:42:37.830480+00:00",
+    "first_matching_incident_observed_at": "2026-11-30T10:43:56.550072+00:00",
+    "completed_at": "2026-11-30T10:43:56.602036+00:00"
+  },
+  "seeds": {
+    "baseline": 101,
+    "post_deploy": 102
+  },
+  "detection_correlation": {
+    "required_release_sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34",
+    "matched_release_sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34"
+  },
+  "completed_at": "2026-11-30T10:43:56.602036+00:00",
+  "metadata": {
+    "code_version": {
+      "commit": "d130a52b30ddd07cadad2433977f6740a560377e",
+      "dirty": true,
+      "tracked_diff_sha256": "cd297dc7db27f9d17d88bfa19697974d2231754377ab7393157b29f6ddbbc19e"
+    },
+    "dataset_version": "0.1.0"
+  }
+}

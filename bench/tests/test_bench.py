@@ -15,6 +15,13 @@ sys.path.insert(0, str(BENCH_ROOT))
 from injectors.inject_fault import inject_fault, load_recipes  # noqa: E402
 from scripts.eval_results import evaluate_run  # noqa: E402
 from scripts.generate_history import generate_app_history  # noqa: E402
+from scripts.run_bench import (  # noqa: E402
+    _action_for_verdict,
+    _detector_compose_env,
+    _incident_for_release,
+    _scenario_passed,
+    _write_failure,
+)
 from scripts.validate_manifest import validate_manifest  # noqa: E402
 
 
@@ -22,6 +29,51 @@ class TestOpsIntelBench(unittest.TestCase):
     def test_manifest_is_valid(self):
         errors = validate_manifest()
         self.assertEqual(errors, [])
+
+    def test_manifest_schema_rejects_invalid_scenario_field(self):
+        manifest_path = BENCH_ROOT / "manifest.json"
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        data["scenarios"][0]["expected_detection"] = "yes"
+        with tempfile.TemporaryDirectory() as tmp:
+            invalid_path = Path(tmp) / "manifest.json"
+            invalid_path.write_text(json.dumps(data), encoding="utf-8")
+            errors = validate_manifest(manifest_path=invalid_path)
+        self.assertTrue(any("Schema validation" in error and "expected_detection" in error for error in errors))
+
+    def test_incident_polling_ignores_incidents_from_other_releases(self):
+        baseline = {"id": "old", "release": {"sha": "baseline-sha"}}
+        target = {"id": "new", "release": {"sha": "target-sha"}}
+        self.assertEqual(_incident_for_release([baseline, target], "target-sha"), target)
+        self.assertIsNone(_incident_for_release([baseline], "target-sha"))
+
+    def test_scenario_action_verdict_and_pass_evaluation(self):
+        self.assertEqual(_action_for_verdict("LIKELY_CODE_CHANGE"), "code_change")
+        self.assertEqual(_action_for_verdict("LIKELY_NOT_CODE"), "not_code_change")
+        self.assertIsNone(_action_for_verdict("UNCERTAIN"))
+        self.assertTrue(_scenario_passed(False, "none", False, None))
+        self.assertFalse(_scenario_passed(True, "not_code_change", True, "code_change"))
+
+    def test_benchmark_mode_uses_five_second_detector_step(self):
+        env = _detector_compose_env(benchmark_mode=True, soak=False)
+        self.assertEqual(json.loads(env["DETECTOR_CONFIG_JSON"]), {"windows": {"stepSeconds": 5}})
+        self.assertNotIn("DETECTOR_CONFIG_JSON", _detector_compose_env(benchmark_mode=False, soak=False))
+
+    def test_failure_record_contains_error_and_runner_logs(self):
+        import scripts.run_bench as runner
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log_path = Path(tmp) / "runner.log"
+            log_path.write_text("compose failed\n", encoding="utf-8")
+            failure_path = Path(tmp) / "failure.json"
+            previous_log_path = runner.ACTIVE_LOG_PATH
+            runner.ACTIVE_LOG_PATH = log_path
+            try:
+                _write_failure(failure_path, RuntimeError("compose unavailable"), "failed")
+            finally:
+                runner.ACTIVE_LOG_PATH = previous_log_path
+            record = json.loads(failure_path.read_text(encoding="utf-8"))
+        self.assertEqual(record["error"]["message"], "compose unavailable")
+        self.assertIn("compose failed", record["log_tail"])
 
     def test_history_is_deterministic_and_35_commits(self):
         with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
@@ -84,8 +136,28 @@ class TestOpsIntelBench(unittest.TestCase):
             summary = evaluate_run(run_dir)
             self.assertEqual(summary["detection"]["crash_fault_recall"], 1.0)
             self.assertEqual(summary["detection"]["decoy_false_alarm_rate"], 0.0)
+            self.assertEqual(summary["detection"]["false_alarms_per_service_day"], 0.0)
             self.assertEqual(summary["attribution"]["status"], "STUB_STAGE_2")
             self.assertTrue((run_dir / "summary.md").exists())
+
+    def test_eval_reports_no_false_alarm_rate_without_decoys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "run_no_decoys"
+            run_dir.mkdir(parents=True)
+            (run_dir / "raw_results.json").write_text(json.dumps([
+                {
+                    "scenario_id": "fault",
+                    "app": "nest-demo",
+                    "split": "train",
+                    "fault_type": "null_deref",
+                    "expected_detection": True,
+                    "detected": True,
+                    "detection_latency_s": 30.0,
+                    "incident_id": "inc-1",
+                },
+            ]), encoding="utf-8")
+            summary = evaluate_run(run_dir)
+        self.assertIsNone(summary["detection"]["false_alarms_per_service_day"])
 
 
 if __name__ == "__main__":

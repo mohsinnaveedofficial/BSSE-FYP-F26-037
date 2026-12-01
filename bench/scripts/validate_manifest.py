@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
+from jsonschema import Draft202012Validator, FormatChecker
+
 BENCH_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST = BENCH_ROOT / "manifest.json"
 DEFAULT_SCHEMA = BENCH_ROOT / "manifest.schema.json"
@@ -43,8 +45,14 @@ def validate_manifest(
 ) -> List[str]:
     errors: List[str] = []
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    _ = json.loads(schema_path.read_text(encoding="utf-8"))
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
     recipes = json.loads(recipes_path.read_text(encoding="utf-8"))["recipes"]
+
+    Draft202012Validator.check_schema(schema)
+    schema_validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    for error in sorted(schema_validator.iter_errors(manifest), key=lambda item: list(item.absolute_path)):
+        location = ".".join(str(part) for part in error.absolute_path) or "<root>"
+        errors.append(f"Schema validation at {location}: {error.message}")
 
     for key in ("schema_version", "dataset_version", "apps", "scenarios"):
         if key not in manifest:

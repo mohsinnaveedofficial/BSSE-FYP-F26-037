@@ -13,6 +13,35 @@ This document describes how OpsIntel decides that a release made things worse. E
 
 The decision is a pure function of the telemetry and config. Repeating a finished check reads the same windows and gives the same record.
 
+## Window and confirmation defaults
+
+These are operational defaults in addition to the statistical and impact thresholds below:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `windows.fastMinutes` / `slowMinutes` | 3 / 15 minutes | Post-deploy check windows. |
+| `windows.baselineMultiplier` | 1 | Baseline duration as a multiple of the post window. |
+| `windows.stepSeconds` | 30 seconds | Count bucket and latency sample interval. |
+| `windows.seasonalBaselines` / `seasonalOffsetHours` | `true` / `[24]` | Compare with the matching clock window one day earlier. |
+| `windows.crashLookbackHours` | 6 hours | Historical exposure for the crash reference rate. |
+| `windows.fingerprintLookbackMinutes` | 60 minutes | Additional history used to identify previously seen fingerprints. |
+| `windows.crashGraceSeconds` | 30 seconds | Ignore rollout restarts immediately after deploy. |
+| `windows.maxLogLines` | 1,000 lines | Maximum Loki lines fetched for grouping per window. |
+| `windows.ingestionLagSeconds` | 15 seconds | End telemetry windows this far behind the current time. |
+| `monitor.enabled` | `false` | Ongoing monitoring is opt-in (`DETECTOR_MONITOR_ENABLED=true`). |
+| `monitor.intervalMinutes` / `windowMinutes` | 5 / 15 minutes | Monitor tick cadence and sliding post window. |
+| `monitor.correlationLookbackMinutes` | 120 minutes | Recent-release correlation window for monitoring. |
+| `guards.strongRatio` / `guards.latency.strongRatio` | 3 / 2 | Minimum effect ratio for a strong single-signal path. |
+| `guards.latency.rangeSeconds` | 60 seconds | Prometheus range used for each p95 sample. |
+| `confirmation.requireForLowSeverity` | `true` | Low-severity single-signal candidates wait for corroboration. |
+| `confirmation.monitorConsecutiveTicks` | 2 | Consecutive monitor hits needed for non-critical findings. |
+| `cause.onsetToleranceSeconds` | 90 seconds | Onset window considered to begin at deployment. |
+| `cause.endpointConcentrationShare` | 0.6 | Route share needed for concentrated endpoint evidence. |
+| `cause.gradualCorrelation` | 0.7 | Spearman threshold for gradual-onset evidence. |
+| `cause.crossVersionShare` | 0.35 | Other-version error share indicating cross-version spread. |
+| `cause.minCategoryEvents` / `dominantCategoryShare` | 3 / 0.3 | Minimum category increase and share for cause evidence. |
+| `fingerprintFrames` | 3 | Maximum top application frames included in a fingerprint. |
+
 ## Statistical methods
 
 ### Error-log and 5xx rates: rate-ratio test

@@ -291,6 +291,68 @@ describe('IncidentsService', () => {
       expect(saved.summary.isIncident).toBe(false);
     });
 
+    it('persists near-miss signals with their statistics, thresholds, windows and queries', async () => {
+      const rows = statefulChecks();
+      useTelemetry({
+        baseRequests: 100,
+        postRequests: 100,
+        baseErrors: 0,
+        postErrors: 1,
+      });
+
+      const result = await service.runDetectionCheck('rel-1', 3);
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.incidentCreated).toBe(false);
+
+      const saved = rows.get('rel-1:3');
+      expect(saved).toBeDefined();
+      const detection = saved.summary.detection;
+      const errorLogs = detection.decision.signals.find(
+        (signal: { signal: string }) => signal.signal === 'errorLogs',
+      );
+      const comparison = errorLogs.comparisons.find(
+        (item: { baseline: string }) => item.baseline === 'pre-deploy',
+      );
+
+      expect(saved.status).toBe('SUCCESS');
+      expect(detection.decision.fired).toBe(false);
+      expect(errorLogs.status).toBe('NEAR_MISS');
+      expect(detection.decision.nearMisses).toContainEqual(
+        expect.objectContaining({
+          signal: 'errorLogs',
+          blockedBy: 'significance',
+          pValue: expect.any(Number),
+        }),
+      );
+      expect(comparison).toMatchObject({
+        statistic: { rateRatio: expect.any(Number), pValue: expect.any(Number) },
+        guards: expect.arrayContaining([
+          expect.objectContaining({
+            name: 'minAbsoluteIncrease',
+            threshold: 3,
+          }),
+        ]),
+      });
+      expect(detection.windows).toMatchObject({
+        post: { minutes: 3 },
+      });
+      expect(detection.windows.baselines).toEqual(
+        expect.arrayContaining([expect.objectContaining({ label: 'pre-deploy' })]),
+      );
+      expect(detection.queries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            name: 'errorLogs.count',
+            source: 'loki',
+            window: 'post-deploy',
+            query: expect.any(String),
+            ok: true,
+          }),
+        ]),
+      );
+    });
+
     it('anchors the post-deploy window to the deploy so repeated runs see identical data', async () => {
       await service.runDetectionCheck('rel-1', 3);
       const first = mockLokiClient.queryMetricRange.mock.calls[0];
