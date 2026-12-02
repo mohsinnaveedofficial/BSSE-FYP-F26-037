@@ -1,18 +1,29 @@
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
 import { UsersService } from '../users/users.service';
-import { GithubService } from './github.service';
+import { GithubInstallation } from './entities/github-installation.entity';
+import {
+  GITHUB_NOT_CONNECTED,
+  GITHUB_TOKEN_REVOKED,
+  GithubService,
+} from './github.service';
 
 describe('GithubService', () => {
   let service: GithubService;
-  let usersService: { getGithubAccessToken: jest.Mock };
+  let usersService: {
+    getGithubAccessToken: jest.Mock;
+    clearGithubAccessToken: jest.Mock;
+  };
+  let installationsRepo: { find: jest.Mock };
   const originalFetch = global.fetch;
 
   const user: User = {
@@ -24,6 +35,9 @@ describe('GithubService', () => {
     isEmailVerified: true,
     hashedRefreshToken: null,
     githubAccessTokenEncrypted: null,
+    teamId: null,
+    githubId: null,
+    githubLogin: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -31,11 +45,21 @@ describe('GithubService', () => {
   beforeEach(async () => {
     usersService = {
       getGithubAccessToken: jest.fn().mockResolvedValue('gho_secret'),
+      clearGithubAccessToken: jest.fn().mockResolvedValue(undefined),
     };
+    installationsRepo = { find: jest.fn().mockResolvedValue([]) };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         GithubService,
         { provide: UsersService, useValue: usersService },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue('opsintel-app') },
+        },
+        {
+          provide: getRepositoryToken(GithubInstallation),
+          useValue: installationsRepo,
+        },
       ],
     }).compile();
     service = module.get(GithubService);
@@ -66,27 +90,31 @@ describe('GithubService', () => {
     );
   });
 
-  it('returns 401 when the GitHub token is missing', async () => {
+  it('returns 403 GITHUB_NOT_CONNECTED (not 401) when GitHub was never linked', async () => {
     usersService.getGithubAccessToken.mockResolvedValue(null);
-    await expect(
-      service.listUserRepos(user, { page: 1, perPage: 30 }),
-    ).rejects.toMatchObject({
-      message: 'GitHub token expired, please log in with GitHub again',
+    const error = await service
+      .listUserRepos(user, { page: 1, perPage: 30 })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ForbiddenException);
+    expect((error as ForbiddenException).getResponse()).toMatchObject({
+      error: GITHUB_NOT_CONNECTED,
     });
-    await expect(
-      service.listUserRepos(user, { page: 1, perPage: 30 }),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('returns 401 when GitHub reports an expired token', async () => {
+  it('clears the stored token and returns 403 when GitHub rejects it', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
       status: 401,
       headers: new Headers(),
     });
-    await expect(service.getRepo(user, 'acme/opsintel')).rejects.toBeInstanceOf(
-      UnauthorizedException,
-    );
+    const error = await service
+      .getRepo(user, 'acme/opsintel')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ForbiddenException);
+    expect((error as ForbiddenException).getResponse()).toMatchObject({
+      error: GITHUB_TOKEN_REVOKED,
+    });
+    expect(usersService.clearGithubAccessToken).toHaveBeenCalledWith(user.id);
   });
 
   it('returns 429 when GitHub rate-limits the request', async () => {
@@ -112,5 +140,50 @@ describe('GithubService', () => {
     await expect(service.getRepo(user, 'acme/missing')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+
+  describe('getInstallationStatus', () => {
+    it('matches installations on the user account or their orgs', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        text: async () => '[{"login": "Acme"}]',
+      });
+      installationsRepo.find.mockResolvedValue([
+        {
+          installationId: '1',
+          accountLogin: 'acme',
+          accountType: 'Organization',
+          repositorySelection: 'all',
+          suspendedAt: null,
+        },
+        {
+          installationId: '2',
+          accountLogin: 'someone-else',
+          accountType: 'User',
+          repositorySelection: 'all',
+          suspendedAt: null,
+        },
+      ]);
+
+      const status = await service.getInstallationStatus({
+        ...user,
+        githubLogin: 'dev',
+      });
+
+      expect(status.installed).toBe(true);
+      expect(status.installations.map((i) => i.installationId)).toEqual(['1']);
+      expect(status.installUrl).toBe(
+        'https://github.com/apps/opsintel-app/installations/new',
+      );
+    });
+
+    it('reports not connected without calling GitHub when no token is stored', async () => {
+      usersService.getGithubAccessToken.mockResolvedValue(null);
+      global.fetch = jest.fn();
+      const status = await service.getInstallationStatus(user);
+      expect(status).toMatchObject({ connected: false, installed: false });
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
   });
 });

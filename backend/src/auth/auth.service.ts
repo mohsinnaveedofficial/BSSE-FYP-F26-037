@@ -10,7 +10,10 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { CookieOptions, Response } from 'express';
+import { AcceptInvitationDto } from '../teams/dto/team.dto';
+import { TeamSummary, TeamsService } from '../teams/teams.service';
 import { User } from '../users/entities/user.entity';
+import { Role } from '../users/enums/role.enum';
 import { UsersService } from '../users/users.service';
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from './auth.constants';
 import { LoginOtpDto } from './dto/login-otp.dto';
@@ -20,6 +23,29 @@ import { VerifyEmailOtpDto } from './dto/verify-email-otp.dto';
 import { OtpType } from './entities/otp.entity';
 import { OtpService } from './otp.service';
 
+const GITHUB_LINK_PURPOSE = 'github-link';
+
+export type AuthProfile = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  isEmailVerified: boolean;
+  createdAt: Date;
+  team: TeamSummary;
+  isTeamOwner: boolean;
+  github: { connected: boolean; login: string | null };
+  needsOnboarding: boolean;
+};
+
+/** Only allow same-app relative paths, so redirects can't leave the frontend. */
+export function safeReturnTo(path: string | undefined): string {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+    return '/dashboard';
+  }
+  return path;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -27,7 +53,114 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly otpService: OtpService,
-  ) {}
+    private readonly teamsService: TeamsService,
+  ) { }
+
+  /**
+   * What the frontend needs to render the signed-in shell: the account, its
+   * team, whether GitHub is linked, and whether the admin still has to finish
+   * onboarding. Accounts created before teams existed get a team here.
+   */
+  async getProfile(current: User): Promise<AuthProfile> {
+    const { team, user } = await this.teamsService.ensureTeam(current);
+    const githubConnected = await this.usersService.hasGithubAccessToken(
+      user.id,
+    );
+    const isAdmin = user.role === Role.ADMIN || user.role === Role.SUPER_ADMIN;
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role,
+      isEmailVerified: user.isEmailVerified,
+      createdAt: user.createdAt,
+      team: this.teamsService.toSummary(team),
+      isTeamOwner: team.ownerId === user.id,
+      github: { connected: githubConnected, login: user.githubLogin ?? null },
+      needsOnboarding: isAdmin && !team.onboardingCompletedAt,
+    };
+  }
+
+  async previewInvitation(token: string) {
+    return this.teamsService.previewInvitation(token);
+  }
+
+  async acceptInvitation(dto: AcceptInvitationDto, res: Response): Promise<User> {
+    const preview = await this.teamsService.previewInvitation(dto.token);
+    if (await this.usersService.findByEmail(preview.email)) {
+      throw new ConflictException(
+        'An account already exists for this email. Sign in instead.',
+      );
+    }
+    const invitation = await this.teamsService.consumeInvitation(dto.token);
+    const user = await this.usersService.createInvited({
+      email: invitation.email,
+      name: dto.name.trim(),
+      password: dto.password,
+      teamId: invitation.teamId,
+      role: invitation.role,
+    });
+    return this.login(user, res);
+  }
+
+  /**
+   * Signed, short-lived `state` for linking GitHub to the signed-in account.
+   * The callback only links when the state's user matches the session cookie.
+   */
+  createGithubLinkState(userId: string, returnTo?: string): string {
+    return this.jwtService.sign(
+      { sub: userId, purpose: GITHUB_LINK_PURPOSE, returnTo: safeReturnTo(returnTo) },
+      {
+        secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+        expiresIn: '10m',
+      },
+    );
+  }
+
+  verifyGithubLinkState(
+    state: string | undefined,
+  ): { userId: string; returnTo: string } | null {
+    if (!state) {
+      return null;
+    }
+    try {
+      const payload = this.jwtService.verify<{
+        sub: string;
+        purpose: string;
+        returnTo?: string;
+      }>(state, {
+        secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      });
+      if (payload.purpose !== GITHUB_LINK_PURPOSE || !payload.sub) {
+        return null;
+      }
+      return { userId: payload.sub, returnTo: safeReturnTo(payload.returnTo) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** Reads the user id from the access-token cookie without failing. */
+  sessionUserId(accessToken: string | undefined): string | null {
+    if (!accessToken) {
+      return null;
+    }
+    try {
+      const payload = this.jwtService.verify<{ sub: string }>(accessToken, {
+        secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+      });
+      return payload.sub ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  frontendUrl(path = '/'): string {
+    const base = (
+      this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000'
+    ).replace(/\/+$/, '');
+    return `${base}${safeReturnTo(path)}`;
+  }
 
   async validateUser(email: string, password: string): Promise<User | null> {
     const user = await this.usersService.findByEmail(email);
@@ -52,6 +185,7 @@ export class AuthService {
       throw new ConflictException('Email already in use');
     }
     const user = await this.usersService.create(dto);
+    await this.teamsService.createForOwner(user);
     await this.otpService.generateAndSendOtp(
       user.email,
       OtpType.EMAIL_VERIFICATION,

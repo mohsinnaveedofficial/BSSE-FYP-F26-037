@@ -3,6 +3,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -28,6 +29,17 @@ export class User {
 
   @Column({ type: 'boolean', default: false })
   isEmailVerified: boolean;
+
+  @Index('IDX_user_teamId')
+  @Column({ type: 'uuid', nullable: true, default: null })
+  teamId: string | null;
+
+  @Index('UQ_user_githubId', { unique: true, where: '"githubId" IS NOT NULL' })
+  @Column({ type: 'varchar', nullable: true, default: null })
+  githubId: string | null;
+
+  @Column({ type: 'varchar', nullable: true, default: null })
+  githubLogin: string | null;
 
   @Exclude()
   @Column({ type: 'varchar', nullable: true, default: null })

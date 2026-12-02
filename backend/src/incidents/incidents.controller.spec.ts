@@ -26,6 +26,9 @@ describe('IncidentsController (Ownership Isolation)', () => {
     isEmailVerified: true,
     hashedRefreshToken: null,
     githubAccessTokenEncrypted: null,
+    teamId: null,
+    githubId: null,
+    githubLogin: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -39,6 +42,9 @@ describe('IncidentsController (Ownership Isolation)', () => {
     isEmailVerified: true,
     hashedRefreshToken: null,
     githubAccessTokenEncrypted: null,
+    teamId: null,
+    githubId: null,
+    githubLogin: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

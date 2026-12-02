@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import AuthSplit from "../../../components/auth/AuthSplit";
 import LoginForm from "../../../components/auth/LoginForm";
 
@@ -10,7 +11,9 @@ export default function LoginPage() {
       title="Pick up where the incident left off."
       lead="Sign in to your OpsIntel account to review investigations, proposals, and approval history."
     >
-      <LoginForm />
+      <Suspense fallback={<div className="auth-card auth-panel mt-7 h-[260px]" />}>
+        <LoginForm />
+      </Suspense>
     </AuthSplit>
   );
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import AuthSplit from "../../components/auth/AuthSplit";
 import VerifyEmailForm from "../../components/auth/VerifyEmailForm";
 
@@ -17,7 +18,9 @@ export default function VerifyEmailPage() {
       lead="Verification keeps incident notifications and approval requests going to the right person."
       highlights={highlights}
     >
-      <VerifyEmailForm />
+      <Suspense fallback={<div className="auth-card auth-panel mt-7 p-4 text-[12px] text-[#5d6660]">Loading verification form…</div>}>
+        <VerifyEmailForm />
+      </Suspense>
     </AuthSplit>
   );
 }

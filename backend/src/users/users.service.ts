@@ -14,34 +14,95 @@ export class UsersService {
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
     private readonly tokenEncryption: TokenEncryptionService,
-  ) {}
+  ) { }
 
+  /**
+   * Self-service signup. The person who signs up becomes the admin of their
+   * own team; the very first account on the instance is the platform owner.
+   * Team members are only created through invitations (see createInvited).
+   */
   async create(dto: CreateUserDto): Promise<User> {
-    const count = await this.usersRepository.count();
     const user = this.usersRepository.create({
       email: dto.email.toLowerCase(),
       name: dto.name,
       password: await bcrypt.hash(dto.password, 10),
-      role: count === 0 ? Role.SUPER_ADMIN : Role.TEAM_MEMBER,
+      role: await this.signupRole(),
     });
     return this.usersRepository.save(user);
   }
 
-  async createFromOAuth(data: { email: string; name: string }): Promise<User> {
-    const count = await this.usersRepository.count();
+  async createFromOAuth(data: {
+    email: string;
+    name: string;
+    githubId?: string | null;
+    githubLogin?: string | null;
+  }): Promise<User> {
     const user = this.usersRepository.create({
       email: data.email.toLowerCase(),
       name: data.name,
       password: '',
-      role: count === 0 ? Role.SUPER_ADMIN : Role.TEAM_MEMBER,
+      role: await this.signupRole(),
+      isEmailVerified: true,
+      githubId: data.githubId ?? null,
+      githubLogin: data.githubLogin ?? null,
+    });
+    return this.usersRepository.save(user);
+  }
+
+  /** Creates a verified team member from an accepted invitation. */
+  async createInvited(data: {
+    email: string;
+    name: string;
+    password: string;
+    teamId: string;
+    role: Role;
+  }): Promise<User> {
+    const user = this.usersRepository.create({
+      email: data.email.toLowerCase(),
+      name: data.name,
+      password: await bcrypt.hash(data.password, 10),
+      role: data.role,
+      teamId: data.teamId,
       isEmailVerified: true,
     });
     return this.usersRepository.save(user);
   }
 
+  private async signupRole(): Promise<Role> {
+    const count = await this.usersRepository.count();
+    return count === 0 ? Role.SUPER_ADMIN : Role.ADMIN;
+  }
+
   async findByEmail(email: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { email: email.toLowerCase() },
+    });
+  }
+
+  async findByGithubId(githubId: string): Promise<User | null> {
+    return this.usersRepository.findOne({ where: { githubId } });
+  }
+
+  async findByTeam(teamId: string): Promise<User[]> {
+    return this.usersRepository.find({
+      where: { teamId },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  async assignTeam(id: string, teamId: string, role?: Role): Promise<User> {
+    const user = await this.findOneOrFail(id);
+    user.teamId = teamId;
+    if (role) {
+      user.role = role;
+    }
+    return this.usersRepository.save(user);
+  }
+
+  async removeFromTeam(id: string): Promise<void> {
+    await this.usersRepository.update(id, {
+      teamId: null,
+      hashedRefreshToken: null,
     });
   }
 
@@ -86,9 +147,9 @@ export class UsersService {
   async setRefreshToken(id: string, token: string | null): Promise<void> {
     const hashed = token
       ? await bcrypt.hash(
-          crypto.createHash('sha256').update(token).digest('hex'),
-          10,
-        )
+        crypto.createHash('sha256').update(token).digest('hex'),
+        10,
+      )
       : null;
     await this.usersRepository.update(id, { hashedRefreshToken: hashed });
   }
@@ -98,6 +159,32 @@ export class UsersService {
     await this.usersRepository.update(id, {
       githubAccessTokenEncrypted: encrypted,
     });
+  }
+
+  /** Links a GitHub identity (and its OAuth token) to an existing account. */
+  async linkGithubAccount(
+    id: string,
+    data: { githubId: string; githubLogin: string; accessToken: string },
+  ): Promise<void> {
+    await this.usersRepository.update(id, {
+      githubId: data.githubId,
+      githubLogin: data.githubLogin,
+      githubAccessTokenEncrypted: this.tokenEncryption.encrypt(
+        data.accessToken,
+      ),
+    });
+  }
+
+  async clearGithubAccessToken(id: string): Promise<void> {
+    await this.usersRepository.update(id, { githubAccessTokenEncrypted: null });
+  }
+
+  async hasGithubAccessToken(id: string): Promise<boolean> {
+    const user = await this.usersRepository.findOne({
+      where: { id },
+      select: { id: true, githubAccessTokenEncrypted: true },
+    });
+    return Boolean(user?.githubAccessTokenEncrypted);
   }
 
   async getGithubAccessToken(id: string): Promise<string | null> {
