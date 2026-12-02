@@ -11,7 +11,7 @@ export class GithubController {
   constructor(
     private readonly githubService: GithubService,
     private readonly projectsService: ProjectsService,
-  ) {}
+  ) { }
 
   @Get('repos')
   async listRepos(
@@ -41,5 +41,10 @@ export class GithubController {
       page,
       perPage,
     };
+  }
+
+  @Get('installation')
+  installation(@CurrentUser() user: User) {
+    return this.githubService.getInstallationStatus(user);
   }
 }

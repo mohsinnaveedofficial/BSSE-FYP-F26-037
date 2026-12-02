@@ -1,17 +1,28 @@
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectRepository } from '@nestjs/typeorm';
+import { IsNull, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
+import { GithubInstallation } from './entities/github-installation.entity';
 import { GithubRepoSummary } from './github.types';
 
 const GITHUB_API = 'https://api.github.com';
-const EXPIRED_TOKEN_MESSAGE =
-  'GitHub token expired, please log in with GitHub again';
+
+/** Error codes the frontend uses to show a "Connect GitHub" action. */
+export const GITHUB_NOT_CONNECTED = 'GITHUB_NOT_CONNECTED';
+export const GITHUB_TOKEN_REVOKED = 'GITHUB_TOKEN_REVOKED';
+
+const NOT_CONNECTED_MESSAGE =
+  'Your account is not connected to GitHub yet. Connect GitHub to continue.';
+const REVOKED_MESSAGE =
+  'GitHub access was revoked or has expired. Reconnect GitHub to continue.';
 
 type GithubRepoPayload = {
   id: number | string;
@@ -23,9 +34,28 @@ type GithubRepoPayload = {
   pushed_at?: string | null;
 };
 
+export type GithubInstallationStatus = {
+  connected: boolean;
+  login: string | null;
+  installUrl: string | null;
+  installed: boolean;
+  installations: Array<{
+    installationId: string;
+    accountLogin: string;
+    accountType: string;
+    repositorySelection: string | null;
+    suspended: boolean;
+  }>;
+};
+
 @Injectable()
 export class GithubService {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly configService: ConfigService,
+    @InjectRepository(GithubInstallation)
+    private readonly installationsRepository: Repository<GithubInstallation>,
+  ) { }
 
   async listUserRepos(
     user: User,
@@ -39,6 +69,7 @@ export class GithubService {
       affiliation: 'owner,collaborator,organization_member',
     });
     const payload = await this.githubJson<GithubRepoPayload[]>(
+      user.id,
       token,
       `/user/repos?${params.toString()}`,
     );
@@ -63,21 +94,92 @@ export class GithubService {
       );
     }
     const payload = await this.githubJson<GithubRepoPayload>(
+      user.id,
       token,
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
     );
     return this.toSummary(payload);
   }
 
+  /**
+   * Whether the OpsIntel GitHub App is installed on the user's account or one
+   * of their organisations. Installations arrive through the `installation`
+   * webhook, so this reflects what GitHub has reported to us.
+   */
+  async getInstallationStatus(user: User): Promise<GithubInstallationStatus> {
+    const installUrl = this.installUrl();
+    const token = await this.usersService.getGithubAccessToken(user.id);
+    if (!token || !user.githubLogin) {
+      return {
+        connected: Boolean(token),
+        login: user.githubLogin ?? null,
+        installUrl,
+        installed: false,
+        installations: [],
+      };
+    }
+
+    const logins = new Set<string>([user.githubLogin.toLowerCase()]);
+    try {
+      const orgs = await this.githubJson<Array<{ login: string }>>(
+        user.id,
+        token,
+        '/user/orgs?per_page=100',
+      );
+      orgs.forEach((org) => logins.add(org.login.toLowerCase()));
+    } catch (error) {
+      if (error instanceof ForbiddenException) {
+        throw error;
+      }
+      // Org lookup is best-effort; the personal account is still checked.
+    }
+
+    const rows = await this.installationsRepository.find({
+      where: { deletedAt: IsNull() },
+    });
+    const installations = rows
+      .filter((row) => logins.has(row.accountLogin.toLowerCase()))
+      .map((row) => ({
+        installationId: row.installationId,
+        accountLogin: row.accountLogin,
+        accountType: row.accountType,
+        repositorySelection: row.repositorySelection,
+        suspended: Boolean(row.suspendedAt),
+      }));
+
+    return {
+      connected: true,
+      login: user.githubLogin,
+      installUrl,
+      installed: installations.some((item) => !item.suspended),
+      installations,
+    };
+  }
+
+  private installUrl(): string | null {
+    const slug = this.configService.get<string>('GITHUB_APP_SLUG')?.trim();
+    return slug
+      ? `https://github.com/apps/${encodeURIComponent(slug)}/installations/new`
+      : null;
+  }
+
   private async requireToken(userId: string): Promise<string> {
     const token = await this.usersService.getGithubAccessToken(userId);
     if (!token) {
-      throw new UnauthorizedException(EXPIRED_TOKEN_MESSAGE);
+      throw new ForbiddenException({
+        statusCode: HttpStatus.FORBIDDEN,
+        error: GITHUB_NOT_CONNECTED,
+        message: NOT_CONNECTED_MESSAGE,
+      });
     }
     return token;
   }
 
-  private async githubJson<T>(token: string, path: string): Promise<T> {
+  private async githubJson<T>(
+    userId: string,
+    token: string,
+    path: string,
+  ): Promise<T> {
     const response = await fetch(`${GITHUB_API}${path}`, {
       headers: {
         Accept: 'application/vnd.github+json',
@@ -86,18 +188,29 @@ export class GithubService {
         'User-Agent': 'OpsIntel',
       },
     });
-    this.throwIfGithubError(response);
+    await this.throwIfGithubError(userId, response);
     const text = await response.text();
     const withStringIds = text.replace(/"id"\s*:\s*(\d+)/g, '"id":"$1"');
     return JSON.parse(withStringIds) as T;
   }
 
-  private throwIfGithubError(response: Response): void {
+  private async throwIfGithubError(
+    userId: string,
+    response: Response,
+  ): Promise<void> {
     if (response.ok) {
       return;
     }
     if (response.status === 401) {
-      throw new UnauthorizedException(EXPIRED_TOKEN_MESSAGE);
+      // The stored token is dead; forget it so the UI offers "Reconnect".
+      await this.usersService.clearGithubAccessToken(userId);
+      // 403, not 401: a 401 would make the frontend think the OpsIntel
+      // session itself expired.
+      throw new ForbiddenException({
+        statusCode: HttpStatus.FORBIDDEN,
+        error: GITHUB_TOKEN_REVOKED,
+        message: REVOKED_MESSAGE,
+      });
     }
     if (response.status === 429 || this.isRateLimited(response)) {
       throw new HttpException(

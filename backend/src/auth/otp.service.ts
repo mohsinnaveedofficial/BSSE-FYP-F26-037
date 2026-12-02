@@ -1,9 +1,13 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { randomInt } from 'crypto';
 import { MoreThan, Repository } from 'typeorm';
+import { otpEmail } from './email-templates';
 import { Otp, OtpType } from './entities/otp.entity';
 import { MailService } from './mail.service';
+
+const OTP_TTL_MINUTES = 10;
 
 @Injectable()
 export class OtpService {
@@ -11,12 +15,12 @@ export class OtpService {
     @InjectRepository(Otp)
     private readonly otpRepository: Repository<Otp>,
     private readonly mailService: MailService,
-  ) {}
+  ) { }
 
   async generateAndSendOtp(email: string, type: OtpType): Promise<void> {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = randomInt(100000, 1000000).toString();
     const hashedOtp = await bcrypt.hash(code, 10);
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + OTP_TTL_MINUTES * 60 * 1000);
 
     await this.otpRepository.delete({ email: email.toLowerCase(), type });
 
@@ -28,18 +32,17 @@ export class OtpService {
     });
     await this.otpRepository.save(otp);
 
-    let subject = 'OpsIntel - Verification Code';
-    let message = `Your verification code is: ${code}. It expires in 10 minutes.`;
+    const purpose =
+      type === OtpType.LOGIN
+        ? 'login'
+        : type === OtpType.PASSWORD_RESET
+          ? 'password-reset'
+          : 'verify-email';
+    const mail = otpEmail(purpose, code, OTP_TTL_MINUTES);
 
-    if (type === OtpType.LOGIN) {
-      subject = 'OpsIntel - Login OTP';
-      message = `Your login OTP is: ${code}. It expires in 10 minutes.`;
-    } else if (type === OtpType.PASSWORD_RESET) {
-      subject = 'OpsIntel - Password Reset OTP';
-      message = `Your password reset code is: ${code}. It expires in 10 minutes.`;
-    }
-
-    await this.mailService.sendMail(email, subject, message);
+    await this.mailService.sendMail(email, mail.subject, mail.text, {
+      html: mail.html,
+    });
   }
 
   async verifyOtp(

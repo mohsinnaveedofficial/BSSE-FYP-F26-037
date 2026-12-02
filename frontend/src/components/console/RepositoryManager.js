@@ -4,10 +4,13 @@ import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toast";
 import RepositoryTable from "./RepositoryTable";
 import {
+  isGithubNotConnectedError,
+  useConnectGithubMutation,
   useCreateProjectMutation,
   useGithubRepos,
   useProjects,
 } from "@/lib/api/hooks";
+import { normalizeApiError } from "@/lib/api/client";
 import { createProjectSchema, validateWithSchema } from "@/lib/validation/schemas";
 
 function mapProjectToRow(project) {
@@ -52,18 +55,26 @@ export default function RepositoryManager() {
     data: githubReposData,
     isLoading: githubLoading,
     refetch: refetchGithub,
+    error: githubError,
   } = useGithubRepos(
     { page: 1, perPage: 50 },
     { enabled: connectOpen }
   );
+  const githubNotConnected = isGithubNotConnectedError(githubError);
+  const connectGithub = useConnectGithubMutation();
 
   const createProject = useCreateProjectMutation();
 
   const projects = projectsData?.items ?? [];
   const repositories = projects.map(mapProjectToRow);
-  const availableToConnect = (githubReposData?.items ?? []).filter(
-    (repo) => !repo.connected
-  );
+  // The API returns GitHub's snake_case fields.
+  const availableToConnect = (githubReposData?.items ?? [])
+    .filter((repo) => !repo.connected)
+    .map((repo) => ({
+      ...repo,
+      fullName: repo.fullName ?? repo.full_name,
+      defaultBranch: repo.defaultBranch ?? repo.default_branch,
+    }));
 
   useEffect(() => {
     if (!connectOpen) return undefined;
@@ -238,7 +249,29 @@ export default function RepositoryManager() {
                   Loading GitHub repositories…
                 </p>
               )}
-              {!githubLoading && availableToConnect.length === 0 && (
+              {githubNotConnected && (
+                <div className="flex flex-col items-center gap-3 px-5 py-6 text-center">
+                  <i className="ri-github-fill text-[26px] text-[#0c1210]" />
+                  <p className="max-w-[40ch] text-[12.5px] leading-[1.6] text-[#5d6660]">
+                    {normalizeApiError(githubError).message}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => connectGithub.mutate({ returnTo: "/repositories" })}
+                    disabled={connectGithub.isPending}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[4px] bg-[#0c1210] px-3.5 py-1.5 text-[12px] font-medium text-[#f4f2ec] hover:bg-[#0f5f4f] disabled:opacity-60"
+                  >
+                    <i className="ri-github-fill text-[13px]" />
+                    {connectGithub.isPending ? "Opening GitHub…" : "Connect GitHub"}
+                  </button>
+                </div>
+              )}
+              {githubError && !githubNotConnected && (
+                <p className="px-5 py-6 text-center text-[12.5px] text-[#c1441d]">
+                  {normalizeApiError(githubError).message}
+                </p>
+              )}
+              {!githubLoading && !githubError && availableToConnect.length === 0 && (
                 <p className="px-5 py-6 text-center text-[12.5px] text-[#7a817b]">
                   No additional GitHub repositories found. Enter owner/repo above to connect directly.
                 </p>

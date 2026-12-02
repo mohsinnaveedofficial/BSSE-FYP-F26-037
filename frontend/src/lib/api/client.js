@@ -77,6 +77,8 @@ const AUTH_SKIP_REFRESH_PATHS = [
   "/auth/login-otp/verify",
   "/auth/verify-email-otp",
   "/auth/reset-password",
+  "/auth/invitations",
+  "/auth/login-otp/send",
 ];
 
 apiClient.interceptors.response.use(

@@ -40,7 +40,8 @@ export default function VerifyEmailForm() {
 
     try {
       await verifyMutation.mutateAsync(parsed.data);
-      router.push("/verification-success");
+      // Verifying signs the user in; new admins continue to team onboarding.
+      router.push("/onboarding");
     } catch (err) {
       setError(normalizeApiError(err).message);
     }

@@ -40,11 +40,33 @@ export const queryKeys = {
     params,
   ],
   users: ["users"],
+  team: ["teams", "current"],
+  githubInstallation: ["github", "installation"],
+  invitation: (token) => ["invitations", token],
 };
 
 export function getGithubAuthUrl() {
   return `${API_BASE_URL}/auth/github`;
 }
+
+/** True when the API says the account has no usable GitHub link. */
+export function isGithubNotConnectedError(err) {
+  const data = err?.response?.data;
+  return (
+    err?.response?.status === 403 &&
+    (data?.error === "GITHUB_NOT_CONNECTED" || data?.error === "GITHUB_TOKEN_REVOKED")
+  );
+}
+
+export function isAdminRole(role) {
+  return role === "admin" || role === "super_admin";
+}
+
+export const ROLE_LABELS = {
+  super_admin: "Owner",
+  admin: "Admin",
+  member: "Member",
+};
 
 // ─── Auth ───────────────────────────────────────────────────────────────────
 
@@ -61,6 +83,151 @@ export function useMe(options = {}) {
   });
 }
 
+/**
+ * Starts the "Connect GitHub" OAuth flow for the signed-in user. Asking the
+ * API for the URL first means an expired access token is refreshed before
+ * the browser leaves the app.
+ */
+export function useConnectGithubMutation() {
+  return useMutation({
+    mutationFn: async ({ returnTo } = {}) => {
+      const { data } = await apiClient.post("/auth/github/connect-url", {
+        returnTo,
+      });
+      return data;
+    },
+    onSuccess: (data) => {
+      window.location.assign(data.url);
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+export function useGithubInstallation(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.githubInstallation,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/github/installation");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+// ─── Team & invitations ─────────────────────────────────────────────────────
+
+export function useTeam(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.team,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/teams/current");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+export function useRenameTeamMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (name) => {
+      const { data } = await apiClient.patch("/teams/current", { name });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.team });
+      queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+export function useCompleteOnboardingMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post("/teams/current/onboarding/complete");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.me });
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+export function useInviteMemberMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (email) => {
+      const { data } = await apiClient.post("/teams/current/invitations", { email });
+      return data;
+    },
+    onSuccess: (invitation) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.team });
+      notify.success(`Invitation sent to ${invitation.email}.`);
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+export function useRevokeInvitationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id) => {
+      await apiClient.delete(`/teams/current/invitations/${id}`);
+      return id;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.team });
+      notify.success("Invitation revoked.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+export function useInvitationPreview(token, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.invitation(token),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/auth/invitations/${encodeURIComponent(token)}`);
+      return data;
+    },
+    enabled: Boolean(token),
+    retry: false,
+    ...options,
+  });
+}
+
+export function useAcceptInvitationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload) => {
+      const { data } = await apiClient.post("/auth/invitations/accept", payload);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.me });
+      notify.success("Welcome aboard. Your account is ready.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
 export function useLoginMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -69,11 +236,8 @@ export function useLoginMutation() {
       return data;
     },
     onSuccess: (data) => {
-      if (data?.user) {
-        queryClient.setQueryData(queryKeys.me, data.user);
-      } else {
-        queryClient.invalidateQueries({ queryKey: queryKeys.me });
-      }
+      // The API returns the bare user; refetch the full profile (team, GitHub).
+      queryClient.invalidateQueries({ queryKey: queryKeys.me });
       notify.success("Signed in successfully.");
     },
     onError: (err) => {
@@ -105,9 +269,8 @@ export function useVerifyEmailOtpMutation() {
       return data;
     },
     onSuccess: (data) => {
-      if (data?.user) {
-        queryClient.setQueryData(queryKeys.me, data.user);
-      }
+      // The API returns the bare user; refetch the full profile (team, GitHub).
+      queryClient.invalidateQueries({ queryKey: queryKeys.me });
       notify.success("Email verified.");
     },
     onError: (err) => {
@@ -157,9 +320,8 @@ export function useLoginWithOtpMutation() {
       return data;
     },
     onSuccess: (data) => {
-      if (data?.user) {
-        queryClient.setQueryData(queryKeys.me, data.user);
-      }
+      // The API returns the bare user; refetch the full profile (team, GitHub).
+      queryClient.invalidateQueries({ queryKey: queryKeys.me });
       notify.success("Signed in with OTP.");
     },
     onError: (err) => {

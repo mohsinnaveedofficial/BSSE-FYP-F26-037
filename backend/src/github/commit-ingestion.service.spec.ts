@@ -30,6 +30,9 @@ const owner: User = {
   isEmailVerified: true,
   hashedRefreshToken: null,
   githubAccessTokenEncrypted: null,
+  teamId: null,
+  githubId: null,
+  githubLogin: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

@@ -54,16 +54,34 @@ describe('UsersService', () => {
     expect(mockRepo.save).toHaveBeenCalled();
   });
 
-  it('should assign TEAM_MEMBER to subsequent users', async () => {
+  it('makes later self-signups ADMIN of their own team (members come from invites)', async () => {
     mockRepo.count.mockResolvedValue(1);
 
     const user = await service.create({
-      email: 'member@test.com',
+      email: 'founder@test.com',
       password: 'password123',
-      name: 'Team Member',
+      name: 'Founder',
     });
 
-    expect(user.role).toBe(Role.TEAM_MEMBER);
+    expect(user.role).toBe(Role.ADMIN);
+  });
+
+  it('creates invited users as verified members of the inviting team', async () => {
+    const user = await service.createInvited({
+      email: 'Member@Test.com',
+      password: 'password123',
+      name: 'Team Member',
+      teamId: 'team-1',
+      role: Role.TEAM_MEMBER,
+    });
+
+    expect(user).toMatchObject({
+      email: 'member@test.com',
+      role: Role.TEAM_MEMBER,
+      teamId: 'team-1',
+      isEmailVerified: true,
+    });
+    expect(user.password).not.toBe('password123');
   });
 
   it('should hash and store refresh token in database', async () => {

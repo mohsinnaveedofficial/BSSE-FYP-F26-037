@@ -142,8 +142,8 @@ export default function SignupForm() {
         </form>
 
         <div className="mt-6">
-          <Notice title="Email verification">
-            We will send a 6-digit verification code to your email address after signup.
+          <Notice title="You'll be the team admin">
+            Signing up creates a new team with you as its admin. After verifying your email you&apos;ll connect GitHub, install the OpsIntel app and invite teammates. Joining an existing team? Use the invitation link from your admin instead.
           </Notice>
         </div>
       </div>

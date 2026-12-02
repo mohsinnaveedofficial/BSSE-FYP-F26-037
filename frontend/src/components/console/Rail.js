@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Popover from "./popover";
 import RoleChip from "./RoleChip";
-import { navGroups, isActive, workspace, user } from "./nav";
+import { navGroups, isActive, initialsOf } from "./nav";
+import { ROLE_LABELS } from "@/lib/api/hooks";
 import { useNotificationUnreadCount } from "./notificationReadState";
 
 const badgeTone = {
@@ -12,9 +13,11 @@ const badgeTone = {
   good: "bg-[#63b39c]/12 text-[#8fc9b6]",
 };
 
-export default function Rail({ collapsed = false, onNavigate, onOpenPalette }) {
+export default function Rail({ me, collapsed = false, onNavigate, onOpenPalette }) {
   const pathname = usePathname();
   const unreadCount = useNotificationUnreadCount();
+  const teamName = me?.team?.name || "Workspace";
+  const userName = me?.name || me?.email || "";
 
   return (
     <div className="console-rail flex h-full flex-col">
@@ -47,13 +50,13 @@ export default function Rail({ collapsed = false, onNavigate, onOpenPalette }) {
               className={`flex w-full cursor-pointer items-center gap-2.5 rounded-[5px] border border-[#242f2b] bg-[#111917] text-left transition-colors hover:border-[#33423c] ${collapsed ? "justify-center px-0 py-1.5" : "px-2 py-1.5"}`}
             >
               <span className="mono flex h-6 w-6 flex-none items-center justify-center rounded-[4px] bg-[#1d2a26] text-[10px] font-medium text-[#a9d8c8]">
-                {workspace.initials}
+                {initialsOf(teamName)}
               </span>
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[12.5px] font-medium text-[#e7e5dd]">{workspace.name}</span>
-                    <span className="mono block text-[9px] uppercase tracking-[0.14em] text-[#6d7a74]">{workspace.count}</span>
+                    <span className="block truncate text-[12.5px] font-medium text-[#e7e5dd]">{teamName}</span>
+                    <span className="mono block text-[9px] uppercase tracking-[0.14em] text-[#6d7a74]">{ROLE_LABELS[me?.role] ?? "member"} access</span>
                   </span>
                   <i className="ri-expand-up-down-line text-[12px] text-[#6d7a74]" />
                 </>
@@ -64,17 +67,25 @@ export default function Rail({ collapsed = false, onNavigate, onOpenPalette }) {
           {(close) => (
             <div className="py-1">
               <p className="mono-label px-3 py-1.5 text-[#8a918b]">workspaces</p>
-              {[workspace.name, "Northwind Sandbox"].map((w, i) => (
-                <button
-                  key={w}
-                  type="button"
-                  onClick={close}
-                  className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-[12.5px] text-[#0c1210] transition-colors hover:bg-white"
-                >
-                  {w}
-                  {i === 0 && <i className="ri-check-line text-[14px] text-[#0f5f4f]" />}
-                </button>
-              ))}
+              <button
+                type="button"
+                onClick={close}
+                className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-[12.5px] text-[#0c1210] transition-colors hover:bg-white"
+              >
+                {teamName}
+                <i className="ri-check-line text-[14px] text-[#0f5f4f]" />
+              </button>
+              <Link
+                href="/settings/members"
+                onClick={() => {
+                  close();
+                  onNavigate?.();
+                }}
+                className="flex w-full cursor-pointer items-center gap-2 border-t border-[var(--line)] px-3 py-2 text-[12px] text-[#0f5f4f] transition-colors hover:bg-white"
+              >
+                <i className="ri-team-line text-[13px]" />
+                Manage team
+              </Link>
             </div>
           )}
         </Popover>
@@ -118,10 +129,10 @@ export default function Rail({ collapsed = false, onNavigate, onOpenPalette }) {
             <div className="rounded-[5px] border border-[#242f2b] bg-[#111917] px-2.5 py-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="mono text-[8.5px] uppercase tracking-[0.14em] text-[#5f6b66]">signed in</span>
-                <span className="mono text-[8.5px] uppercase tracking-[0.12em] text-[#7d8a84]">{user.scope}</span>
+                <span className="mono text-[8.5px] uppercase tracking-[0.12em] text-[#7d8a84]">{me?.github?.connected ? "github linked" : "github not linked"}</span>
               </div>
-              <p className="mono mt-1 truncate text-[11px] text-[#d6d3cb]">{user.name}</p>
-              <div className="mt-1.5"><RoleChip /></div>
+              <p className="mono mt-1 truncate text-[11px] text-[#d6d3cb]">{userName}</p>
+              <div className="mt-1.5"><RoleChip role={me?.role} /></div>
             </div>
           )}
           <button

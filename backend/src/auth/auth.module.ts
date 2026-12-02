@@ -4,13 +4,13 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { TeamsModule } from '../teams/teams.module';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { Otp } from './entities/otp.entity';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { RolesGuard } from './guards/roles.guard';
-import { MailService } from './mail.service';
 import { OtpService } from './otp.service';
 import { GithubStrategy } from './strategies/github.strategy';
 import { JwtRefreshStrategy } from './strategies/jwt-refresh.strategy';
@@ -20,6 +20,7 @@ import { LocalStrategy } from './strategies/local.strategy';
 @Module({
   imports: [
     UsersModule,
+    TeamsModule,
     PassportModule,
     TypeOrmModule.forFeature([Otp]),
     JwtModule.registerAsync({
@@ -36,7 +37,6 @@ import { LocalStrategy } from './strategies/local.strategy';
   providers: [
     AuthService,
     OtpService,
-    MailService,
     LocalStrategy,
     JwtStrategy,
     JwtRefreshStrategy,
@@ -50,6 +50,6 @@ import { LocalStrategy } from './strategies/local.strategy';
       useClass: RolesGuard,
     },
   ],
-  exports: [AuthService, OtpService, MailService],
+  exports: [AuthService, OtpService],
 })
-export class AuthModule {}
+export class AuthModule { }

@@ -1,17 +1,20 @@
-export const workspace = {
-  name: "Northwind Labs",
-  slug: "northwind-labs",
-  initials: "NL",
-  count: "2 workspaces",
-};
+export function initialsOf(text) {
+  return (
+    (text || "")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "?"
+  );
+}
 
-export const user = {
-  name: "Jonas Moreau",
-  initials: "JM",
-  role: "member",
-  roleLabel: "Member",
-  scope: "Assigned projects",
-};
+export function slugOf(text) {
+  return (text || "workspace")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
 export const navGroups = [
   {
@@ -36,6 +39,13 @@ export const navGroups = [
       { label: "Remediation", href: "/remediation", icon: "ri-git-pull-request-line", badge: "1", tone: "good" },
       { label: "Rollbacks", href: "/rollbacks", icon: "ri-arrow-go-back-line" },
       { label: "Inbox", href: "/inbox", icon: "ri-inbox-line", badge: "3", tone: "good" },
+    ],
+  },
+  {
+    label: "Settings",
+    items: [
+      { label: "Team", href: "/settings/members", icon: "ri-team-line" },
+      { label: "Integrations", href: "/integrations", icon: "ri-plug-line" },
     ],
   },
 ];
