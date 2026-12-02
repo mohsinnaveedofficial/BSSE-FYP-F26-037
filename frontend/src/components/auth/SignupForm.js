@@ -42,6 +42,7 @@ export default function SignupForm() {
       email: String(formData.get("email")).trim(),
       company: String(formData.get("company")).trim(),
       emailVerified: false,
+      onboardingComplete: false,
       createdAt: new Date().toISOString(),
     };
 

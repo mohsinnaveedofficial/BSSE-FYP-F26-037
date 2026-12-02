@@ -39,7 +39,7 @@ export default function LoginForm() {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(account.onboardingComplete === false ? "/welcome" : "/dashboard");
     } catch {
       setError("We couldn't check your saved account in this browser. Check that site storage and Web Crypto are available.");
     } finally {
