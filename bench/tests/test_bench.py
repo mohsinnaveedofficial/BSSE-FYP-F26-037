@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 BENCH_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BENCH_ROOT))
@@ -16,10 +17,9 @@ from injectors.inject_fault import inject_fault, load_recipes  # noqa: E402
 from scripts.eval_results import evaluate_run  # noqa: E402
 from scripts.generate_history import generate_app_history  # noqa: E402
 from scripts.run_bench import (  # noqa: E402
-    _action_for_verdict,
     _detector_compose_env,
     _incident_for_release,
-    _scenario_passed,
+    _fetch_incident_checks,
     _write_failure,
 )
 from scripts.validate_manifest import validate_manifest  # noqa: E402
@@ -46,17 +46,18 @@ class TestOpsIntelBench(unittest.TestCase):
         self.assertEqual(_incident_for_release([baseline, target], "target-sha"), target)
         self.assertIsNone(_incident_for_release([baseline], "target-sha"))
 
-    def test_scenario_action_verdict_and_pass_evaluation(self):
-        self.assertEqual(_action_for_verdict("LIKELY_CODE_CHANGE"), "code_change")
-        self.assertEqual(_action_for_verdict("LIKELY_NOT_CODE"), "not_code_change")
-        self.assertIsNone(_action_for_verdict("UNCERTAIN"))
-        self.assertTrue(_scenario_passed(False, "none", False, None))
-        self.assertFalse(_scenario_passed(True, "not_code_change", True, "code_change"))
-
     def test_benchmark_mode_uses_five_second_detector_step(self):
         env = _detector_compose_env(benchmark_mode=True, soak=False)
         self.assertEqual(json.loads(env["DETECTOR_CONFIG_JSON"]), {"windows": {"stepSeconds": 5}})
         self.assertNotIn("DETECTOR_CONFIG_JSON", _detector_compose_env(benchmark_mode=False, soak=False))
+
+    def test_incident_check_export_is_scoped_to_deployment(self):
+        rows = [{"id": "fast-check", "summary": {"detection": {"signals": []}}}]
+        with patch("scripts.run_bench._http_json", return_value=(200, rows)) as request:
+            self.assertEqual(_fetch_incident_checks("project-1", "token", 123), rows)
+        url = request.call_args.args[1]
+        self.assertIn("/projects/project-1/detection-checks?", url)
+        self.assertIn("githubDeploymentId=123", url)
 
     def test_failure_record_contains_error_and_runner_logs(self):
         import scripts.run_bench as runner
@@ -158,6 +159,46 @@ class TestOpsIntelBench(unittest.TestCase):
             ]), encoding="utf-8")
             summary = evaluate_run(run_dir)
         self.assertIsNone(summary["detection"]["false_alarms_per_service_day"])
+
+    def test_evaluator_derives_action_and_pass_without_mutating_raw_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "run_actions"
+            run_dir.mkdir(parents=True)
+            raw_path = run_dir / "raw_results.json"
+            raw_path.write_text(json.dumps([
+                {
+                    "scenario_id": "infra",
+                    "app": "nest-demo",
+                    "split": "train",
+                    "fault_type": "infrastructure",
+                    "expected_detection": True,
+                    "expected_action": "not_code_change",
+                    "detected": True,
+                    "cause_hints": {"verdict": "LIKELY_NOT_CODE"},
+                    "detection_latency_s": 30.0,
+                    "incident_id": "inc-1",
+                },
+                {
+                    "scenario_id": "wrong-label",
+                    "app": "nest-demo",
+                    "split": "train",
+                    "fault_type": "null_deref",
+                    "expected_detection": True,
+                    "expected_action": "code_change",
+                    "detected": True,
+                    "cause_hints": {"verdict": "LIKELY_NOT_CODE"},
+                    "detection_latency_s": 30.0,
+                    "incident_id": "inc-2",
+                },
+            ]), encoding="utf-8")
+            original_raw = raw_path.read_bytes()
+            summary = evaluate_run(run_dir)
+            self.assertEqual(raw_path.read_bytes(), original_raw)
+
+        self.assertEqual(summary["scenarios"][0]["actual_action"], "not_code_change")
+        self.assertTrue(summary["scenarios"][0]["passed"])
+        self.assertEqual(summary["scenarios"][1]["actual_action"], "not_code_change")
+        self.assertFalse(summary["scenarios"][1]["passed"])
 
 
 if __name__ == "__main__":

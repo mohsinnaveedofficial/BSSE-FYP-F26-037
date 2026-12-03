@@ -52,6 +52,10 @@ export interface ReplayScenario {
   /** Times at which a request counter went backwards (process restart). */
   counterResets: number[];
   latency: Array<{ ms: number; value: number }>;
+  latencyBuckets: Array<{
+    upperBound: string;
+    samples: Array<{ ms: number; value: number }>;
+  }>;
 }
 
 const CRASH_LINE =
@@ -134,11 +138,23 @@ export function loadScenario(dir: string): ReplayScenario | null {
     }
   }
   latency.sort((a, b) => a.ms - b.ms);
+  const latencyBuckets: ReplayScenario['latencyBuckets'] = [];
+  for (const series of prom.http_latency_buckets?.data?.result ?? []) {
+    const upperBound = series.metric?.le;
+    if (!upperBound) continue;
+    latencyBuckets.push({
+      upperBound,
+      samples: (series.values ?? [])
+        .map(([t, raw]) => ({ ms: t * 1000, value: parseFloat(raw) }))
+        .filter((sample) => Number.isFinite(sample.value)),
+    });
+  }
 
   const times = [
     ...lines.map((l) => l.ms),
     ...requestDeltas.map((r) => r.ms),
     ...latency.map((l) => l.ms),
+    ...latencyBuckets.flatMap((b) => b.samples.map((s) => s.ms)),
   ];
   const deployMs = Date.parse(result.deploy_at);
   const endFromResult = Date.parse(result.completed_at);
@@ -155,6 +171,7 @@ export function loadScenario(dir: string): ReplayScenario | null {
     requestDeltas,
     counterResets: counterResets.sort((a, b) => a - b),
     latency,
+    latencyBuckets,
   };
 }
 
@@ -181,6 +198,19 @@ export function buildWindow(
   const errorLogs = new Array<number>(n).fill(0);
   const requests = new Array<number>(n).fill(0);
   const errors5xx = new Array<number>(n).fill(0);
+  const latencyBuckets = scenario.latencyBuckets.map((series) => ({
+    upperBound: series.upperBound,
+    counts: new Array<number>(n).fill(0),
+  }));
+  for (const series of scenario.latencyBuckets) {
+    const target = latencyBuckets.find((bucket) => bucket.upperBound === series.upperBound);
+    if (!target) continue;
+    for (const sample of series.samples) {
+      if (sample.ms <= startMs || sample.ms > endMs) continue;
+      const idx = bucketOf(sample.ms);
+      if (idx >= 0 && idx < n) target.counts[idx] += sample.value;
+    }
+  }
 
   const windowLines = scenario.lines.filter((l) => l.ms > startMs && l.ms <= endMs);
   for (const entry of grouping.joinMultilineEntries(windowLines)) {
@@ -200,13 +230,6 @@ export function buildWindow(
     requests[idx] += d.value;
     if (d.status.startsWith('5')) errors5xx[idx] += d.value;
   }
-
-  const spacing = medianSpacingSeconds(scenario.latency.map((l) => l.ms));
-  const stride = Math.max(1, Math.round(step / Math.max(1, spacing)));
-  const latencySamples = scenario.latency
-    .filter((l) => l.ms > startMs && l.ms <= endMs)
-    .filter((_, i) => i % stride === 0)
-    .map((l) => l.value);
 
   let crashes: number | null = null;
   let crashSeconds = (endMs - startMs) / 1000;
@@ -230,7 +253,7 @@ export function buildWindow(
     errorLogs,
     requests: haveRequests ? requests : null,
     errors5xx: haveRequests ? errors5xx : null,
-    latencyP95: latencySamples,
+    latencyBuckets: latencyBuckets.length ? latencyBuckets : null,
     crashes,
     crashSeconds,
   };
@@ -247,15 +270,4 @@ export function countCrashes(
   ).length;
   const resets = scenario.counterResets.filter((t) => t > startMs && t <= endMs).length;
   return Math.max(fromLogs, resets);
-}
-
-function medianSpacingSeconds(times: number[]): number {
-  if (times.length < 2) return 5;
-  const gaps: number[] = [];
-  for (let i = 1; i < Math.min(times.length, 200); i++) {
-    const g = (times[i] - times[i - 1]) / 1000;
-    if (g > 0) gaps.push(g);
-  }
-  gaps.sort((a, b) => a - b);
-  return gaps.length ? gaps[Math.floor(gaps.length / 2)] : 5;
 }

@@ -1,0 +1,259 @@
+{
+  "run_id": "20261203T081418576081Z",
+  "code_version": "107e44b",
+  "dataset_version": "0.1.0",
+  "total_scenarios": 1,
+  "detection": {
+    "true_positives": 1,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "true_negatives": 0,
+    "overall_recall": 1.0,
+    "overall_precision": 1.0,
+    "crash_fault_recall": null,
+    "latency_or_rate_recall": 1.0,
+    "decoy_false_alarm_rate": null,
+    "false_alarms_per_service_day": null,
+    "by_fault_type": {
+      "latency_regression": {
+        "total": 1,
+        "detected": 1,
+        "recall": 1.0
+      }
+    },
+    "latency_seconds": {
+      "count": 1,
+      "median": 75.3,
+      "min": 75.3,
+      "max": 75.3
+    }
+  },
+  "attribution": {
+    "status": "STUB_STAGE_2",
+    "note": "Attribution metrics and baselines are out of scope for Stage 1 and will be populated in Stage 2.",
+    "top_1": null,
+    "top_3": null,
+    "mrr": null,
+    "baselines": {
+      "latest_commit": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "file_overlap_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "llm_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "nest-latency-regression-orders",
+      "app": "nest-demo",
+      "split": "train",
+      "fault_type": "latency_regression",
+      "scenario_type": "plain_fault",
+      "difficulty": "medium",
+      "expected_detection": true,
+      "expected_action": "code_change",
+      "cause_hints": {
+        "verdict": "UNCERTAIN",
+        "features": {
+          "oomKills": {
+            "note": "no OOM events",
+            "detail": {
+              "post": 0,
+              "baseline": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "gradualOnset": {
+            "note": "post-window series too short",
+            "detail": {},
+            "weight": 0,
+            "direction": "UNKNOWN"
+          },
+          "onsetAtDeploy": {
+            "note": "onset could not be located",
+            "detail": {},
+            "weight": 0,
+            "direction": "UNKNOWN"
+          },
+          "newFingerprint": {
+            "note": "every error fingerprint also appeared in the baseline",
+            "detail": {
+              "share": 0,
+              "newEvents": 0,
+              "totalEvents": 12
+            },
+            "weight": -0.15,
+            "direction": "NOT_CODE"
+          },
+          "crossVersionSpread": {
+            "note": "errors are concentrated in one version",
+            "detail": {
+              "versions": 1,
+              "totalEvents": 12,
+              "topVersionShare": 1,
+              "otherVersionShare": null
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "dependencyTimeouts": {
+            "note": "dependency timeouts/refusals did not increase materially",
+            "detail": {
+              "post": 0,
+              "baseline": 0,
+              "increase": 0,
+              "shareOfErrors": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "hostResourceErrors": {
+            "note": "host or resource errors did not increase materially",
+            "detail": {
+              "post": 0,
+              "baseline": 0,
+              "increase": 0,
+              "shareOfErrors": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "endpointConcentration": {
+            "note": "no meaningful per-route 5xx increase",
+            "detail": {
+              "increaseTotal": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "noApplicationSourceChanges": {
+            "note": "release changed application source files",
+            "detail": {
+              "sourceFiles": 1,
+              "changedFiles": 2
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          }
+        },
+        "codeScore": -0.15,
+        "evidenceFor": [],
+        "evidenceAgainst": [
+          "every error fingerprint also appeared in the baseline"
+        ]
+      },
+      "culprit_commit_sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+      "head_sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+      "detected": true,
+      "incident_id": "22f75902-ce92-4e5b-ae9c-1f44733f3103",
+      "incident_release_sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+      "detection_latency_s": 75.295522,
+      "suspects": [
+        {
+          "sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+          "score": 30,
+          "author": "OpsIntel Bench",
+          "reason": "Latest commit in release (fallback candidate)",
+          "message": "perf(orders): add synchronous audit enrichment on order lookup",
+          "matchedFiles": []
+        },
+        {
+          "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+          "score": 25,
+          "author": "OpsIntel Bench",
+          "reason": "Commit in release without direct stack-trace match",
+          "message": "chore: tag release baseline v1.1.0",
+          "matchedFiles": []
+        },
+        {
+          "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1",
+          "score": 20,
+          "author": "OpsIntel Bench",
+          "reason": "Commit in release without direct stack-trace match",
+          "message": "refactor(users): minor formatting comment",
+          "matchedFiles": []
+        },
+        {
+          "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286",
+          "score": 15,
+          "author": "OpsIntel Bench",
+          "reason": "Commit in release without direct stack-trace match",
+          "message": "refactor(orders): minor formatting comment",
+          "matchedFiles": []
+        }
+      ],
+      "fault_commits": [
+        {
+          "sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+          "message": "perf(orders): add synchronous audit enrichment on order lookup",
+          "is_culprit": true,
+          "files": [
+            ".bench_history.json",
+            "src/orders/orders.controller.ts"
+          ]
+        }
+      ],
+      "incident_checks_file": "incident_checks.json",
+      "incident_checks_count": 2,
+      "baseline_traffic": {
+        "sent": 595,
+        "ok": 552,
+        "status_4xx": 43,
+        "status_5xx": 0,
+        "conn_err": 0
+      },
+      "post_traffic": {
+        "sent": 172,
+        "ok": 159,
+        "status_4xx": 13,
+        "status_5xx": 0,
+        "conn_err": 0
+      },
+      "deploy_at": "2026-12-03T08:17:08.056478+00:00",
+      "timestamps": {
+        "scenario_started_at": "2026-12-03T08:15:00.954980+00:00",
+        "baseline_deploy_in_progress_at": "2026-12-03T08:15:52.327868+00:00",
+        "baseline_traffic_started_at": "2026-12-03T08:15:52.327878+00:00",
+        "baseline_traffic_ended_at": "2026-12-03T08:16:52.328552+00:00",
+        "fault_deploy_success_at": "2026-12-03T08:17:08.056478+00:00",
+        "post_traffic_started_at": "2026-12-03T08:17:08.098796+00:00",
+        "post_traffic_ended_at": "2026-12-03T08:18:09.605863+00:00",
+        "first_matching_incident_observed_at": "2026-12-03T08:18:29.098620+00:00",
+        "completed_at": "2026-12-03T08:19:27.190975+00:00"
+      },
+      "seeds": {
+        "baseline": 101,
+        "post_deploy": 102
+      },
+      "detection_correlation": {
+        "required_release_sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+        "matched_release_sha": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2"
+      },
+      "completed_at": "2026-12-03T08:19:27.190975+00:00",
+      "metadata": {
+        "code_version": {
+          "commit": "107e44bca0ae22e642faf4641efb0608237aa571",
+          "dirty": true,
+          "tracked_diff_sha256": "ebb0cbcf859b4d34e3721f4c5fb78502c98b62d4bc6e991b6448c94c57316acb"
+        },
+        "dataset_version": "0.1.0"
+      },
+      "actual_action": null,
+      "passed": false
+    }
+  ]
+}

@@ -19,6 +19,8 @@ export interface CauseInput {
   /** Seconds between the deploy and the start of the post window; null if no release. */
   postStartOffsetSeconds: number | null;
   releaseCorrelation: ReleaseCorrelation;
+  /** Files changed by commits belonging to this release; null when unknown. */
+  releaseChangedFiles?: string[] | null;
   newFingerprint: NewFingerprintEvidence;
   oom: CountPair | null;
   dependency: CountPair | null;
@@ -50,6 +52,7 @@ export const CAUSE_WEIGHTS = {
   newFingerprintFiring: 0.35,
   newFingerprintPresent: 0.1,
   noNewFingerprint: -0.15,
+  noApplicationSourceChanges: -0.8,
   dependencyTimeouts: -0.3,
   hostResourceErrors: -0.3,
   oomKills: -0.25,
@@ -150,11 +153,32 @@ export function computeCauseHints(input: CauseInput): CauseHints {
     gradualOnset: unknown('post-window series too short'),
     endpointConcentration: unknown('per-route metrics unavailable'),
     newFingerprint: unknown('no fingerprint data'),
+    noApplicationSourceChanges: unknown('release file changes unavailable'),
     dependencyTimeouts: unknown('dependency log counts unavailable'),
     hostResourceErrors: unknown('resource log counts unavailable'),
     oomKills: unknown('OOM log counts unavailable'),
     crossVersionSpread: unknown('per-version counts unavailable'),
   };
+
+  /* changed files -------------------------------------------------------- */
+  if (input.releaseChangedFiles !== undefined && input.releaseChangedFiles !== null) {
+    const sourceFiles = input.releaseChangedFiles.filter(isApplicationSourceFile);
+    features.noApplicationSourceChanges = sourceFiles.length === 0
+      ? {
+          direction: 'NOT_CODE',
+          weight: CAUSE_WEIGHTS.noApplicationSourceChanges,
+          detail: { changedFiles: input.releaseChangedFiles.length, sourceFiles: 0 },
+          note: input.releaseChangedFiles.length
+            ? 'release changed configuration or non-source files only'
+            : 'release contains no new commits or changed files',
+        }
+      : {
+          direction: 'NEUTRAL',
+          weight: 0,
+          detail: { changedFiles: input.releaseChangedFiles.length, sourceFiles: sourceFiles.length },
+          note: 'release changed application source files',
+        };
+  }
 
   /* onset and ramp ------------------------------------------------------- */
   const series = input.post.errorLogs ?? input.post.errors5xx;
@@ -445,4 +469,11 @@ function round(v: number, digits = 4): number {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
+}
+
+function isApplicationSourceFile(file: string): boolean {
+  const normalized = file.replace(/\\/g, '/');
+  if (/(^|\/)(__tests__|tests?|spec)(\/|\.|$)/i.test(normalized)) return false;
+  if (/(^|\/)[^/]+\.(config|conf)\.[^/]+$/i.test(normalized)) return false;
+  return /\.(c|cc|cpp|cs|go|java|js|jsx|mjs|php|py|rb|rs|ts|tsx)$/i.test(normalized);
 }

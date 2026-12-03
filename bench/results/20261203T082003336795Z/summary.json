@@ -1,0 +1,247 @@
+{
+  "run_id": "20261203T082003336795Z",
+  "code_version": "107e44b",
+  "dataset_version": "0.1.0",
+  "total_scenarios": 1,
+  "detection": {
+    "true_positives": 1,
+    "false_negatives": 0,
+    "false_positives": 0,
+    "true_negatives": 0,
+    "overall_recall": 1.0,
+    "overall_precision": 1.0,
+    "crash_fault_recall": null,
+    "latency_or_rate_recall": null,
+    "decoy_false_alarm_rate": null,
+    "false_alarms_per_service_day": null,
+    "by_fault_type": {
+      "infrastructure": {
+        "total": 1,
+        "detected": 1,
+        "recall": 1.0
+      }
+    },
+    "latency_seconds": {
+      "count": 1,
+      "median": 76.64,
+      "min": 76.64,
+      "max": 76.64
+    }
+  },
+  "attribution": {
+    "status": "STUB_STAGE_2",
+    "note": "Attribution metrics and baselines are out of scope for Stage 1 and will be populated in Stage 2.",
+    "top_1": null,
+    "top_3": null,
+    "mrr": null,
+    "baselines": {
+      "latest_commit": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "file_overlap_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      },
+      "llm_only": {
+        "status": "STUB_STAGE_2",
+        "top_1": null,
+        "top_3": null,
+        "mrr": null
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "scenario_id": "nest-infra-bad-env",
+      "app": "nest-demo",
+      "split": "train",
+      "fault_type": "infrastructure",
+      "scenario_type": "infrastructure",
+      "difficulty": "medium",
+      "expected_detection": true,
+      "expected_action": "not_code_change",
+      "cause_hints": {
+        "verdict": "LIKELY_NOT_CODE",
+        "features": {
+          "oomKills": {
+            "note": "no OOM events",
+            "detail": {
+              "post": 0,
+              "baseline": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "gradualOnset": {
+            "note": "post-window series too short",
+            "detail": {},
+            "weight": 0,
+            "direction": "UNKNOWN"
+          },
+          "onsetAtDeploy": {
+            "note": "onset could not be located",
+            "detail": {},
+            "weight": 0,
+            "direction": "UNKNOWN"
+          },
+          "newFingerprint": {
+            "note": "46 of 90 errors have a fingerprint never seen in the baseline",
+            "detail": {
+              "share": 0.5111,
+              "newEvents": 46,
+              "totalEvents": 90
+            },
+            "weight": 0.35,
+            "direction": "CODE"
+          },
+          "crossVersionSpread": {
+            "note": "errors are concentrated in one version",
+            "detail": {
+              "versions": 1,
+              "totalEvents": 89,
+              "topVersionShare": 1,
+              "otherVersionShare": null
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "dependencyTimeouts": {
+            "note": "dependency timeouts/refusals did not increase materially",
+            "detail": {
+              "post": 0,
+              "baseline": 0,
+              "increase": 0,
+              "shareOfErrors": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "hostResourceErrors": {
+            "note": "host or resource errors did not increase materially",
+            "detail": {
+              "post": 0,
+              "baseline": 0,
+              "increase": 0,
+              "shareOfErrors": 0
+            },
+            "weight": 0,
+            "direction": "NEUTRAL"
+          },
+          "endpointConcentration": {
+            "note": "100% of the 5xx increase is on /orders/:id",
+            "detail": {
+              "topRoute": "/orders/:id",
+              "topShare": 1,
+              "increaseTotal": 46.5496,
+              "routesWithIncrease": 1
+            },
+            "weight": 0.2,
+            "direction": "CODE"
+          },
+          "noApplicationSourceChanges": {
+            "note": "release contains no new commits or changed files",
+            "detail": {
+              "sourceFiles": 0,
+              "changedFiles": 0
+            },
+            "weight": -0.8,
+            "direction": "NOT_CODE"
+          }
+        },
+        "codeScore": -0.25,
+        "evidenceFor": [
+          "100% of the 5xx increase is on /orders/:id",
+          "46 of 90 errors have a fingerprint never seen in the baseline"
+        ],
+        "evidenceAgainst": [
+          "release contains no new commits or changed files"
+        ]
+      },
+      "culprit_commit_sha": null,
+      "head_sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+      "detected": true,
+      "incident_id": "5e59f82f-d95b-4c58-bbeb-b3f98bfdedc1",
+      "incident_release_sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+      "detection_latency_s": 76.637598,
+      "suspects": [
+        {
+          "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+          "score": 30,
+          "author": "OpsIntel Bench",
+          "reason": "Latest commit in release (fallback candidate)",
+          "message": "chore: tag release baseline v1.1.0",
+          "matchedFiles": []
+        },
+        {
+          "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1",
+          "score": 25,
+          "author": "OpsIntel Bench",
+          "reason": "Commit in release without direct stack-trace match",
+          "message": "refactor(users): minor formatting comment",
+          "matchedFiles": []
+        },
+        {
+          "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286",
+          "score": 20,
+          "author": "OpsIntel Bench",
+          "reason": "Commit in release without direct stack-trace match",
+          "message": "refactor(orders): minor formatting comment",
+          "matchedFiles": []
+        }
+      ],
+      "fault_commits": [],
+      "incident_checks_file": "incident_checks.json",
+      "incident_checks_count": 2,
+      "baseline_traffic": {
+        "sent": 554,
+        "ok": 514,
+        "status_4xx": 40,
+        "status_5xx": 0,
+        "conn_err": 0
+      },
+      "post_traffic": {
+        "sent": 488,
+        "ok": 398,
+        "status_4xx": 44,
+        "status_5xx": 46,
+        "conn_err": 0
+      },
+      "deploy_at": "2026-12-03T08:22:48.446402+00:00",
+      "timestamps": {
+        "scenario_started_at": "2026-12-03T08:20:14.819646+00:00",
+        "baseline_deploy_in_progress_at": "2026-12-03T08:21:19.269907+00:00",
+        "baseline_traffic_started_at": "2026-12-03T08:21:19.269942+00:00",
+        "baseline_traffic_ended_at": "2026-12-03T08:22:19.373813+00:00",
+        "fault_deploy_success_at": "2026-12-03T08:22:48.446402+00:00",
+        "post_traffic_started_at": "2026-12-03T08:22:48.488252+00:00",
+        "post_traffic_ended_at": "2026-12-03T08:23:48.488743+00:00",
+        "first_matching_incident_observed_at": "2026-12-03T08:24:09.865803+00:00",
+        "completed_at": "2026-12-03T08:25:06.039349+00:00"
+      },
+      "seeds": {
+        "baseline": 101,
+        "post_deploy": 102
+      },
+      "detection_correlation": {
+        "required_release_sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+        "matched_release_sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+      },
+      "completed_at": "2026-12-03T08:25:06.039349+00:00",
+      "metadata": {
+        "code_version": {
+          "commit": "107e44bca0ae22e642faf4641efb0608237aa571",
+          "dirty": true,
+          "tracked_diff_sha256": "ebb0cbcf859b4d34e3721f4c5fb78502c98b62d4bc6e991b6448c94c57316acb"
+        },
+        "dataset_version": "0.1.0"
+      },
+      "actual_action": "not_code_change",
+      "passed": true
+    }
+  ]
+}

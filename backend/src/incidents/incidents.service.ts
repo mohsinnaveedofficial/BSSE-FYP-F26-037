@@ -14,7 +14,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
-import { In, MoreThan, Not, Repository } from 'typeorm';
+import { In, LessThan, MoreThan, Not, Repository } from 'typeorm';
 import { Commit } from '../github/entities/commit.entity';
 import { Release } from '../github/entities/release.entity';
 import { Project } from '../projects/entities/project.entity';
@@ -259,6 +259,7 @@ export class IncidentsService implements OnModuleInit {
     // ── Telemetry, fingerprints, statistical decision ───────────────────────
     let outcome: DetectionOutcome;
     try {
+      const releaseChangedFiles = await this.getReleaseChangedFiles(release);
       outcome = await this.detection.run({
         project,
         release: {
@@ -280,6 +281,7 @@ export class IncidentsService implements OnModuleInit {
             (postEnd.getTime() - deployedAt.getTime()) / 60000,
           ),
         },
+        releaseChangedFiles,
       });
     } catch (telemetryError) {
       const errorMsg =
@@ -623,8 +625,22 @@ export class IncidentsService implements OnModuleInit {
     projectId: string,
     userId: string,
     perPage = 30,
+    githubDeploymentId?: string,
   ): Promise<IncidentCheck[]> {
     await this.projectsService.findOne(projectId, userId);
+    if (githubDeploymentId) {
+      const release = await this.releasesRepository.findOne({
+        where: { projectId, githubDeploymentId },
+        select: { id: true },
+      });
+      if (!release) return [];
+      return this.checksRepository.find({
+        where: { releaseId: release.id },
+        order: { createdAt: 'DESC' },
+        take: perPage,
+      });
+    }
+
     const releases = await this.releasesRepository.find({
       where: { projectId },
       select: { id: true },
@@ -1023,5 +1039,35 @@ export class IncidentsService implements OnModuleInit {
     });
 
     return commits;
+  }
+
+  private async getReleaseChangedFiles(release: Release): Promise<string[] | null> {
+    let previous = release.previousRelease;
+    if (!previous) {
+      previous = await this.releasesRepository.findOne({
+        where: {
+          projectId: release.projectId,
+          environment: release.environment ?? undefined,
+          statusOccurredAt: LessThan(release.statusOccurredAt),
+          id: Not(release.id),
+        },
+        order: { statusOccurredAt: 'DESC', createdAt: 'DESC' },
+      });
+    }
+
+    if (!previous) return null;
+    if (previous.sha === release.sha) return [];
+
+    const commits = await this.commitsRepository.find({
+      where: {
+        projectId: release.projectId,
+        createdAt: MoreThan(previous.createdAt),
+      },
+      order: { createdAt: 'ASC' },
+      take: 100,
+    });
+    return commits.flatMap((commit) =>
+      (commit.files ?? []).map((file) => file.filename),
+    );
   }
 }

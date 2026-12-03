@@ -1,5 +1,12 @@
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsInt,
+  IsNumberString,
+  IsOptional,
+  Max,
+  Min,
+} from 'class-validator';
 import { IncidentState } from '../enums/incident-state.enum';
 
 export class ListIncidentsQueryDto {
@@ -19,4 +26,8 @@ export class ListIncidentsQueryDto {
   @IsOptional()
   @IsEnum(IncidentState)
   state?: IncidentState;
+
+  @IsOptional()
+  @IsNumberString()
+  githubDeploymentId?: string;
 }

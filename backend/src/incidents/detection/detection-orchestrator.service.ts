@@ -5,7 +5,7 @@ import { ErrorGroupSummary } from '../entities/incident.entity';
 import { NoiseFilter } from '../fingerprint/noise-filter';
 import { LokiClientService, LokiLogEntry } from '../telemetry/loki-client.service';
 import { PrometheusClientService } from '../telemetry/prometheus-client.service';
-import { MatrixSeries, samplesOf, sumIntoBuckets } from '../telemetry/series';
+import { MatrixSeries, sumIntoBuckets } from '../telemetry/series';
 import { CountPair, computeCauseHints } from './cause-hints';
 import { assessNewFingerprints, decide } from './decision-engine';
 import { DetectorConfig } from './detector-config';
@@ -14,6 +14,7 @@ import {
   CrashReference,
   DetectionMode,
   DetectionRecord,
+  HistogramBucketSeries,
   QueryRecord,
   ReleaseCorrelation,
   SignalName,
@@ -35,6 +36,7 @@ export interface DetectionRequest {
     description: string | null;
     deployedAt: Date;
   } | null;
+  releaseChangedFiles?: string[] | null;
   mode: DetectionMode;
   postStart: Date;
   postEnd: Date;
@@ -60,6 +62,20 @@ export interface DetectionOutcome {
 export class TelemetryUnavailableError extends Error {}
 
 const sum = (v: number[] | null): number => (v ? v.reduce((s, x) => s + x, 0) : 0);
+
+function histogramBucketsOf(
+  series: MatrixSeries[],
+  startSeconds: number,
+  endSeconds: number,
+  stepSeconds: number,
+): HistogramBucketSeries[] {
+  return series
+    .filter((bucket) => typeof bucket.metric.le === 'string')
+    .map((bucket) => ({
+      upperBound: bucket.metric.le,
+      counts: sumIntoBuckets([bucket], startSeconds, endSeconds, stepSeconds),
+    }));
+}
 
 /**
  * Fetches telemetry for the post-deploy window and its baselines, runs the
@@ -150,6 +166,7 @@ export class DetectionOrchestratorService {
       baseline: baselines[0] ?? null,
       newFingerprint,
       postErrorEvents: grouped.considered,
+      releaseChangedFiles: req.releaseChangedFiles,
     });
 
     const record: DetectionRecord = {
@@ -322,7 +339,7 @@ export class DetectionOrchestratorService {
         ? this.tracked<MatrixSeries[]>(
             queries,
             {
-              name: 'latency.p95',
+              name: 'latency.histogramBuckets',
               source: 'prometheus',
               window: label,
               query: latencyQuery,
@@ -346,7 +363,9 @@ export class DetectionOrchestratorService {
       errorLogs,
       requests,
       errors5xx,
-      latencyP95: latencySeries ? samplesOf(latencySeries) : null,
+      latencyBuckets: latencySeries
+        ? histogramBucketsOf(latencySeries, startSec, endSec, step)
+        : null,
       crashes,
       crashSeconds,
     };
@@ -470,6 +489,7 @@ export class DetectionOrchestratorService {
     baseline: WindowData | null;
     newFingerprint: ReturnType<typeof assessNewFingerprints>;
     postErrorEvents: number;
+    releaseChangedFiles?: string[] | null;
   }) {
     const { req, cfg, noise, queries, post, baseline } = args;
     const postSeconds = (post.endMs - post.startMs) / 1000;
@@ -540,6 +560,7 @@ export class DetectionOrchestratorService {
         ? Math.max(0, (post.startMs - release.deployedAt.getTime()) / 1000)
         : null,
       releaseCorrelation: req.releaseCorrelation,
+      releaseChangedFiles: args.releaseChangedFiles,
       newFingerprint: args.newFingerprint,
       oom,
       dependency,

@@ -1,0 +1,252 @@
+[
+  {
+    "scenario_id": "nest-multi-suspect-null-deref",
+    "app": "nest-demo",
+    "split": "train",
+    "fault_type": "null_deref",
+    "scenario_type": "multi_suspect",
+    "difficulty": "hard",
+    "expected_detection": true,
+    "expected_action": "code_change",
+    "cause_hints": {
+      "verdict": "UNCERTAIN",
+      "features": {
+        "oomKills": {
+          "note": "no OOM events",
+          "detail": {
+            "post": 0,
+            "baseline": 0
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "gradualOnset": {
+          "note": "post-window series too short",
+          "detail": {},
+          "weight": 0,
+          "direction": "UNKNOWN"
+        },
+        "onsetAtDeploy": {
+          "note": "onset could not be located",
+          "detail": {},
+          "weight": 0,
+          "direction": "UNKNOWN"
+        },
+        "newFingerprint": {
+          "note": "every error fingerprint also appeared in the baseline",
+          "detail": {
+            "share": 0,
+            "newEvents": 0,
+            "totalEvents": 108
+          },
+          "weight": -0.15,
+          "direction": "NOT_CODE"
+        },
+        "crossVersionSpread": {
+          "note": "errors are concentrated in one version",
+          "detail": {
+            "versions": 1,
+            "totalEvents": 106,
+            "topVersionShare": 1,
+            "otherVersionShare": null
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "dependencyTimeouts": {
+          "note": "dependency timeouts/refusals did not increase materially",
+          "detail": {
+            "post": 0,
+            "baseline": 0,
+            "increase": 0,
+            "shareOfErrors": 0
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "hostResourceErrors": {
+          "note": "host or resource errors did not increase materially",
+          "detail": {
+            "post": 0,
+            "baseline": 0,
+            "increase": 0,
+            "shareOfErrors": 0
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "endpointConcentration": {
+          "note": "100% of the 5xx increase is on /orders/:id",
+          "detail": {
+            "topRoute": "/orders/:id",
+            "topShare": 1,
+            "increaseTotal": 52.5448,
+            "routesWithIncrease": 1
+          },
+          "weight": 0.2,
+          "direction": "CODE"
+        },
+        "noApplicationSourceChanges": {
+          "note": "release changed application source files",
+          "detail": {
+            "sourceFiles": 3,
+            "changedFiles": 5
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        }
+      },
+      "codeScore": 0.05,
+      "evidenceFor": [
+        "100% of the 5xx increase is on /orders/:id"
+      ],
+      "evidenceAgainst": [
+        "every error fingerprint also appeared in the baseline"
+      ]
+    },
+    "culprit_commit_sha": "90c4163178577db4bf7c08915eb1336224a0b7ef",
+    "head_sha": "4481a334eefd986f1f6d4d5694d49681747b1b21",
+    "detected": true,
+    "incident_id": "31505202-e145-49f2-a9fb-e3cc5886f4da",
+    "incident_release_sha": "4481a334eefd986f1f6d4d5694d49681747b1b21",
+    "detection_latency_s": 75.343751,
+    "suspects": [
+      {
+        "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21",
+        "score": 30,
+        "author": "OpsIntel Bench",
+        "reason": "Latest commit in release (fallback candidate)",
+        "message": "chore: release housekeeping 3",
+        "matchedFiles": []
+      },
+      {
+        "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743",
+        "score": 25,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "refactor: clarify comments in src/users/users.controller.ts",
+        "matchedFiles": []
+      },
+      {
+        "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d",
+        "score": 20,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+        "matchedFiles": []
+      },
+      {
+        "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef",
+        "score": 15,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "feat(orders): include order notes in detail response",
+        "matchedFiles": []
+      },
+      {
+        "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+        "score": 10,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "chore: tag release baseline v1.1.0",
+        "matchedFiles": []
+      },
+      {
+        "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1",
+        "score": 10,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "refactor(users): minor formatting comment",
+        "matchedFiles": []
+      },
+      {
+        "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286",
+        "score": 10,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "refactor(orders): minor formatting comment",
+        "matchedFiles": []
+      }
+    ],
+    "fault_commits": [
+      {
+        "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef",
+        "message": "feat(orders): include order notes in detail response",
+        "is_culprit": true,
+        "files": [
+          ".bench_history.json",
+          "src/orders/orders.controller.ts"
+        ]
+      },
+      {
+        "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d",
+        "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+        "is_culprit": false,
+        "files": [
+          "src/orders/orders.controller.ts"
+        ]
+      },
+      {
+        "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743",
+        "message": "refactor: clarify comments in src/users/users.controller.ts",
+        "is_culprit": false,
+        "files": [
+          "src/users/users.controller.ts"
+        ]
+      },
+      {
+        "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21",
+        "message": "chore: release housekeeping 3",
+        "is_culprit": false,
+        "files": [
+          "CHANGELOG.md"
+        ]
+      }
+    ],
+    "incident_checks_file": "incident_checks.json",
+    "incident_checks_count": 2,
+    "baseline_traffic": {
+      "sent": 594,
+      "ok": 551,
+      "status_4xx": 43,
+      "status_5xx": 0,
+      "conn_err": 0
+    },
+    "post_traffic": {
+      "sent": 589,
+      "ok": 481,
+      "status_4xx": 55,
+      "status_5xx": 53,
+      "conn_err": 0
+    },
+    "deploy_at": "2026-12-03T08:28:06.449249+00:00",
+    "timestamps": {
+      "scenario_started_at": "2026-12-03T08:25:35.576137+00:00",
+      "baseline_deploy_in_progress_at": "2026-12-03T08:26:41.259718+00:00",
+      "baseline_traffic_started_at": "2026-12-03T08:26:41.259728+00:00",
+      "baseline_traffic_ended_at": "2026-12-03T08:27:41.280988+00:00",
+      "fault_deploy_success_at": "2026-12-03T08:28:06.449249+00:00",
+      "post_traffic_started_at": "2026-12-03T08:28:06.531263+00:00",
+      "post_traffic_ended_at": "2026-12-03T08:29:06.531530+00:00",
+      "first_matching_incident_observed_at": "2026-12-03T08:29:24.990948+00:00",
+      "completed_at": "2026-12-03T08:30:23.454235+00:00"
+    },
+    "seeds": {
+      "baseline": 101,
+      "post_deploy": 102
+    },
+    "detection_correlation": {
+      "required_release_sha": "4481a334eefd986f1f6d4d5694d49681747b1b21",
+      "matched_release_sha": "4481a334eefd986f1f6d4d5694d49681747b1b21"
+    },
+    "completed_at": "2026-12-03T08:30:23.454235+00:00",
+    "metadata": {
+      "code_version": {
+        "commit": "107e44bca0ae22e642faf4641efb0608237aa571",
+        "dirty": true,
+        "tracked_diff_sha256": "ebb0cbcf859b4d34e3721f4c5fb78502c98b62d4bc6e991b6448c94c57316acb"
+      },
+      "dataset_version": "0.1.0"
+    }
+  }
+]

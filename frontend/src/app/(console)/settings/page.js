@@ -1,10 +1,10 @@
-import NotificationPreferencesView from "../../../components/console/NotificationPreferencesView";
+import WorkspaceSettingsView from "../../../components/console/WorkspaceSettingsView";
 
 export const metadata = {
-  title: { absolute: "Notification preferences · OpsIntel console · OpsIntel" },
-  description: "Manage workspace notification preferences.",
+  title: { absolute: "Workspace settings · OpsIntel console · OpsIntel" },
+  description: "Manage workspace delivery, notifications, and access policy.",
 };
 
-export default function NotificationPreferencesPage() {
-  return <NotificationPreferencesView />;
+export default function WorkspaceSettingsPage() {
+  return <WorkspaceSettingsView />;
 }

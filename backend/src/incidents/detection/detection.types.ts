@@ -1,6 +1,13 @@
 import { IncidentSeverity } from '../enums/incident-severity.enum';
 
-export type SignalName = 'errorLogs' | 'http5xx' | 'latencyP95' | 'crashes';
+export type SignalName = 'errorLogs' | 'http5xx' | 'latencyTail' | 'crashes';
+
+export interface HistogramBucketSeries {
+  /** Prometheus histogram upper-bound label, including "+Inf". */
+  upperBound: string;
+  /** Incremental bucket counts per query step. */
+  counts: number[];
+}
 
 export type SignalStatus = 'FIRING' | 'NEAR_MISS' | 'OK' | 'INSUFFICIENT_DATA';
 
@@ -22,8 +29,8 @@ export interface WindowData {
   requests: number[] | null;
   /** 5xx responses per bucket. */
   errors5xx: number[] | null;
-  /** p95 latency samples in seconds (non-finite values removed). */
-  latencyP95: number[] | null;
+  /** Cumulative histogram bucket increments, sampled at the query step. */
+  latencyBuckets: HistogramBucketSeries[] | null;
   /** Crash or restart events in the window, null when unavailable. */
   crashes: number | null;
   /** Seconds over which `crashes` was counted (window minus grace period). */
@@ -56,7 +63,7 @@ export interface SignalComparison {
   guards: GuardResult[];
   guardsPassed: boolean;
   pValue: number | null;
-  /** Point estimate of the effect (rate ratio or median ratio). */
+  /** Point estimate of the effect (rate ratio). */
   ratio: number | null;
 }
 
@@ -175,6 +182,7 @@ export interface CauseHints {
     gradualOnset: CauseFeature;
     endpointConcentration: CauseFeature;
     newFingerprint: CauseFeature;
+    noApplicationSourceChanges: CauseFeature;
     dependencyTimeouts: CauseFeature;
     hostResourceErrors: CauseFeature;
     oomKills: CauseFeature;

@@ -5,9 +5,9 @@ This document describes how OpsIntel decides that a release made things worse. E
 ## Pipeline
 
 1. **Windows.** A fast check runs 3 minutes after a successful deploy, and a slow check runs 15 minutes after it. The post-deploy window starts at the deploy. The pre-deploy baseline is the same length, directly before the deploy. A seasonal baseline is the same clock window 24 hours earlier.
-2. **Telemetry.** Loki supplies error-log counts and error lines. Prometheus supplies request totals, 5xx totals, p95 latency samples and restart counters. All counts are bucketed at 30 s.
+2. **Telemetry.** Loki supplies error-log counts and error lines. Prometheus supplies request totals, 5xx totals, latency histogram buckets and restart counters. Counts are sampled every 30 s by default.
 3. **Fingerprints.** Error lines are parsed (Node.js or Python), grouped by a stable fingerprint, and marked new if they did not appear in the baselines or in the 60-minute look-back.
-4. **Signals.** Four signals are tested: error-log rate, 5xx share, p95 latency and crashes. Each signal is compared with each baseline. The most conservative comparison (largest p-value) is kept.
+4. **Signals.** Four signals are tested: error-log rate, 5xx share, latency-tail rate and crashes. Each signal is compared with each baseline. The most conservative comparison (largest p-value) is kept.
 5. **Decision.** Guards, multiple-testing correction, confirmation rules and a severity rule produce one of: fire, near miss, or quiet.
 6. **Record.** Every run stores the signal statistics, thresholds, windows, queries (with their outcome), noise counts, cause hints and the config hash. Quiet checks are stored too, so a dashboard can show why OpsIntel did not fire.
 
@@ -32,7 +32,7 @@ These are operational defaults in addition to the statistical and impact thresho
 | `monitor.intervalMinutes` / `windowMinutes` | 5 / 15 minutes | Monitor tick cadence and sliding post window. |
 | `monitor.correlationLookbackMinutes` | 120 minutes | Recent-release correlation window for monitoring. |
 | `guards.strongRatio` / `guards.latency.strongRatio` | 3 / 2 | Minimum effect ratio for a strong single-signal path. |
-| `guards.latency.rangeSeconds` | 60 seconds | Prometheus range used for each p95 sample. |
+| `guards.latency.rangeSeconds` | 60 seconds | Rolling range used for each histogram-bucket sample. |
 | `confirmation.requireForLowSeverity` | `true` | Low-severity single-signal candidates wait for corroboration. |
 | `confirmation.monitorConsecutiveTicks` | 2 | Consecutive monitor hits needed for non-critical findings. |
 | `cause.onsetToleranceSeconds` | 90 seconds | Onset window considered to begin at deployment. |
@@ -57,15 +57,13 @@ Under H0 (equal rates), conditional on `N = k1 + k2`, the post count follows `Bi
 
 **Rate ratio.** Reported as `(k2 + 0.5)/e2 / ((k1 + 0.5)/e1)`, so a zero baseline still gives a finite number.
 
-### Latency: rank test
+### Latency: histogram-tail rate ratio
 
-p95 latency samples (one per 30 s step) are compared with the Mann-Whitney U test, one-sided for "post is larger".
+The detector queries cumulative `http_request_duration_seconds_bucket` increments at the configured query step. It chooses the smallest finite bucket boundary containing at least 99% of baseline observations, unless `guards.latency.thresholdSeconds` supplies a fixed boundary. For each step it counts requests slower than that same boundary in both windows (`+Inf` count minus the selected cumulative bucket).
 
-- Up to 20 samples in total: exact permutation distribution, with ties handled through mid-ranks.
-- Otherwise: normal approximation with tie correction and continuity correction.
-- Samples from a rolling 1-minute `histogram_quantile` are autocorrelated. The variance is multiplied by a design effect of `rangeSeconds / stepSeconds` = 60 / 30 = 2.
+Those tail counts use the same one-sided conditional rate-ratio test and baseline Pearson overdispersion estimate as error counts. Since the Prometheus bucket query uses a rolling range, its design effect is `rangeSeconds / stepSeconds` (60 / 30 = 2 at production defaults), capped by the configured maximum dispersion of 10. The rate ratio remains meaningful when the baseline tail count is zero because the test uses the same 0.5 smoothing.
 
-The medians are compared with the guards below. The effect size is `P(post > baseline)`.
+The guards are minimum post-window traffic and minimum relative tail-rate increase. Because the test compares bucket counts rather than sampled p95 values, a short window can still detect a large regression without requiring many quantile samples. A jump from millisecond latency to seconds moves requests across histogram boundaries and is detectable even in the default fast window.
 
 ### Crashes: Poisson tail against a long reference
 
@@ -89,10 +87,9 @@ A signal can fire only if all its guards pass. The first failing guard is record
 | `minAbsoluteIncrease` | 5 | error logs, 5xx | Events above the count expected from the baseline rate. |
 | `minRelativeIncrease` | 2.0 | error logs, 5xx | Rate ratio post / baseline. |
 | `minShareIncrease` | 0.005 (0.5 pp) | 5xx | Increase in the 5xx share of requests. |
-| `minSamples` | 6 | latency | p95 samples in each window. |
-| `latency.minRelativeIncrease` | 1.5 | latency | Median p95 post / baseline. |
-| `latency.minAbsoluteIncreaseSeconds` | 0.02 | latency | Median p95 increase. |
-| `latency.minProbabilityOfSuperiority` | 0.75 | latency | `P(post sample > baseline sample)`. |
+| `latency.thresholdSeconds` | `null` | latency | Fixed histogram bucket boundary (must match a bucket exposed by Prometheus); `null` selects the baseline p99 bucket boundary. |
+| `latency.minRelativeIncrease` | 1.5 | latency | Post / baseline rate of requests slower than the selected boundary. |
+| `latency.rangeSeconds` | 60 | latency | Rolling histogram bucket range; overlap is discounted through the design effect. |
 | `crash.minCrashes` | 2 | crashes | Crashes or restarts in the post window. |
 | `newFingerprint.minEvents` / `minShare` | 5 / 0.2 | new fingerprints | Size of the new-fingerprint evidence. |
 
@@ -130,8 +127,8 @@ Severity comes from user impact. The inputs are excesses over the baseline.
 | Level | Rule (first match wins) |
 | --- | --- |
 | CRITICAL | crashes >= 3, or 5xx share increase >= 25%, or >= 10% for 10 min or more |
-| HIGH | crashes >= 2, or 5xx share increase >= 10%, or >= 5% for 10 min or more, or median p95 ratio >= 4 |
-| MEDIUM | crashes >= 1, or 5xx share increase >= 2%, or median p95 ratio >= 2, or error logs per request increase >= 0.05 |
+| HIGH | crashes >= 2, or 5xx share increase >= 10%, or >= 5% for 10 min or more, or latency-tail rate ratio >= 4 |
+| MEDIUM | crashes >= 1, or 5xx share increase >= 2%, or latency-tail rate ratio >= 2, or error logs per request increase >= 0.05 |
 | LOW | none of the above |
 
 A latency ratio only counts once the latency signal is firing. `sustainedMinutes` = 10.
@@ -146,12 +143,13 @@ Each incident stores `causeHints`, the structured evidence the later decision la
 | `gradualOnset` | | -0.25 | Spearman ramp >= 0.7 and last third at least twice the first third. |
 | `endpointConcentration` | +0.2 | -0.1 | One route has >= 60% of the 5xx increase, or >= 3 routes with < 35% each. |
 | `newFingerprint` | +0.35 firing / +0.1 present | -0.15 | New fingerprints, or none new with enough events. |
+| `noApplicationSourceChanges` | | -0.8 | Release changed files are known and include no application source file; includes config-only and no-new-commit releases. |
 | `dependencyTimeouts` | | -0.3 | Timeout and refusal lines rise by >= 3 and explain >= 30% of errors. |
 | `hostResourceErrors` | | -0.3 | Disk, file-descriptor, memory and pool lines, same rule. |
 | `oomKills` | | -0.25 | Any OOM increase. |
 | `crossVersionSpread` | | -0.4 (-0.2 if spread) | >= 35% of errors come from versions other than the new release. |
 
-Verdict: `LIKELY_CODE_CHANGE` at score >= 0.4, `LIKELY_NOT_CODE` at score <= -0.25, otherwise `UNCERTAIN`. For monitor incidents with no release, `onsetAtDeploy` is `UNKNOWN`.
+Verdict: `LIKELY_CODE_CHANGE` at score >= 0.4, `LIKELY_NOT_CODE` at score <= -0.25, otherwise `UNCERTAIN`. The no-source feature is only evaluated when release file changes are known. Source paths are identified by common application-language extensions (C/C++, C#, Go, Java, JavaScript/TypeScript, PHP, Python, Ruby and Rust); test/spec paths and `*.config.*`/`*.conf.*` files are excluded. For monitor incidents with no release, `onsetAtDeploy` is `UNKNOWN`.
 
 ## Monitoring
 

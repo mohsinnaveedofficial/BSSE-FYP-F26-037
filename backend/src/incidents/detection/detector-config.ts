@@ -71,16 +71,12 @@ export interface DetectorConfig {
     /** Rate ratio that, with strongAlpha, fires without confirmation. */
     strongRatio: number;
     latency: {
-      /** Minimum latency samples in each of the two windows. */
-      minSamples: number;
-      /** Minimum median(p95) ratio post/baseline. */
+      /** Fixed histogram boundary in seconds; null selects the baseline p99 boundary. */
+      thresholdSeconds: number | null;
+      /** Minimum rate ratio of requests slower than the selected boundary. */
       minRelativeIncrease: number;
-      /** Minimum absolute median(p95) increase, in seconds. */
-      minAbsoluteIncreaseSeconds: number;
-      /** Minimum P(post sample > baseline sample). */
-      minProbabilityOfSuperiority: number;
       strongRatio: number;
-      /** Seconds covered by each p95 sample's rate() range. */
+      /** Rolling window for each histogram bucket sample, in seconds. */
       rangeSeconds: number;
     };
     crash: {
@@ -154,7 +150,7 @@ export interface QueryTemplates {
     requests: string;
   };
   latency: {
-    /** Prometheus: p95 latency in seconds, sampled every step. */
+    /** Prometheus: cumulative latency histogram bucket increments. */
     p95: string;
   };
   crashes: {
@@ -206,7 +202,7 @@ export const DEFAULT_QUERIES: QueryTemplates = {
     requests: 'sum(increase(http_requests_total{{{jobMatcher}}}[{{step}}]))',
   },
   latency: {
-    p95: 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{{{jobMatcher}}}[{{range}}])))',
+    p95: 'sum by (le) (increase(http_request_duration_seconds_bucket{{{jobMatcher}}}[{{range}}]))',
   },
   crashes: {
     processRestarts:
@@ -266,10 +262,8 @@ export const DEFAULT_DETECTOR_CONFIG: DetectorConfig = {
     minShareIncrease: 0.005,
     strongRatio: 3,
     latency: {
-      minSamples: 6,
+      thresholdSeconds: null,
       minRelativeIncrease: 1.5,
-      minAbsoluteIncreaseSeconds: 0.02,
-      minProbabilityOfSuperiority: 0.75,
       strongRatio: 2,
       rangeSeconds: 60,
     },
@@ -366,6 +360,13 @@ export function validateDetectorConfig(cfg: DetectorConfig): string[] {
   }
   if (cfg.guards.latency.minRelativeIncrease < 1) {
     problems.push('guards.latency.minRelativeIncrease must be >= 1');
+  }
+  if (
+    cfg.guards.latency.thresholdSeconds !== null &&
+    (!Number.isFinite(cfg.guards.latency.thresholdSeconds) ||
+      cfg.guards.latency.thresholdSeconds <= 0)
+  ) {
+    problems.push('guards.latency.thresholdSeconds must be null or a positive finite number');
   }
   if (cfg.stats.dispersion.fallback < 1) {
     problems.push('stats.dispersion.fallback must be >= 1');

@@ -112,6 +112,12 @@ function writeScenario(dir: string, id: string, kind: SyntheticKind, p: Params):
   const series = new Map<string, Array<[number, string]>>();
   const logs: Array<[string, string]> = [];
   const latency: Array<[number, string]> = [];
+  const latencyHistogram = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, Number.POSITIVE_INFINITY]
+    .map((boundary) => ({
+      metric: { le: Number.isFinite(boundary) ? String(boundary) : '+Inf' },
+      values: [] as Array<[number, string]>,
+      rolling: [] as number[],
+    }));
   let ar = 0;
   let burst = 1;
 
@@ -203,7 +209,15 @@ function writeScenario(dir: string, id: string, kind: SyntheticKind, p: Params):
       if (kind === 'memory-leak') level *= 1 + Math.min(2.5, sincePost / 90);
       if (kind === 'infra-dependency') level *= 1.8;
     }
-    latency.push([t / 1000, String(level * Math.exp(0.1 * ar))]);
+    const latencyValue = level * Math.exp(0.1 * ar);
+    latency.push([t / 1000, String(latencyValue)]);
+    for (const bucket of latencyHistogram) {
+      const upperBound =
+        bucket.metric.le === '+Inf' ? Number.POSITIVE_INFINITY : Number(bucket.metric.le);
+      bucket.rolling.push(latencyValue <= upperBound ? n : 0);
+      if (bucket.rolling.length > 12) bucket.rolling.shift();
+      bucket.values.push([t / 1000, String(bucket.rolling.reduce((sum, count) => sum + count, 0))]);
+    }
   }
 
   logs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
@@ -230,6 +244,9 @@ function writeScenario(dir: string, id: string, kind: SyntheticKind, p: Params):
       ),
       http_5xx_rate: matrix([]),
       http_p95_latency: matrix([{ metric: {}, values: latency }]),
+      http_latency_buckets: matrix(
+        latencyHistogram.map(({ metric, values }) => ({ metric, values })),
+      ),
     }),
   );
   writeFileSync(

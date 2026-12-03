@@ -37,7 +37,7 @@ export interface DetectInput {
   previousPending: SignalName[];
 }
 
-const RATE_SIGNALS: SignalName[] = ['errorLogs', 'http5xx', 'latencyP95'];
+const RATE_SIGNALS: SignalName[] = ['errorLogs', 'http5xx', 'latencyTail'];
 
 /**
  * New-fingerprint evidence: error groups in the post window whose fingerprint
@@ -94,7 +94,7 @@ export function decide(input: DetectInput): DecisionRecord {
   const evaluations: Record<SignalName, SignalEvaluation> = {
     errorLogs: evaluateErrorLogs(post, baselines, cfg),
     http5xx: evaluateHttp5xx(post, baselines, cfg),
-    latencyP95: evaluateLatency(post, baselines, cfg),
+    latencyTail: evaluateLatency(post, baselines, cfg),
     crashes: evaluateCrashes(post, input.crashReference, cfg),
   };
 
@@ -117,7 +117,7 @@ export function decide(input: DetectInput): DecisionRecord {
   const candidates = new Set<SignalName>();
   const relaxedByNewFingerprint = new Set<SignalName>();
 
-  for (const signal of ['errorLogs', 'http5xx', 'latencyP95', 'crashes'] as SignalName[]) {
+  for (const signal of ['errorLogs', 'http5xx', 'latencyTail', 'crashes'] as SignalName[]) {
     const ev = evaluations[signal];
     const cmp = ev.comparison;
     if (!cmp) {
@@ -156,7 +156,7 @@ export function decide(input: DetectInput): DecisionRecord {
       if (
         !isFiring &&
         nfFiring &&
-        signal !== 'latencyP95' &&
+        signal !== 'latencyTail' &&
         cmp.guardsPassed &&
         p < cfg.stats.newFingerprintAlpha
       ) {
@@ -219,7 +219,7 @@ export function decide(input: DetectInput): DecisionRecord {
     const strong = rateFiring.some((s) => {
       const r = byName.get(s)!;
       const need =
-        s === 'latencyP95' ? cfg.guards.latency.strongRatio : cfg.guards.strongRatio;
+        s === 'latencyTail' ? cfg.guards.latency.strongRatio : cfg.guards.strongRatio;
       return (
         (r.adjustedPValue ?? 1) < cfg.stats.strongAlpha &&
         (r.ratio ?? 0) >= need &&
@@ -341,7 +341,7 @@ function buildImpact(
 ): ImpactMetrics {
   const http = evaluations.http5xx.comparison;
   const logs = evaluations.errorLogs.comparison;
-  const lat = evaluations.latencyP95.comparison;
+  const lat = evaluations.latencyTail.comparison;
   const crash = evaluations.crashes.comparison;
   const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
 
@@ -361,7 +361,7 @@ function buildImpact(
 
   // A latency regression only counts as impact once the signal is firing.
   const latencyRatio =
-    lat && firing.has('latencyP95') ? lat.ratio : null;
+    lat && firing.has('latencyTail') ? lat.ratio : null;
 
   return {
     affectedShare,
@@ -392,8 +392,8 @@ function describeSignal(
     case 'http5xx':
       body = `5xx share ${fmtShare(o.baselineShare)} -> ${fmtShare(o.postShare)} (rate ratio ${s.rateRatio}, dispersion ${s.dispersion}), p=${pText}${adjText}`;
       break;
-    case 'latencyP95':
-      body = `p95 median ${o.medianBaselineSeconds}s -> ${o.medianPostSeconds}s (ratio ${s.medianRatio}, P(post>base)=${s.probabilityOfSuperiority}), p=${pText}${adjText}`;
+    case 'latencyTail':
+      body = `requests slower than ${o.thresholdSeconds}s: ${o.baselineTailCount} -> ${o.postTailCount} (rate ratio ${s.rateRatio}, dispersion ${s.dispersion}), p=${pText}${adjText}`;
       break;
     default:
       body = `crashes ${o.postCrashes} vs ${o.expectedPostCrashes} expected, p=${pText}`;
