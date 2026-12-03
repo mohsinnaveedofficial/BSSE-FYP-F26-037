@@ -186,51 +186,58 @@ describe('error-rate and latency detection', () => {
     expect(d.reason).toContain('5xx share');
   });
 
-  it('detects a 3x latency regression with no errors', () => {
+  it('detects a latency-tail rate increase with no errors', () => {
     const { post, base } = pair(
       21,
-      { seconds: 900, latencyMedian: 0.05 },
-      { seconds: 900, latencyMedian: 0.15 },
+      { seconds: 900, latencyMedian: 0.005, latencySigma: 0 },
+      { seconds: 900, latencyMedian: 0.25, latencySigma: 0 },
     );
     const d = run(post, [base], { mode: 'RELEASE_SLOW' });
     expect(d.fired).toBe(true);
-    const lat = d.signals.find((s) => s.signal === 'latencyP95')!;
+    const lat = d.signals.find((s) => s.signal === 'latencyTail')!;
     expect(lat.status).toBe('FIRING');
     expect(lat.ratio).toBeGreaterThan(2.5);
-    expect(d.severity).toBe(IncidentSeverity.MEDIUM);
+    expect(d.severity).toBe(IncidentSeverity.HIGH);
   });
 
-  it('a mild latency regression is held back for confirmation, then fires on the next window', () => {
-    const fast = pair(22, { seconds: 600, latencyMedian: 0.05 }, { seconds: 600, latencyMedian: 0.09 });
-    const first = run(fast.post, [fast.base], { mode: 'RELEASE_FAST' });
-    // weak: ratio < 2 means LOW severity, so a single signal must be confirmed
-    expect(first.severity).toBe(IncidentSeverity.LOW);
-    expect(first.fired).toBe(false);
-    expect(first.confirmation.required).toBe(true);
-    expect(first.confirmation.pending).toEqual(['latencyP95']);
-    const slow = pair(23, { seconds: 1200, latencyMedian: 0.05 }, { seconds: 1200, latencyMedian: 0.09 });
-    const second = run(slow.post, [slow.base], {
-      mode: 'RELEASE_SLOW',
-      previousPending: ['latencyP95'],
-    });
-    expect(second.fired).toBe(true);
-    expect(['CONSECUTIVE_WINDOW', 'STRONG_SINGLE_SIGNAL']).toContain(second.path);
+  it('detects a 5ms-to-2s jump at default alpha and production query step', () => {
+    expect(cfg.windows.fastMinutes).toBe(3);
+    expect(cfg.windows.stepSeconds).toBe(30);
+    const { post, base } = pair(
+      211,
+      { seconds: 180, stepSeconds: cfg.windows.stepSeconds, latencyMedian: 0.005, latencySigma: 0 },
+      { seconds: 180, stepSeconds: cfg.windows.stepSeconds, latencyMedian: 2, latencySigma: 0 },
+    );
+    const d = run(post, [base], { mode: 'RELEASE_FAST' });
+    const latency = d.signals.find((s) => s.signal === 'latencyTail')!;
+    expect(d.fired).toBe(true);
+    expect(latency.status).toBe('FIRING');
+    expect(latency.comparisons[0].observed.thresholdSeconds).toBe(0.005);
+    expect(latency.comparisons[0].statistic.pValue).toBeLessThan(cfg.stats.alpha);
   });
 
-  it('a latency change below the minimum relative increase never fires', () => {
-    const { post, base } = pair(24, { seconds: 1800, latencyMedian: 0.05 }, { seconds: 1800, latencyMedian: 0.06 });
+  it('does not fire when the latency histogram profile is flat', () => {
+    const { post, base } = pair(
+      22,
+      { seconds: 180, latencyMedian: 0.05, latencySigma: 0 },
+      { seconds: 180, latencyMedian: 0.05, latencySigma: 0 },
+    );
+    const d = run(post, [base], { mode: 'RELEASE_FAST' });
+    const latency = d.signals.find((s) => s.signal === 'latencyTail')!;
+    expect(d.fired).toBe(false);
+    expect(latency.status).not.toBe('FIRING');
+    expect(latency.comparisons[0].guardsPassed).toBe(false);
+  });
+
+  it('blocks latency-tail increases when post traffic is below the minimum', () => {
+    const { post, base } = pair(
+      23,
+      { seconds: 180, rps: 0.05, latencyMedian: 0.005, latencySigma: 0 },
+      { seconds: 180, rps: 0.05, latencyMedian: 2, latencySigma: 0 },
+    );
     const d = run(post, [base], { mode: 'RELEASE_SLOW' });
     expect(d.fired).toBe(false);
-    const lat = d.signals.find((s) => s.signal === 'latencyP95')!;
-    expect(lat.blockedBy).not.toBeNull();
-  });
-
-  it('latency needs enough samples in each window', () => {
-    const { post, base } = pair(25, { seconds: 90 }, { seconds: 90, latencyMedian: 0.5 });
-    const d = run(post, [base]);
-    const lat = d.signals.find((s) => s.signal === 'latencyP95')!;
-    expect(lat.blockedBy).toBe('minSamples');
-    expect(d.fired).toBe(false);
+    expect(d.signals.find((s) => s.signal === 'latencyTail')?.blockedBy).toBe('minTraffic');
   });
 });
 
@@ -260,7 +267,7 @@ describe('confirmation rules', () => {
       errorLogs: [0, 0, 0, 0, 0, 0],
       requests: [600, 600, 600, 600, 600, 600],
       errors5xx: errors,
-      latencyP95: null,
+      latencyBuckets: null,
       crashes: 0,
       crashSeconds: 150,
     });
@@ -403,7 +410,7 @@ describe('missing telemetry', () => {
     post.errorLogs = [10, 12, 9, 11, 14, 13];
     const d = run(post, [base], { newFingerprint: assessNewFingerprints([group('a', 69, true)], cfg) });
     expect(d.signals.find((s) => s.signal === 'http5xx')?.status).toBe('INSUFFICIENT_DATA');
-    expect(d.signals.find((s) => s.signal === 'latencyP95')?.status).toBe('INSUFFICIENT_DATA');
+    expect(d.signals.find((s) => s.signal === 'latencyTail')?.status).toBe('INSUFFICIENT_DATA');
     expect(d.signals.find((s) => s.signal === 'errorLogs')?.comparisons[0].observed.exposureUnit).toBe('seconds');
     expect(d.fired).toBe(true);
   });
@@ -550,6 +557,26 @@ describe('cause hints', () => {
     expect(h.evidenceFor.length).toBeGreaterThanOrEqual(3);
   });
 
+  it('classifies a configuration-only release as not a code change', () => {
+    const h = hints({ releaseChangedFiles: ['.env', 'package.json', 'Dockerfile'] });
+    expect(h.features.noApplicationSourceChanges).toMatchObject({
+      direction: 'NOT_CODE',
+      weight: -0.8,
+      detail: { changedFiles: 3, sourceFiles: 0 },
+    });
+    expect(h.verdict).toBe('LIKELY_NOT_CODE');
+  });
+
+  it('classifies a release with no new commits as not a code change', () => {
+    const h = hints({ releaseChangedFiles: [] });
+    expect(h.features.noApplicationSourceChanges).toMatchObject({
+      direction: 'NOT_CODE',
+      weight: -0.8,
+      detail: { changedFiles: 0, sourceFiles: 0 },
+    });
+    expect(h.verdict).toBe('LIKELY_NOT_CODE');
+  });
+
   it('not-code pattern: gradual ramp, dependency timeouts, resource errors, OOM, spread over versions', () => {
     const rng = createRng(83);
     const pre = base(rng);
@@ -619,7 +646,8 @@ describe('cause hints', () => {
     expect(h.verdict).toBe('UNCERTAIN');
     expect(Object.keys(h.features).sort()).toEqual([
       'crossVersionSpread', 'dependencyTimeouts', 'endpointConcentration', 'gradualOnset',
-      'hostResourceErrors', 'newFingerprint', 'onsetAtDeploy', 'oomKills',
+      'hostResourceErrors', 'newFingerprint', 'noApplicationSourceChanges',
+      'onsetAtDeploy', 'oomKills',
     ]);
   });
 
@@ -639,10 +667,13 @@ describe('cause hints', () => {
 
 describe('detector configuration', () => {
   it('merges overrides deeply and leaves defaults untouched', () => {
-    const c = resolveDetectorConfig({ stats: { alpha: 0.005 }, guards: { latency: { minSamples: 10 } } });
+    const c = resolveDetectorConfig({
+      stats: { alpha: 0.005 },
+      guards: { latency: { thresholdSeconds: 0.1 } },
+    });
     expect(c.stats.alpha).toBe(0.005);
     expect(c.stats.strongAlpha).toBe(DEFAULT_DETECTOR_CONFIG.stats.strongAlpha);
-    expect(c.guards.latency.minSamples).toBe(10);
+    expect(c.guards.latency.thresholdSeconds).toBe(0.1);
     expect(c.guards.latency.minRelativeIncrease).toBe(1.5);
     expect(DEFAULT_DETECTOR_CONFIG.stats.alpha).toBe(0.01);
   });

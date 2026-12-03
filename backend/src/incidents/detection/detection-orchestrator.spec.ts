@@ -105,7 +105,7 @@ describe('DetectionOrchestratorService', () => {
       'loki:errorLines',
       'prometheus:http.requests',
       'prometheus:http.errors5xx',
-      'prometheus:latency.p95',
+      'prometheus:latency.histogramBuckets',
       'prometheus:crashes.processRestarts',
       'loki:crashes.logExits',
       'loki:hints.oomLogs',
@@ -190,11 +190,11 @@ describe('DetectionOrchestratorService', () => {
     const out = await orchestrator.run(request());
     const issued = prom.queryRange.mock.calls.map((c) => c[0]);
     expect(issued).toContain('sum(increase(my_errors_total{svc="nest-demo"}[30s]))');
-    expect(issued.some((q) => q.includes('histogram_quantile'))).toBe(false);
+    expect(issued.some((q) => q.includes('http_request_duration_seconds_bucket'))).toBe(false);
     expect(out.record.queries.some((q) => q.name === 'hints.oomLogs')).toBe(false);
     expect((out.record.config as { guards: { minRequests: number } }).guards.minRequests).toBe(7);
     expect(out.record.noise.rules).toContain('bots');
-    expect(out.record.decision.signals.find((s) => s.signal === 'latencyP95')?.status).toBe('INSUFFICIENT_DATA');
+    expect(out.record.decision.signals.find((s) => s.signal === 'latencyTail')?.status).toBe('INSUFFICIENT_DATA');
   });
 
   it('an optional query failing does not fail the check', async () => {

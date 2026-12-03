@@ -1,6 +1,7 @@
 import { assessNewFingerprints, decide } from './decision-engine';
 import { resolveDetectorConfig } from './detector-config';
 import { SignalName, WindowData } from './detection.types';
+import { histogramFromLatencySamples } from './test-utils';
 import {
   Rng,
   createRng,
@@ -97,7 +98,10 @@ function slice(s: Stream, from: number, count: number, label: string): WindowDat
     errorLogs: s.errorLogs.slice(from, to),
     requests: s.requests.slice(from, to),
     errors5xx: s.errors5xx.slice(from, to),
-    latencyP95: s.latency.slice(from, to),
+    latencyBuckets: histogramFromLatencySamples(
+      s.latency.slice(from, to),
+      s.requests.slice(from, to),
+    ),
     crashes,
     crashSeconds: Math.max(0, count * STEP - 30),
   };

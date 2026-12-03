@@ -9,7 +9,8 @@ import { ImpactMetrics, SeverityAssessment } from './detection.types';
  *
  *   affectedShare     post 5xx share minus baseline 5xx share
  *   errorsPerRequest  post error logs per request minus the baseline's
- *   latencyRatio      median p95 post / baseline
+ *   latencyRatio      rate of requests slower than the selected histogram
+ *                     boundary, post / baseline
  *   crashCount        crashes and restarts in the post window
  *   durationMinutes   length of the post window the evidence covers
  *

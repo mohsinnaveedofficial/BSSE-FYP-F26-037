@@ -2,6 +2,7 @@ import { DetectorConfig } from './detector-config';
 import {
   CrashReference,
   GuardResult,
+  HistogramBucketSeries,
   Scalar,
   SignalComparison,
   SignalEvaluation,
@@ -13,7 +14,6 @@ import {
   poissonTailTest,
   rateRatioTest,
 } from './stats/rate-ratio';
-import { mannWhitneyGreater } from './stats/rank-tests';
 
 const sum = (values: number[] | null): number =>
   values ? values.reduce((s, v) => s + (Number.isFinite(v) ? v : 0), 0) : 0;
@@ -316,11 +316,11 @@ export function evaluateLatency(
   baselines: WindowData[],
   cfg: DetectorConfig,
 ): SignalEvaluation {
-  if (!post.latencyP95) {
-    return unavailable('latencyP95', 'latency query unavailable');
+  if (!post.latencyBuckets?.length) {
+    return unavailable('latencyTail', 'latency histogram query unavailable');
   }
   const comparisons = baselines.map((b) => compareLatency(post, b, cfg));
-  return pickConservative('latencyP95', comparisons);
+  return pickConservative('latencyTail', comparisons);
 }
 
 function compareLatency(
@@ -334,7 +334,7 @@ function compareLatency(
     baseline: base.label,
     valid: false,
     note,
-    test: 'mann-whitney',
+    test: 'rate-ratio',
     observed: {},
     statistic: {},
     guards: [],
@@ -342,85 +342,176 @@ function compareLatency(
     pValue: null,
     ratio: null,
   });
-  if (!base.latencyP95) return skeleton('baseline latency data unavailable');
+  if (!base.latencyBuckets?.length) {
+    return skeleton('baseline latency histogram unavailable');
+  }
+  const baselineProfile = histogramProfile(base.latencyBuckets);
+  if (!baselineProfile) return skeleton('baseline latency histogram has no observations');
+  const threshold =
+    lg.thresholdSeconds ?? p99BucketBoundary(baselineProfile);
+  if (threshold === null) return skeleton('could not determine baseline p99 histogram bucket');
+
+  const baseTail = tailCountsAt(base.latencyBuckets, threshold);
+  const postTail = tailCountsAt(post.latencyBuckets ?? [], threshold);
+  if (!baseTail || !postTail) {
+    return skeleton(`latency histogram does not contain the ${threshold}s boundary`);
+  }
 
   const designEffect = Math.max(1, lg.rangeSeconds / post.stepSeconds);
-  const result = mannWhitneyGreater(
-    post.latencyP95 ?? [],
-    base.latencyP95,
-    designEffect,
+  const exposureScale = designEffect;
+  const baselineRequests =
+    base.requests?.map((count) => count * exposureScale) ??
+    baseTail.total.map((count) => count);
+  const postRequestsByStep =
+    post.requests?.map((count) => count * exposureScale) ??
+    postTail.total.map((count) => count);
+  const baselineExposure = sum(baselineRequests);
+  const postExposure = sum(postRequestsByStep);
+  if (!(baselineExposure > 0) || !(postExposure > 0)) {
+    return skeleton('no request exposure in one of the latency windows');
+  }
+
+  const dispersionEstimate = estimateDispersion(baseTail.tail, baselineRequests, {
+    minBuckets: cfg.stats.dispersion.minBuckets,
+    fallback: cfg.stats.dispersion.fallback,
+    max: cfg.stats.dispersion.max,
+  });
+  const dispersion = Math.max(
+    dispersionEstimate.dispersion,
+    Math.min(cfg.stats.dispersion.max, designEffect),
   );
-  const postRequests = post.requests ? sum(post.requests) : null;
-  const ratio = result.medianRatio;
-  const absIncrease = result.medianPost - result.medianBaseline;
+  const baseCount = sum(baseTail.tail);
+  const postCount = sum(postTail.tail);
+  const test = rateRatioTest({
+    baselineCount: baseCount,
+    baselineExposure,
+    postCount,
+    postExposure,
+    dispersion,
+  });
+  const postTraffic = post.requests
+    ? sum(post.requests)
+    : sum(postTail.total) / exposureScale;
+  const ratio = test.rateRatio;
 
   const guards: GuardResult[] = [
     guard(
-      'minSamples',
-      result.nPost >= lg.minSamples && result.nBaseline >= lg.minSamples,
-      Math.min(result.nPost, result.nBaseline),
-      lg.minSamples,
-      'p95 samples in each window',
-    ),
-    guard(
       'minTraffic',
-      postRequests === null || postRequests >= g.minRequests,
-      postRequests === null ? null : round(postRequests, 1),
+      postTraffic >= g.minRequests,
+      round(postTraffic, 1),
       g.minRequests,
       'requests in the post window',
     ),
     guard(
       'minRelativeIncrease',
-      ratio === null
-        ? result.medianPost > 0
-        : ratio >= lg.minRelativeIncrease,
-      ratio === null ? null : round(ratio, 3),
+      ratio >= lg.minRelativeIncrease,
+      round(ratio, 3),
       lg.minRelativeIncrease,
-      'median p95 post / baseline',
-    ),
-    guard(
-      'minAbsoluteIncrease',
-      absIncrease >= lg.minAbsoluteIncreaseSeconds,
-      round(absIncrease, 4),
-      lg.minAbsoluteIncreaseSeconds,
-      'median p95 increase in seconds',
-    ),
-    guard(
-      'minEffectSize',
-      result.probabilityOfSuperiority >= lg.minProbabilityOfSuperiority,
-      round(result.probabilityOfSuperiority, 3),
-      lg.minProbabilityOfSuperiority,
-      'P(post sample > baseline sample)',
+      'rate ratio of requests slower than the selected histogram boundary',
     ),
   ];
 
   return {
     baseline: base.label,
-    valid: result.nPost > 0 && result.nBaseline > 0,
-    note:
-      result.nPost > 0 && result.nBaseline > 0
-        ? undefined
-        : 'no latency samples in one of the windows',
-    test: result.test,
+    valid: true,
+    test: test.test,
     observed: {
-      nBaseline: result.nBaseline,
-      nPost: result.nPost,
-      medianBaselineSeconds: round(result.medianBaseline, 5),
-      medianPostSeconds: round(result.medianPost, 5),
+      thresholdSeconds: threshold,
+      baselineTailCount: round(baseCount, 2),
+      postTailCount: round(postCount, 2),
+      baselineExposure: round(baselineExposure, 2),
+      postExposure: round(postExposure, 2),
+      exposureUnit: post.requests && base.requests ? 'requests' : 'histogram observations',
+      baselineRequests: round(sum(baseTail.total) / exposureScale, 1),
+      postRequests: round(postTraffic, 1),
     },
     statistic: {
-      pValue: result.pValue,
-      u: round(result.u, 2),
-      z: result.z === null ? null : round(result.z, 4),
-      probabilityOfSuperiority: round(result.probabilityOfSuperiority, 4),
-      medianRatio: ratio === null ? null : round(ratio, 4),
-      designEffect: round(designEffect, 2),
+      pValue: test.pValue,
+      rateRatio: round(test.rateRatio, 4),
+      rawRateRatio: test.rawRateRatio === null ? null : round(test.rawRateRatio, 4),
+      ci95Low: round(test.ci95[0], 4),
+      ci95High: round(test.ci95[1], 4),
+      dispersion: round(test.dispersion, 3),
+      dispersionEstimated: dispersionEstimate.estimated,
+      dispersionBuckets: dispersionEstimate.buckets,
+      rollingWindowDesignEffect: round(designEffect, 2),
     },
     guards,
     guardsPassed: guards.every((x) => x.passed),
-    pValue: result.pValue,
+    pValue: test.pValue,
     ratio,
   };
+}
+
+interface HistogramProfile {
+  buckets: Array<{ boundary: number; total: number }>;
+  totalByStep: number[];
+}
+
+function histogramProfile(series: HistogramBucketSeries[]): HistogramProfile | null {
+  const buckets = series
+    .map((bucket) => ({
+      boundary:
+        bucket.upperBound === '+Inf' || bucket.upperBound === 'Inf'
+          ? Number.POSITIVE_INFINITY
+          : Number(bucket.upperBound),
+      total: sum(bucket.counts),
+    }))
+    .filter((bucket) => !Number.isNaN(bucket.boundary))
+    .sort((a, b) => a.boundary - b.boundary);
+  if (!buckets.length) return null;
+  const totalSeries =
+    buckets.find((bucket) => !Number.isFinite(bucket.boundary)) ?? buckets[buckets.length - 1];
+  const source = series.find((bucket) => {
+    const boundary =
+      bucket.upperBound === '+Inf' || bucket.upperBound === 'Inf'
+        ? Number.POSITIVE_INFINITY
+        : Number(bucket.upperBound);
+    return boundary === totalSeries.boundary;
+  });
+  return source
+    ? {
+        buckets,
+        totalByStep: source.counts.map((count) => Math.max(0, count)),
+      }
+    : null;
+}
+
+function p99BucketBoundary(profile: HistogramProfile): number | null {
+  const total = sum(profile.totalByStep);
+  if (!(total > 0)) return null;
+  const boundary = profile.buckets.find((bucket) => bucket.total >= total * 0.99);
+  return boundary && Number.isFinite(boundary.boundary) ? boundary.boundary : null;
+}
+
+function tailCountsAt(
+  series: HistogramBucketSeries[],
+  threshold: number,
+): { tail: number[]; total: number[] } | null {
+  const profile = histogramProfile(series);
+  if (!profile) return null;
+  const thresholdSeries = series.find((bucket) => {
+    const boundary =
+      bucket.upperBound === '+Inf' || bucket.upperBound === 'Inf'
+        ? Number.POSITIVE_INFINITY
+        : Number(bucket.upperBound);
+    return boundary === threshold;
+  });
+  const totalSeries = series.find((bucket) => {
+    const boundary =
+      bucket.upperBound === '+Inf' || bucket.upperBound === 'Inf'
+        ? Number.POSITIVE_INFINITY
+        : Number(bucket.upperBound);
+    return boundary === (profile.buckets.find((item) => !Number.isFinite(item.boundary))?.boundary ??
+      profile.buckets[profile.buckets.length - 1].boundary);
+  });
+  if (!thresholdSeries || !totalSeries) return null;
+  const n = Math.min(thresholdSeries.counts.length, totalSeries.counts.length);
+  const total = totalSeries.counts.slice(0, n).map((count) => Math.max(0, count));
+  const tail = total.map((count, i) =>
+    Math.max(0, count - Math.max(0, thresholdSeries.counts[i] ?? 0)),
+  );
+  return { tail, total };
 }
 
 /* -------------------------------------------------------------------------- */

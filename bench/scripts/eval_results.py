@@ -67,9 +67,31 @@ def _safe_rate(num: int, den: int) -> float | None:
     return round(num / den, 4) if den > 0 else None
 
 
+def _actual_action(result: Dict[str, Any]) -> str | None:
+    verdict = (result.get("cause_hints") or {}).get("verdict")
+    if verdict == "LIKELY_CODE_CHANGE":
+        return "code_change"
+    if verdict == "LIKELY_NOT_CODE":
+        return "not_code_change"
+    return None
+
+
+def _evaluated_result(result: Dict[str, Any]) -> Dict[str, Any]:
+    evaluated = dict(result)
+    actual_action = _actual_action(result) if result.get("detected") else None
+    evaluated["actual_action"] = actual_action
+    expected_action = result.get("expected_action", "none")
+    evaluated["passed"] = (
+        result.get("detected") == result.get("expected_detection")
+        and (expected_action == "none" or actual_action == expected_action)
+    )
+    return evaluated
+
+
 def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     results = _load_results(run_dir)
+    evaluated_results = [_evaluated_result(result) for result in results]
 
     positives = [r for r in results if r["expected_detection"]]
     decoys = [r for r in results if not r["expected_detection"]]
@@ -146,7 +168,7 @@ def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str
                 "llm_only": {"status": "STUB_STAGE_2", "top_1": None, "top_3": None, "mrr": None},
             },
         },
-        "scenarios": results,
+        "scenarios": evaluated_results,
     }
 
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")

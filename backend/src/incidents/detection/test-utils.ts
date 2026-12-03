@@ -1,5 +1,5 @@
 import { ErrorGroupSummary } from '../entities/incident.entity';
-import { WindowData } from './detection.types';
+import { HistogramBucketSeries, WindowData } from './detection.types';
 import {
   Rng,
   sampleNegativeBinomial,
@@ -21,7 +21,7 @@ export interface WindowSpec {
   share5xx?: number;
   /** Variance/mean of per-bucket error counts (1 = Poisson). */
   dispersion?: number;
-  /** Median p95 latency in seconds, and log-scale spread. */
+  /** Representative request latency in seconds, and log-scale spread. */
   latencyMedian?: number;
   latencySigma?: number;
   crashes?: number | null;
@@ -30,6 +30,23 @@ export interface WindowSpec {
   noLatency?: boolean;
   /** Per-bucket multiplier of the error rate, to shape onset/ramp. */
   shape?: (bucket: number, buckets: number) => number;
+}
+
+const HISTOGRAM_BOUNDARIES = [
+  0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5,
+];
+
+export function histogramFromLatencySamples(
+  latencies: number[],
+  requests: number[],
+): HistogramBucketSeries[] {
+  const boundaries = [...HISTOGRAM_BOUNDARIES, Number.POSITIVE_INFINITY];
+  return boundaries.map((boundary) => ({
+    upperBound: Number.isFinite(boundary) ? String(boundary) : '+Inf',
+    counts: latencies.map((latency, i) =>
+      latency <= boundary ? (requests[i] ?? 0) : 0,
+    ),
+  }));
 }
 
 export function makeWindow(spec: WindowSpec, rng: Rng): WindowData {
@@ -72,7 +89,9 @@ export function makeWindow(spec: WindowSpec, rng: Rng): WindowData {
     errorLogs,
     requests: spec.noHttpMetrics ? null : requests,
     errors5xx: spec.noHttpMetrics ? null : errors5xx,
-    latencyP95: spec.noLatency ? null : latency,
+    latencyBuckets: spec.noLatency
+      ? null
+      : histogramFromLatencySamples(latency, requests),
     crashes: spec.crashes === undefined ? 0 : spec.crashes,
     crashSeconds: Math.max(0, seconds - 30),
   };
@@ -105,6 +124,29 @@ export interface TelemetryScenario {
 /** Per-bucket values of a series are scenario constants, post or baseline. */
 export function createTelemetryMocks(s: TelemetryScenario) {
   const isPost = (start: Date) => start.getTime() >= s.postStartMs;
+  const latencyHistogram = (
+    start: Date,
+    end: Date,
+    step: number,
+    latency: number,
+  ) => {
+    const boundaries = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5];
+    return [...boundaries, Number.POSITIVE_INFINITY].map((boundary) => {
+      const upperBound = Number.isFinite(boundary) ? String(boundary) : '+Inf';
+      const values: Array<[number, number]> = [];
+      for (
+        let t = start.getTime() / 1000;
+        t <= end.getTime() / 1000 + 1e-6;
+        t += step
+      ) {
+        values.push([
+          t,
+          latency <= boundary ? 100 * Math.max(1, 60 / step) : 0,
+        ]);
+      }
+      return { metric: { le: upperBound }, values };
+    });
+  };
   const series = (
     start: Date,
     end: Date,
@@ -148,8 +190,13 @@ export function createTelemetryMocks(s: TelemetryScenario) {
   const prom = {
     queryRange: jest.fn(async (q: string, start: Date, end: Date, step: number) => {
       const post = isPost(start);
-      if (q.includes('histogram_quantile')) {
-        return series(start, end, step, post ? (s.postLatency ?? 0.05) : (s.baseLatency ?? 0.05));
+      if (q.includes('http_request_duration_seconds_bucket')) {
+        return latencyHistogram(
+          start,
+          end,
+          step,
+          post ? (s.postLatency ?? 0.05) : (s.baseLatency ?? 0.05),
+        );
       }
       if (q.includes('status_code=~"5..')) {
         return series(start, end, step, post ? (s.post5xx ?? 0) : (s.base5xx ?? 0));

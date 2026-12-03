@@ -56,6 +56,7 @@ export class IncidentsController {
       id,
       user.id,
       query.perPage ?? 30,
+      query.githubDeploymentId,
     );
   }
 

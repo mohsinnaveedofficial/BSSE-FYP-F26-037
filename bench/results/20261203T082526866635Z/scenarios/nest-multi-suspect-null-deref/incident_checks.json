@@ -1,0 +1,1782 @@
+[
+  {
+    "id": "1c61f01a-df93-4ade-94e3-e029070a3b74",
+    "releaseId": "30856245-f1c4-448f-9a58-dd1d7c4a7e65",
+    "windowMinutes": 2,
+    "status": "SUCCESS",
+    "incidentCreated": false,
+    "incidentId": "31505202-e145-49f2-a9fb-e3cc5886f4da",
+    "errorMessage": null,
+    "summary": {
+      "reason": "error logs 43 -> 108 (rate ratio 2.553, 95% CI 1.6594-3.9276, dispersion 1.5), p=5.48e-6, adjusted p=5.48e-6 < alpha 0.01; 5xx share 0.00% -> 9.06% (rate ratio 107.7579, dispersion 1.5), p=2.29e-11, adjusted p=4.58e-11 < alpha 0.01 [MULTI_SIGNAL; MEDIUM: affectedShare 0.0906 >= 0.02]",
+      "traffic": 575.7993333333334,
+      "detection": {
+        "mode": "RELEASE_SLOW",
+        "noise": {
+          "rules": [
+            "health-check",
+            "client-disconnect",
+            "third-party-timeout"
+          ],
+          "ignored": {}
+        },
+        "config": {
+          "cause": {
+            "crossVersionShare": 0.35,
+            "minCategoryEvents": 3,
+            "gradualCorrelation": 0.7,
+            "dominantCategoryShare": 0.3,
+            "onsetToleranceSeconds": 90,
+            "endpointConcentrationShare": 0.6
+          },
+          "stats": {
+            "alpha": 0.01,
+            "crashAlpha": 0.001,
+            "dispersion": {
+              "max": 10,
+              "fallback": 1.5,
+              "minBuckets": 6
+            },
+            "strongAlpha": 0.0001,
+            "monitorAlpha": 0.0001,
+            "nearMissAlpha": 0.1,
+            "newFingerprintAlpha": 0.05
+          },
+          "guards": {
+            "crash": {
+              "minCrashes": 2
+            },
+            "latency": {
+              "strongRatio": 2,
+              "rangeSeconds": 60,
+              "thresholdSeconds": null,
+              "minRelativeIncrease": 1.5
+            },
+            "minRequests": 5,
+            "strongRatio": 3,
+            "newFingerprint": {
+              "minShare": 0.2,
+              "minEvents": 5
+            },
+            "minShareIncrease": 0.005,
+            "minAbsoluteIncrease": 3,
+            "minRelativeIncrease": 2
+          },
+          "monitor": {
+            "enabled": false,
+            "windowMinutes": 15,
+            "intervalMinutes": 1,
+            "correlationLookbackMinutes": 120
+          },
+          "windows": {
+            "fastMinutes": 1,
+            "maxLogLines": 1000,
+            "slowMinutes": 2,
+            "stepSeconds": 30,
+            "crashGraceSeconds": 30,
+            "seasonalBaselines": true,
+            "baselineMultiplier": 1,
+            "crashLookbackHours": 6,
+            "ingestionLagSeconds": 15,
+            "seasonalOffsetHours": [
+              24
+            ],
+            "fingerprintLookbackMinutes": 60
+          },
+          "severity": {
+            "high": {
+              "crashes": 2,
+              "latencyRatio": 4,
+              "affectedShare": 0.1,
+              "sustainedShare": 0.05
+            },
+            "medium": {
+              "crashes": 1,
+              "latencyRatio": 2,
+              "affectedShare": 0.02,
+              "errorsPerRequest": 0.05
+            },
+            "critical": {
+              "crashes": 3,
+              "affectedShare": 0.25,
+              "sustainedShare": 0.1
+            },
+            "sustainedMinutes": 10
+          },
+          "warnings": [],
+          "configHash": "1aec9b99707e",
+          "confirmation": {
+            "requireForLowSeverity": true,
+            "monitorConsecutiveTicks": 2
+          },
+          "fingerprintFrames": 3
+        },
+        "queries": [
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "http.requests",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", }[30s]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "crashes.containerRestarts",
+            "query": "sum(increase(kube_pod_container_status_restarts_total{container=\"nest-demo\"}[90s])) or vector(0)",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "crashes.processRestarts",
+            "query": "sum(changes(process_start_time_seconds{job=\"nest-demo\", }[90s])) or vector(0)",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "http.errors5xx",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[30s]))",
+            "start": "2026-12-03T08:26:36.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:30:06.449Z",
+            "name": "latency.histogramBuckets",
+            "query": "sum by (le) (increase(http_request_duration_seconds_bucket{job=\"nest-demo\", }[1m]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "http.errors5xx",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[30s]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:30:06.449Z",
+            "name": "http.errors5xx",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[30s]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "latency.histogramBuckets",
+            "query": "sum by (le) (increase(http_request_duration_seconds_bucket{job=\"nest-demo\", }[1m]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "crashes.logExits",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(uncaughtException|unhandledRejection|FATAL ERROR|heap out of memory|OOMKilled|Segmentation fault|SIGSEGV|SIGKILL|exited with code [1-9]|exit code [1-9]|process exited|worker died|Killed process)` [90s])) or vector(0)",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:30:06.449Z",
+            "name": "http.requests",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", }[30s]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "http.requests",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", }[30s]))",
+            "start": "2026-12-03T08:26:36.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:30:06.449Z",
+            "name": "errorLogs.count",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [30s]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "loki",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "errorLogs.count",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [30s]))",
+            "start": "2026-12-03T08:26:36.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "latency.histogramBuckets",
+            "query": "sum by (le) (increase(http_request_duration_seconds_bucket{job=\"nest-demo\", }[1m]))",
+            "start": "2026-12-03T08:26:36.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "errorLogs.count",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [30s]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "crashes.containerRestarts",
+            "query": "sum(increase(kube_pod_container_status_restarts_total{container=\"nest-demo\"}[6h])) or vector(0)",
+            "start": "2026-12-03T02:28:06.449Z",
+            "source": "prometheus",
+            "window": "crash-reference"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "crashes.processRestarts",
+            "query": "sum(changes(process_start_time_seconds{job=\"nest-demo\", }[6h])) or vector(0)",
+            "start": "2026-12-03T02:28:06.449Z",
+            "source": "prometheus",
+            "window": "crash-reference"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "crashes.logExits",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(uncaughtException|unhandledRejection|FATAL ERROR|heap out of memory|OOMKilled|Segmentation fault|SIGSEGV|SIGKILL|exited with code [1-9]|exit code [1-9]|process exited|worker died|Killed process)` [6h])) or vector(0)",
+            "start": "2026-12-03T02:28:06.449Z",
+            "source": "loki",
+            "window": "crash-reference"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:30:06.449Z",
+            "name": "errorLines",
+            "query": "{app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)`",
+            "start": "2026-12-02T08:28:06.449Z",
+            "source": "loki",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "errorLines",
+            "query": "{app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)`",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "errorLines",
+            "query": "{app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)`",
+            "start": "2026-12-03T07:28:06.449Z",
+            "source": "loki",
+            "window": "fingerprint-lookback"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "hints.errors5xxByRoute",
+            "query": "sum by (route) (increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[2m]))",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.errors5xxByRoute",
+            "query": "sum by (route) (increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[2m]))",
+            "start": "2026-12-03T08:26:06.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.oomLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(OOMKilled|heap out of memory|MemoryError|Cannot allocate memory|out of memory|Killed process)` [2m])) or vector(0)",
+            "start": "2026-12-03T08:26:06.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "hints.oomLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(OOMKilled|heap out of memory|MemoryError|Cannot allocate memory|out of memory|Killed process)` [2m])) or vector(0)",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "hints.dependencyLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ETIMEDOUT|ECONNREFUSED|ESOCKETTIMEDOUT|EAI_AGAIN|ENOTFOUND|ReadTimeout|ConnectTimeout|upstream (request )?timeout|connection timed out|503 Service Unavailable|circuit breaker)` [2m])) or vector(0)",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.resourceLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ENOSPC|EMFILE|ENFILE|ENOMEM|no space left on device|too many open files|disk quota|cannot allocate|connection pool (exhausted|timeout)|too many connections)` [2m])) or vector(0)",
+            "start": "2026-12-03T08:26:06.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.dependencyLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ETIMEDOUT|ECONNREFUSED|ESOCKETTIMEDOUT|EAI_AGAIN|ENOTFOUND|ReadTimeout|ConnectTimeout|upstream (request )?timeout|connection timed out|503 Service Unavailable|circuit breaker)` [2m])) or vector(0)",
+            "start": "2026-12-03T08:26:06.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "hints.resourceLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ENOSPC|EMFILE|ENFILE|ENOMEM|no space left on device|too many open files|disk quota|cannot allocate|connection pool (exhausted|timeout)|too many connections)` [2m])) or vector(0)",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:30:06.449Z",
+            "name": "hints.errorsByVersion",
+            "query": "sum by (version) (count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [2m]))",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          }
+        ],
+        "windows": {
+          "post": {
+            "end": "2026-12-03T08:30:06.449Z",
+            "start": "2026-12-03T08:28:06.449Z",
+            "minutes": 2
+          },
+          "baselines": [
+            {
+              "end": "2026-12-03T08:28:06.449Z",
+              "label": "pre-deploy",
+              "start": "2026-12-03T08:26:06.449Z"
+            },
+            {
+              "end": "2026-12-02T08:30:06.449Z",
+              "label": "seasonal-24h",
+              "start": "2026-12-02T08:28:06.449Z"
+            }
+          ],
+          "stepSeconds": 30
+        },
+        "decision": {
+          "path": "MULTI_SIGNAL",
+          "fired": true,
+          "reason": "error logs 43 -> 108 (rate ratio 2.553, 95% CI 1.6594-3.9276, dispersion 1.5), p=5.48e-6, adjusted p=5.48e-6 < alpha 0.01; 5xx share 0.00% -> 9.06% (rate ratio 107.7579, dispersion 1.5), p=2.29e-11, adjusted p=4.58e-11 < alpha 0.01 [MULTI_SIGNAL; MEDIUM: affectedShare 0.0906 >= 0.02]",
+          "signals": [
+            {
+              "alpha": 0.01,
+              "ratio": 2.5529575524082704,
+              "pValue": 5.479258026276649e-06,
+              "reason": "error logs 43 -> 108 (rate ratio 2.553, 95% CI 1.6594-3.9276, dispersion 1.5), p=5.48e-6, adjusted p=5.48e-6 < alpha 0.01",
+              "signal": "errorLogs",
+              "status": "FIRING",
+              "blockedBy": null,
+              "comparisons": [
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 2.5529575524082704,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.7993333333334,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minAbsoluteIncrease",
+                      "value": 65.99,
+                      "passed": true,
+                      "threshold": 3,
+                      "description": "error events above the count expected from the baseline rate"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 2.553,
+                      "passed": true,
+                      "threshold": 2,
+                      "description": "rate ratio post / baseline"
+                    }
+                  ],
+                  "pValue": 5.479258026276649e-06,
+                  "baseline": "pre-deploy",
+                  "observed": {
+                    "postRate": 0.18756534,
+                    "postCount": 108,
+                    "baselineRate": 0.07296157,
+                    "exposureUnit": "requests",
+                    "postExposure": 575.8,
+                    "postRequests": 575.7993333333334,
+                    "baselineCount": 43,
+                    "absoluteIncrease": 65.989,
+                    "baselineExposure": 589.35,
+                    "expectedPostCount": 42.011
+                  },
+                  "statistic": {
+                    "pValue": 5.479258026276649e-06,
+                    "ci95Low": 1.6594,
+                    "ci95High": 3.9276,
+                    "rateRatio": 2.553,
+                    "dispersion": 1.5,
+                    "rawRateRatio": 2.5707,
+                    "dispersionBuckets": 3,
+                    "dispersionEstimated": false
+                  },
+                  "guardsPassed": true
+                },
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 217,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.7993333333334,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minAbsoluteIncrease",
+                      "value": 108,
+                      "passed": true,
+                      "threshold": 3,
+                      "description": "error events above the count expected from the baseline rate"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 217,
+                      "passed": true,
+                      "threshold": 2,
+                      "description": "rate ratio post / baseline"
+                    }
+                  ],
+                  "pValue": 2.1175823681358106e-22,
+                  "baseline": "seasonal-24h",
+                  "observed": {
+                    "postRate": 0.9,
+                    "postCount": 108,
+                    "baselineRate": 0,
+                    "exposureUnit": "seconds",
+                    "postExposure": 120,
+                    "postRequests": 575.7993333333334,
+                    "baselineCount": 0,
+                    "absoluteIncrease": 108,
+                    "baselineExposure": 120,
+                    "expectedPostCount": 0
+                  },
+                  "statistic": {
+                    "pValue": 2.1175823681358106e-22,
+                    "ci95Low": 7.2234,
+                    "ci95High": 6518.9434,
+                    "rateRatio": 217,
+                    "dispersion": 1.5,
+                    "rawRateRatio": null,
+                    "dispersionBuckets": 4,
+                    "dispersionEstimated": false
+                  },
+                  "guardsPassed": true
+                }
+              ],
+              "guardsPassed": true,
+              "adjustedPValue": 5.479258026276649e-06,
+              "chosenBaseline": "pre-deploy"
+            },
+            {
+              "alpha": 0.01,
+              "ratio": 107.75786768307013,
+              "pValue": 2.2886746708746566e-11,
+              "reason": "5xx share 0.00% -> 9.06% (rate ratio 107.7579, dispersion 1.5), p=2.29e-11, adjusted p=4.58e-11 < alpha 0.01",
+              "signal": "http5xx",
+              "status": "FIRING",
+              "blockedBy": null,
+              "comparisons": [
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 107.75786768307013,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.8,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minAbsoluteIncrease",
+                      "value": 52.14,
+                      "passed": true,
+                      "threshold": 3,
+                      "description": "5xx responses above the count expected from the baseline share"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 107.758,
+                      "passed": true,
+                      "threshold": 2,
+                      "description": "5xx share ratio post / baseline"
+                    },
+                    {
+                      "name": "minShareIncrease",
+                      "value": 0.09055,
+                      "passed": true,
+                      "threshold": 0.005,
+                      "description": "5xx share increase (fraction of requests)"
+                    }
+                  ],
+                  "pValue": 2.2886746708746566e-11,
+                  "baseline": "pre-deploy",
+                  "observed": {
+                    "postCount": 52.14,
+                    "postShare": 0.090552,
+                    "exposureUnit": "requests",
+                    "postExposure": 575.8,
+                    "baselineCount": 0,
+                    "baselineShare": 0,
+                    "absoluteIncrease": 52.14,
+                    "baselineExposure": 589.4,
+                    "expectedPostCount": 0
+                  },
+                  "statistic": {
+                    "pValue": 2.2886746708746566e-11,
+                    "ci95Low": 3.5575,
+                    "ci95High": 3264.0641,
+                    "rateRatio": 107.7579,
+                    "dispersion": 1.5,
+                    "rawRateRatio": null,
+                    "dispersionBuckets": 3,
+                    "dispersionEstimated": false
+                  },
+                  "guardsPassed": true
+                },
+                {
+                  "note": "no baseline traffic",
+                  "test": "rate-ratio",
+                  "ratio": null,
+                  "valid": false,
+                  "guards": [],
+                  "pValue": null,
+                  "baseline": "seasonal-24h",
+                  "observed": {},
+                  "statistic": {},
+                  "guardsPassed": false
+                }
+              ],
+              "guardsPassed": true,
+              "adjustedPValue": 4.577349341749313e-11,
+              "chosenBaseline": "pre-deploy"
+            },
+            {
+              "alpha": 0.01,
+              "ratio": 0.6422778040993384,
+              "pValue": 0.8690378666957651,
+              "reason": "requests slower than 0.025s: 2.09 -> 1.13 (rate ratio 0.6423, dispersion 2), p=8.69e-1; within normal variation",
+              "signal": "latencyTail",
+              "status": "OK",
+              "blockedBy": "minRelativeIncrease",
+              "comparisons": [
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 0.6422778040993384,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.8,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 0.642,
+                      "passed": false,
+                      "threshold": 1.5,
+                      "description": "rate ratio of requests slower than the selected histogram boundary"
+                    }
+                  ],
+                  "pValue": 0.8690378666957651,
+                  "baseline": "pre-deploy",
+                  "observed": {
+                    "exposureUnit": "requests",
+                    "postExposure": 1151.6,
+                    "postRequests": 575.8,
+                    "postTailCount": 1.13,
+                    "baselineExposure": 1178.7,
+                    "baselineRequests": 558.7,
+                    "thresholdSeconds": 0.025,
+                    "baselineTailCount": 2.09
+                  },
+                  "statistic": {
+                    "pValue": 0.8690378666957651,
+                    "ci95Low": 0.0401,
+                    "ci95High": 10.2832,
+                    "rateRatio": 0.6423,
+                    "dispersion": 2,
+                    "rawRateRatio": 0.5511,
+                    "dispersionBuckets": 3,
+                    "dispersionEstimated": false,
+                    "rollingWindowDesignEffect": 2
+                  },
+                  "guardsPassed": false
+                },
+                {
+                  "note": "could not determine baseline p99 histogram bucket",
+                  "test": "rate-ratio",
+                  "ratio": null,
+                  "valid": false,
+                  "guards": [],
+                  "pValue": null,
+                  "baseline": "seasonal-24h",
+                  "observed": {},
+                  "statistic": {},
+                  "guardsPassed": false
+                }
+              ],
+              "guardsPassed": false,
+              "adjustedPValue": null,
+              "chosenBaseline": "pre-deploy"
+            },
+            {
+              "alpha": 0.001,
+              "ratio": 0,
+              "pValue": 1,
+              "reason": "crashes 0 vs 0.03125 expected, p=1.00e+0; within normal variation",
+              "signal": "crashes",
+              "status": "OK",
+              "blockedBy": "minCrashes",
+              "comparisons": [
+                {
+                  "test": "poisson-tail-vs-reference-rate",
+                  "ratio": 0,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minCrashes",
+                      "value": 0,
+                      "passed": false,
+                      "threshold": 2,
+                      "description": "crashes or restarts in the post window"
+                    }
+                  ],
+                  "pValue": 1,
+                  "baseline": "crash-reference",
+                  "observed": {
+                    "postCrashes": 0,
+                    "postSeconds": 90,
+                    "referenceCrashes": 7,
+                    "referenceSeconds": 21600,
+                    "expectedPostCrashes": 0.03125
+                  },
+                  "statistic": {
+                    "pValue": 1
+                  },
+                  "guardsPassed": false
+                }
+              ],
+              "guardsPassed": false,
+              "adjustedPValue": null,
+              "chosenBaseline": "crash-reference"
+            }
+          ],
+          "severity": "MEDIUM",
+          "correction": {
+            "alpha": 0.01,
+            "tests": 2,
+            "method": "holm"
+          },
+          "nearMisses": [],
+          "confirmation": {
+            "note": "fired via MULTI_SIGNAL",
+            "pending": [],
+            "required": false,
+            "confirmedBy": "MULTI_SIGNAL",
+            "previousPending": []
+          },
+          "newFingerprint": {
+            "share": 0,
+            "reason": "no fingerprint absent from the baseline",
+            "status": "OK",
+            "newEvents": 0,
+            "thresholds": {
+              "minShare": 0.2,
+              "minEvents": 5
+            },
+            "totalEvents": 108,
+            "newFingerprints": []
+          },
+          "severityDetail": {
+            "rule": "MEDIUM: affectedShare 0.0906 >= 0.02",
+            "impact": {
+              "crashCount": 0,
+              "latencyRatio": null,
+              "affectedShare": 0.090552,
+              "durationMinutes": 2,
+              "errorsPerRequest": 0.11460377
+            },
+            "severity": "MEDIUM",
+            "sustainedBump": false
+          }
+        },
+        "grouping": {
+          "groups": 3,
+          "unparsed": 108,
+          "considered": 108
+        },
+        "causeHints": {
+          "verdict": "UNCERTAIN",
+          "features": {
+            "oomKills": {
+              "note": "no OOM events",
+              "detail": {
+                "post": 0,
+                "baseline": 0
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "gradualOnset": {
+              "note": "no steady ramp",
+              "detail": {
+                "spearman": -0.8,
+                "lastThirdMean": 0,
+                "firstThirdMean": 40
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "onsetAtDeploy": {
+              "note": "no bucket exceeded the baseline noise band",
+              "detail": {
+                "toleranceSeconds": 90,
+                "elevatedThreshold": 42.0589,
+                "onsetSecondsAfterDeploy": null
+              },
+              "weight": 0,
+              "direction": "UNKNOWN"
+            },
+            "newFingerprint": {
+              "note": "every error fingerprint also appeared in the baseline",
+              "detail": {
+                "share": 0,
+                "newEvents": 0,
+                "totalEvents": 108
+              },
+              "weight": -0.15,
+              "direction": "NOT_CODE"
+            },
+            "crossVersionSpread": {
+              "note": "errors are concentrated in one version",
+              "detail": {
+                "versions": 1,
+                "totalEvents": 108,
+                "topVersionShare": 1,
+                "otherVersionShare": null
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "dependencyTimeouts": {
+              "note": "dependency timeouts/refusals did not increase materially",
+              "detail": {
+                "post": 0,
+                "baseline": 0,
+                "increase": 0,
+                "shareOfErrors": 0
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "hostResourceErrors": {
+              "note": "host or resource errors did not increase materially",
+              "detail": {
+                "post": 0,
+                "baseline": 0,
+                "increase": 0,
+                "shareOfErrors": 0
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "endpointConcentration": {
+              "note": "100% of the 5xx increase is on /orders/:id",
+              "detail": {
+                "topRoute": "/orders/:id",
+                "topShare": 1,
+                "increaseTotal": 55.2904,
+                "routesWithIncrease": 1
+              },
+              "weight": 0.2,
+              "direction": "CODE"
+            },
+            "noApplicationSourceChanges": {
+              "note": "release changed application source files",
+              "detail": {
+                "sourceFiles": 3,
+                "changedFiles": 5
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            }
+          },
+          "codeScore": 0.05,
+          "evidenceFor": [
+            "100% of the 5xx increase is on /orders/:id"
+          ],
+          "evidenceAgainst": [
+            "every error fingerprint also appeared in the baseline"
+          ]
+        },
+        "evaluatedAt": "2026-12-03T08:30:22.117Z",
+        "schemaVersion": 1,
+        "releaseCorrelation": {
+          "kind": "RELEASE",
+          "releaseId": "30856245-f1c4-448f-9a58-dd1d7c4a7e65",
+          "minutesSinceDeploy": 2
+        }
+      },
+      "isIncident": true,
+      "baselineErrorLogs": 43,
+      "postDeploy5xxRate": 0.090552,
+      "postDeployErrorLogs": 108
+    },
+    "createdAt": "2026-12-03T08:30:21.788Z"
+  },
+  {
+    "id": "610a350a-5767-4ca5-85b7-3ca9a088c35a",
+    "releaseId": "30856245-f1c4-448f-9a58-dd1d7c4a7e65",
+    "windowMinutes": 1,
+    "status": "SUCCESS",
+    "incidentCreated": true,
+    "incidentId": "31505202-e145-49f2-a9fb-e3cc5886f4da",
+    "errorMessage": null,
+    "summary": {
+      "reason": "5xx share 0.00% -> 9.06% (rate ratio 64.1071, dispersion 1.5), p=6.62e-8, adjusted p=6.62e-8 < alpha 0.01 [STRONG_SINGLE_SIGNAL; MEDIUM: affectedShare 0.0906 >= 0.02]",
+      "traffic": 575.7993333333334,
+      "detection": {
+        "mode": "RELEASE_FAST",
+        "noise": {
+          "rules": [
+            "health-check",
+            "client-disconnect",
+            "third-party-timeout"
+          ],
+          "ignored": {}
+        },
+        "config": {
+          "cause": {
+            "crossVersionShare": 0.35,
+            "minCategoryEvents": 3,
+            "gradualCorrelation": 0.7,
+            "dominantCategoryShare": 0.3,
+            "onsetToleranceSeconds": 90,
+            "endpointConcentrationShare": 0.6
+          },
+          "stats": {
+            "alpha": 0.01,
+            "crashAlpha": 0.001,
+            "dispersion": {
+              "max": 10,
+              "fallback": 1.5,
+              "minBuckets": 6
+            },
+            "strongAlpha": 0.0001,
+            "monitorAlpha": 0.0001,
+            "nearMissAlpha": 0.1,
+            "newFingerprintAlpha": 0.05
+          },
+          "guards": {
+            "crash": {
+              "minCrashes": 2
+            },
+            "latency": {
+              "strongRatio": 2,
+              "rangeSeconds": 60,
+              "thresholdSeconds": null,
+              "minRelativeIncrease": 1.5
+            },
+            "minRequests": 5,
+            "strongRatio": 3,
+            "newFingerprint": {
+              "minShare": 0.2,
+              "minEvents": 5
+            },
+            "minShareIncrease": 0.005,
+            "minAbsoluteIncrease": 3,
+            "minRelativeIncrease": 2
+          },
+          "monitor": {
+            "enabled": false,
+            "windowMinutes": 15,
+            "intervalMinutes": 1,
+            "correlationLookbackMinutes": 120
+          },
+          "windows": {
+            "fastMinutes": 1,
+            "maxLogLines": 1000,
+            "slowMinutes": 2,
+            "stepSeconds": 30,
+            "crashGraceSeconds": 30,
+            "seasonalBaselines": true,
+            "baselineMultiplier": 1,
+            "crashLookbackHours": 6,
+            "ingestionLagSeconds": 15,
+            "seasonalOffsetHours": [
+              24
+            ],
+            "fingerprintLookbackMinutes": 60
+          },
+          "severity": {
+            "high": {
+              "crashes": 2,
+              "latencyRatio": 4,
+              "affectedShare": 0.1,
+              "sustainedShare": 0.05
+            },
+            "medium": {
+              "crashes": 1,
+              "latencyRatio": 2,
+              "affectedShare": 0.02,
+              "errorsPerRequest": 0.05
+            },
+            "critical": {
+              "crashes": 3,
+              "affectedShare": 0.25,
+              "sustainedShare": 0.1
+            },
+            "sustainedMinutes": 10
+          },
+          "warnings": [],
+          "configHash": "1aec9b99707e",
+          "confirmation": {
+            "requireForLowSeverity": true,
+            "monitorConsecutiveTicks": 2
+          },
+          "fingerprintFrames": 3
+        },
+        "queries": [
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "http.errors5xx",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[30s]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "http.requests",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", }[30s]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "crashes.containerRestarts",
+            "query": "sum(increase(kube_pod_container_status_restarts_total{container=\"nest-demo\"}[30s])) or vector(0)",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "http.requests",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", }[30s]))",
+            "start": "2026-12-03T08:27:36.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:29:06.449Z",
+            "name": "http.requests",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", }[30s]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "latency.histogramBuckets",
+            "query": "sum by (le) (increase(http_request_duration_seconds_bucket{job=\"nest-demo\", }[1m]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "http.errors5xx",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[30s]))",
+            "start": "2026-12-03T08:27:36.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "latency.histogramBuckets",
+            "query": "sum by (le) (increase(http_request_duration_seconds_bucket{job=\"nest-demo\", }[1m]))",
+            "start": "2026-12-03T08:27:36.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:29:06.449Z",
+            "name": "http.errors5xx",
+            "query": "sum(increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[30s]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "crashes.processRestarts",
+            "query": "sum(changes(process_start_time_seconds{job=\"nest-demo\", }[30s])) or vector(0)",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:29:06.449Z",
+            "name": "latency.histogramBuckets",
+            "query": "sum by (le) (increase(http_request_duration_seconds_bucket{job=\"nest-demo\", }[1m]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "prometheus",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:29:06.449Z",
+            "name": "errorLogs.count",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [30s]))",
+            "start": "2026-12-02T08:28:36.449Z",
+            "source": "loki",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "crashes.logExits",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(uncaughtException|unhandledRejection|FATAL ERROR|heap out of memory|OOMKilled|Segmentation fault|SIGSEGV|SIGKILL|exited with code [1-9]|exit code [1-9]|process exited|worker died|Killed process)` [30s])) or vector(0)",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "errorLogs.count",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [30s]))",
+            "start": "2026-12-03T08:28:36.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "errorLogs.count",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [30s]))",
+            "start": "2026-12-03T08:27:36.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "crashes.containerRestarts",
+            "query": "sum(increase(kube_pod_container_status_restarts_total{container=\"nest-demo\"}[6h])) or vector(0)",
+            "start": "2026-12-03T02:28:06.449Z",
+            "source": "prometheus",
+            "window": "crash-reference"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "crashes.processRestarts",
+            "query": "sum(changes(process_start_time_seconds{job=\"nest-demo\", }[6h])) or vector(0)",
+            "start": "2026-12-03T02:28:06.449Z",
+            "source": "prometheus",
+            "window": "crash-reference"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "crashes.logExits",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(uncaughtException|unhandledRejection|FATAL ERROR|heap out of memory|OOMKilled|Segmentation fault|SIGSEGV|SIGKILL|exited with code [1-9]|exit code [1-9]|process exited|worker died|Killed process)` [6h])) or vector(0)",
+            "start": "2026-12-03T02:28:06.449Z",
+            "source": "loki",
+            "window": "crash-reference"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-02T08:29:06.449Z",
+            "name": "errorLines",
+            "query": "{app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)`",
+            "start": "2026-12-02T08:28:06.449Z",
+            "source": "loki",
+            "window": "seasonal-24h"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "errorLines",
+            "query": "{app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)`",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "errorLines",
+            "query": "{app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)`",
+            "start": "2026-12-03T07:28:06.449Z",
+            "source": "loki",
+            "window": "fingerprint-lookback"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.errors5xxByRoute",
+            "query": "sum by (route) (increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[1m]))",
+            "start": "2026-12-03T08:27:06.449Z",
+            "source": "prometheus",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "hints.errors5xxByRoute",
+            "query": "sum by (route) (increase(http_requests_total{job=\"nest-demo\", status_code=~\"5..\"}[1m]))",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "prometheus",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.oomLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(OOMKilled|heap out of memory|MemoryError|Cannot allocate memory|out of memory|Killed process)` [1m])) or vector(0)",
+            "start": "2026-12-03T08:27:06.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "hints.oomLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(OOMKilled|heap out of memory|MemoryError|Cannot allocate memory|out of memory|Killed process)` [1m])) or vector(0)",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "hints.resourceLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ENOSPC|EMFILE|ENFILE|ENOMEM|no space left on device|too many open files|disk quota|cannot allocate|connection pool (exhausted|timeout)|too many connections)` [1m])) or vector(0)",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "hints.dependencyLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ETIMEDOUT|ECONNREFUSED|ESOCKETTIMEDOUT|EAI_AGAIN|ENOTFOUND|ReadTimeout|ConnectTimeout|upstream (request )?timeout|connection timed out|503 Service Unavailable|circuit breaker)` [1m])) or vector(0)",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.resourceLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ENOSPC|EMFILE|ENFILE|ENOMEM|no space left on device|too many open files|disk quota|cannot allocate|connection pool (exhausted|timeout)|too many connections)` [1m])) or vector(0)",
+            "start": "2026-12-03T08:27:06.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:28:06.449Z",
+            "name": "hints.dependencyLogs",
+            "query": "sum(count_over_time({app=\"nest-demo\"} |~ `(?i)(ETIMEDOUT|ECONNREFUSED|ESOCKETTIMEDOUT|EAI_AGAIN|ENOTFOUND|ReadTimeout|ConnectTimeout|upstream (request )?timeout|connection timed out|503 Service Unavailable|circuit breaker)` [1m])) or vector(0)",
+            "start": "2026-12-03T08:27:06.449Z",
+            "source": "loki",
+            "window": "pre-deploy"
+          },
+          {
+            "ok": true,
+            "end": "2026-12-03T08:29:06.449Z",
+            "name": "hints.errorsByVersion",
+            "query": "sum by (version) (count_over_time({app=\"nest-demo\"} |~ `^\\s*\\{.*(\"level(?:name)?\":(\"(error|fatal|ERROR|FATAL|CRITICAL|critical)\"|50|60)|\"statusCode\":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)` !~ `(?i)\"(?:url|path|route|originalUrl|req_path)\"\\s*:\\s*\"/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b|\\b(?:GET|HEAD)\\s+/(?:api/)?(?:healthz?|readyz?|livez?|ping|_health|__health)\\b` !~ `(?i)request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE|\"message\"\\s*:\\s*\"aborted\"` !~ `(?i)(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out).{0,300}(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com)|(?:api\\.stripe\\.com|api\\.sendgrid\\.com|api\\.twilio\\.com|hooks\\.slack\\.com|www\\.googleapis\\.com|graph\\.facebook\\.com).{0,300}(?:ETIMEDOUT|ESOCKETTIMEDOUT|ECONNABORTED|ReadTimeout|ConnectTimeout|TimeoutError|timeout of [0-9]+ms exceeded|timed out)` [1m]))",
+            "start": "2026-12-03T08:28:06.449Z",
+            "source": "loki",
+            "window": "post-deploy"
+          }
+        ],
+        "windows": {
+          "post": {
+            "end": "2026-12-03T08:29:06.449Z",
+            "start": "2026-12-03T08:28:06.449Z",
+            "minutes": 1
+          },
+          "baselines": [
+            {
+              "end": "2026-12-03T08:28:06.449Z",
+              "label": "pre-deploy",
+              "start": "2026-12-03T08:27:06.449Z"
+            },
+            {
+              "end": "2026-12-02T08:29:06.449Z",
+              "label": "seasonal-24h",
+              "start": "2026-12-02T08:28:06.449Z"
+            }
+          ],
+          "stepSeconds": 30
+        },
+        "decision": {
+          "path": "STRONG_SINGLE_SIGNAL",
+          "fired": true,
+          "reason": "5xx share 0.00% -> 9.06% (rate ratio 64.1071, dispersion 1.5), p=6.62e-8, adjusted p=6.62e-8 < alpha 0.01 [STRONG_SINGLE_SIGNAL; MEDIUM: affectedShare 0.0906 >= 0.02]",
+          "signals": [
+            {
+              "alpha": 0.01,
+              "ratio": 1.5866237567864219,
+              "pValue": 0.03092035339957291,
+              "reason": "error logs 35 -> 92 (rate ratio 1.5866, 95% CI 0.9878-2.5486, dispersion 1.5), p=3.09e-2; blocked by minRelativeIncrease",
+              "signal": "errorLogs",
+              "status": "NEAR_MISS",
+              "blockedBy": "minRelativeIncrease",
+              "comparisons": [
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 1.5866237567864219,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.7993333333334,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minAbsoluteIncrease",
+                      "value": 34.52,
+                      "passed": true,
+                      "threshold": 3,
+                      "description": "error events above the count expected from the baseline rate"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 1.587,
+                      "passed": false,
+                      "threshold": 2,
+                      "description": "rate ratio post / baseline"
+                    }
+                  ],
+                  "pValue": 0.03092035339957291,
+                  "baseline": "pre-deploy",
+                  "observed": {
+                    "postRate": 0.15977789,
+                    "postCount": 92,
+                    "baselineRate": 0.09982431,
+                    "exposureUnit": "requests",
+                    "postExposure": 575.8,
+                    "postRequests": 575.7993333333334,
+                    "baselineCount": 35,
+                    "absoluteIncrease": 34.521,
+                    "baselineExposure": 350.62,
+                    "expectedPostCount": 57.479
+                  },
+                  "statistic": {
+                    "pValue": 0.03092035339957291,
+                    "ci95Low": 0.9878,
+                    "ci95High": 2.5486,
+                    "rateRatio": 1.5866,
+                    "dispersion": 1.5,
+                    "rawRateRatio": 1.6006,
+                    "dispersionBuckets": 2,
+                    "dispersionEstimated": false
+                  },
+                  "guardsPassed": false
+                },
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 185,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.7993333333334,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minAbsoluteIncrease",
+                      "value": 92,
+                      "passed": true,
+                      "threshold": 3,
+                      "description": "error events above the count expected from the baseline rate"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 185,
+                      "passed": true,
+                      "threshold": 2,
+                      "description": "rate ratio post / baseline"
+                    }
+                  ],
+                  "pValue": 3.442127338299535e-19,
+                  "baseline": "seasonal-24h",
+                  "observed": {
+                    "postRate": 1.53333333,
+                    "postCount": 92,
+                    "baselineRate": 0,
+                    "exposureUnit": "seconds",
+                    "postExposure": 60,
+                    "postRequests": 575.7993333333334,
+                    "baselineCount": 0,
+                    "absoluteIncrease": 92,
+                    "baselineExposure": 60,
+                    "expectedPostCount": 0
+                  },
+                  "statistic": {
+                    "pValue": 3.442127338299535e-19,
+                    "ci95Low": 6.1499,
+                    "ci95High": 5565.1303,
+                    "rateRatio": 185,
+                    "dispersion": 1.5,
+                    "rawRateRatio": null,
+                    "dispersionBuckets": 2,
+                    "dispersionEstimated": false
+                  },
+                  "guardsPassed": true
+                }
+              ],
+              "guardsPassed": false,
+              "adjustedPValue": null,
+              "chosenBaseline": "pre-deploy"
+            },
+            {
+              "alpha": 0.01,
+              "ratio": 64.10714695744697,
+              "pValue": 6.62000181855465e-08,
+              "reason": "5xx share 0.00% -> 9.06% (rate ratio 64.1071, dispersion 1.5), p=6.62e-8, adjusted p=6.62e-8 < alpha 0.01",
+              "signal": "http5xx",
+              "status": "FIRING",
+              "blockedBy": null,
+              "comparisons": [
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 64.10714695744697,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.8,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minAbsoluteIncrease",
+                      "value": 52.14,
+                      "passed": true,
+                      "threshold": 3,
+                      "description": "5xx responses above the count expected from the baseline share"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 64.107,
+                      "passed": true,
+                      "threshold": 2,
+                      "description": "5xx share ratio post / baseline"
+                    },
+                    {
+                      "name": "minShareIncrease",
+                      "value": 0.09055,
+                      "passed": true,
+                      "threshold": 0.005,
+                      "description": "5xx share increase (fraction of requests)"
+                    }
+                  ],
+                  "pValue": 6.62000181855465e-08,
+                  "baseline": "pre-deploy",
+                  "observed": {
+                    "postCount": 52.14,
+                    "postShare": 0.090552,
+                    "exposureUnit": "requests",
+                    "postExposure": 575.8,
+                    "baselineCount": 0,
+                    "baselineShare": 0,
+                    "absoluteIncrease": 52.14,
+                    "baselineExposure": 350.6,
+                    "expectedPostCount": 0
+                  },
+                  "statistic": {
+                    "pValue": 6.62000181855465e-08,
+                    "ci95Low": 2.1164,
+                    "ci95High": 1941.8521,
+                    "rateRatio": 64.1071,
+                    "dispersion": 1.5,
+                    "rawRateRatio": null,
+                    "dispersionBuckets": 2,
+                    "dispersionEstimated": false
+                  },
+                  "guardsPassed": true
+                },
+                {
+                  "note": "no baseline traffic",
+                  "test": "rate-ratio",
+                  "ratio": null,
+                  "valid": false,
+                  "guards": [],
+                  "pValue": null,
+                  "baseline": "seasonal-24h",
+                  "observed": {},
+                  "statistic": {},
+                  "guardsPassed": false
+                }
+              ],
+              "guardsPassed": true,
+              "adjustedPValue": 6.62000181855465e-08,
+              "chosenBaseline": "pre-deploy"
+            },
+            {
+              "alpha": 0.01,
+              "ratio": 0.6599959796599872,
+              "pValue": 0.8718523414026504,
+              "reason": "requests slower than 0.025s: 1 -> 1.13 (rate ratio 0.66, dispersion 2), p=8.72e-1; within normal variation",
+              "signal": "latencyTail",
+              "status": "OK",
+              "blockedBy": "minRelativeIncrease",
+              "comparisons": [
+                {
+                  "test": "quasi-poisson-conditional-binomial",
+                  "ratio": 0.6599959796599872,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minTraffic",
+                      "value": 575.8,
+                      "passed": true,
+                      "threshold": 5,
+                      "description": "requests in the post window"
+                    },
+                    {
+                      "name": "minRelativeIncrease",
+                      "value": 0.66,
+                      "passed": false,
+                      "threshold": 1.5,
+                      "description": "rate ratio of requests slower than the selected histogram boundary"
+                    }
+                  ],
+                  "pValue": 0.8718523414026504,
+                  "baseline": "pre-deploy",
+                  "observed": {
+                    "exposureUnit": "requests",
+                    "postExposure": 1151.6,
+                    "postRequests": 575.8,
+                    "postTailCount": 1.13,
+                    "baselineExposure": 701.23,
+                    "baselineRequests": 449,
+                    "thresholdSeconds": 0.025,
+                    "baselineTailCount": 1
+                  },
+                  "statistic": {
+                    "pValue": 0.8718523414026504,
+                    "ci95Low": 0.0286,
+                    "ci95High": 15.2191,
+                    "rateRatio": 0.66,
+                    "dispersion": 2,
+                    "rawRateRatio": 0.6855,
+                    "dispersionBuckets": 2,
+                    "dispersionEstimated": false,
+                    "rollingWindowDesignEffect": 2
+                  },
+                  "guardsPassed": false
+                },
+                {
+                  "note": "could not determine baseline p99 histogram bucket",
+                  "test": "rate-ratio",
+                  "ratio": null,
+                  "valid": false,
+                  "guards": [],
+                  "pValue": null,
+                  "baseline": "seasonal-24h",
+                  "observed": {},
+                  "statistic": {},
+                  "guardsPassed": false
+                }
+              ],
+              "guardsPassed": false,
+              "adjustedPValue": null,
+              "chosenBaseline": "pre-deploy"
+            },
+            {
+              "alpha": 0.001,
+              "ratio": 0,
+              "pValue": 1,
+              "reason": "crashes 0 vs 0.010417 expected, p=1.00e+0; within normal variation",
+              "signal": "crashes",
+              "status": "OK",
+              "blockedBy": "minCrashes",
+              "comparisons": [
+                {
+                  "test": "poisson-tail-vs-reference-rate",
+                  "ratio": 0,
+                  "valid": true,
+                  "guards": [
+                    {
+                      "name": "minCrashes",
+                      "value": 0,
+                      "passed": false,
+                      "threshold": 2,
+                      "description": "crashes or restarts in the post window"
+                    }
+                  ],
+                  "pValue": 1,
+                  "baseline": "crash-reference",
+                  "observed": {
+                    "postCrashes": 0,
+                    "postSeconds": 30,
+                    "referenceCrashes": 7,
+                    "referenceSeconds": 21600,
+                    "expectedPostCrashes": 0.010417
+                  },
+                  "statistic": {
+                    "pValue": 1
+                  },
+                  "guardsPassed": false
+                }
+              ],
+              "guardsPassed": false,
+              "adjustedPValue": null,
+              "chosenBaseline": "crash-reference"
+            }
+          ],
+          "severity": "MEDIUM",
+          "correction": {
+            "alpha": 0.01,
+            "tests": 1,
+            "method": "holm"
+          },
+          "nearMisses": [
+            {
+              "ratio": 1.5866237567864219,
+              "pValue": 0.03092035339957291,
+              "reason": "error logs 35 -> 92 (rate ratio 1.5866, 95% CI 0.9878-2.5486, dispersion 1.5), p=3.09e-2; blocked by minRelativeIncrease",
+              "signal": "errorLogs",
+              "blockedBy": "minRelativeIncrease"
+            }
+          ],
+          "confirmation": {
+            "note": "fired via STRONG_SINGLE_SIGNAL",
+            "pending": [],
+            "required": false,
+            "confirmedBy": "NONE",
+            "previousPending": []
+          },
+          "newFingerprint": {
+            "share": 0,
+            "reason": "no fingerprint absent from the baseline",
+            "status": "OK",
+            "newEvents": 0,
+            "thresholds": {
+              "minShare": 0.2,
+              "minEvents": 5
+            },
+            "totalEvents": 108,
+            "newFingerprints": []
+          },
+          "severityDetail": {
+            "rule": "MEDIUM: affectedShare 0.0906 >= 0.02",
+            "impact": {
+              "crashCount": 0,
+              "latencyRatio": null,
+              "affectedShare": 0.090552,
+              "durationMinutes": 1,
+              "errorsPerRequest": 0.059953580000000006
+            },
+            "severity": "MEDIUM",
+            "sustainedBump": false
+          }
+        },
+        "grouping": {
+          "groups": 3,
+          "unparsed": 108,
+          "considered": 108
+        },
+        "causeHints": {
+          "verdict": "UNCERTAIN",
+          "features": {
+            "oomKills": {
+              "note": "no OOM events",
+              "detail": {
+                "post": 0,
+                "baseline": 0
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "gradualOnset": {
+              "note": "post-window series too short",
+              "detail": {},
+              "weight": 0,
+              "direction": "UNKNOWN"
+            },
+            "onsetAtDeploy": {
+              "note": "onset could not be located",
+              "detail": {},
+              "weight": 0,
+              "direction": "UNKNOWN"
+            },
+            "newFingerprint": {
+              "note": "every error fingerprint also appeared in the baseline",
+              "detail": {
+                "share": 0,
+                "newEvents": 0,
+                "totalEvents": 108
+              },
+              "weight": -0.15,
+              "direction": "NOT_CODE"
+            },
+            "crossVersionSpread": {
+              "note": "errors are concentrated in one version",
+              "detail": {
+                "versions": 1,
+                "totalEvents": 106,
+                "topVersionShare": 1,
+                "otherVersionShare": null
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "dependencyTimeouts": {
+              "note": "dependency timeouts/refusals did not increase materially",
+              "detail": {
+                "post": 0,
+                "baseline": 0,
+                "increase": 0,
+                "shareOfErrors": 0
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "hostResourceErrors": {
+              "note": "host or resource errors did not increase materially",
+              "detail": {
+                "post": 0,
+                "baseline": 0,
+                "increase": 0,
+                "shareOfErrors": 0
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            },
+            "endpointConcentration": {
+              "note": "100% of the 5xx increase is on /orders/:id",
+              "detail": {
+                "topRoute": "/orders/:id",
+                "topShare": 1,
+                "increaseTotal": 52.5448,
+                "routesWithIncrease": 1
+              },
+              "weight": 0.2,
+              "direction": "CODE"
+            },
+            "noApplicationSourceChanges": {
+              "note": "release changed application source files",
+              "detail": {
+                "sourceFiles": 3,
+                "changedFiles": 5
+              },
+              "weight": 0,
+              "direction": "NEUTRAL"
+            }
+          },
+          "codeScore": 0.05,
+          "evidenceFor": [
+            "100% of the 5xx increase is on /orders/:id"
+          ],
+          "evidenceAgainst": [
+            "every error fingerprint also appeared in the baseline"
+          ]
+        },
+        "evaluatedAt": "2026-12-03T08:29:22.280Z",
+        "schemaVersion": 1,
+        "releaseCorrelation": {
+          "kind": "RELEASE",
+          "releaseId": "30856245-f1c4-448f-9a58-dd1d7c4a7e65",
+          "minutesSinceDeploy": 1
+        }
+      },
+      "isIncident": true,
+      "baselineErrorLogs": 35,
+      "postDeploy5xxRate": 0.090552,
+      "postDeployErrorLogs": 92
+    },
+    "createdAt": "2026-12-03T08:29:21.778Z"
+  }
+]

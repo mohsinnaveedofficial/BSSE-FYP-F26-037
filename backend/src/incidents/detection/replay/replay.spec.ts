@@ -79,6 +79,16 @@ describe('snapshot adapter', () => {
           status: 'success',
           data: { resultType: 'matrix', result: [{ metric: {}, values: [[deploy / 1000, '0.05'], [deploy / 1000 + 5, 'NaN']] }] },
         },
+        http_latency_buckets: {
+          status: 'success',
+          data: {
+            resultType: 'matrix',
+            result: [
+              { metric: { le: '0.05' }, values: [[deploy / 1000, '20']] },
+              { metric: { le: '+Inf' }, values: [[deploy / 1000, '20']] },
+            ],
+          },
+        },
       }),
     );
 
@@ -94,6 +104,10 @@ describe('snapshot adapter', () => {
     expect(s.requestDeltas.filter((d) => d.status === '200').map((d) => d.value)).toEqual([5, 3]);
     expect(s.counterResets).toEqual([deploy + 5000]);
     expect(s.latency).toEqual([{ ms: deploy, value: 0.05 }]);
+    expect(s.latencyBuckets).toEqual([
+      { upperBound: '0.05', samples: [{ ms: deploy, value: 20 }] },
+      { upperBound: '+Inf', samples: [{ ms: deploy, value: 20 }] },
+    ]);
     expect(loadScenario(join(dir, 'scenarios', 'missing'))).toBeNull();
   });
 

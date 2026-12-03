@@ -73,8 +73,12 @@ describe('IncidentsService', () => {
     ref: 'main',
     status: 'success',
     statusOccurredAt: new Date('2026-01-01T12:00:00Z'),
-    previousReleaseId: null,
-    previousRelease: null,
+    previousReleaseId: 'rel-prev',
+    previousRelease: {
+      id: 'rel-prev',
+      sha: 'previous-sha',
+      createdAt: new Date('2026-01-01T11:00:00Z'),
+    } as Release,
     hasMigration: false,
     description: null,
     createdAt: new Date('2026-01-01T12:00:00Z'),
@@ -225,6 +229,32 @@ describe('IncidentsService', () => {
 
     service = module.get(IncidentsService);
     orchestrator = module.get(DetectionOrchestratorService);
+  });
+
+  describe('stored detection checks', () => {
+    it('can export check rows for one webhook deployment', async () => {
+      const row = { id: 'check-1', summary: { detection: { decision: { nearMisses: [] } } } };
+      mockReleasesRepo.findOne.mockResolvedValue({ id: 'release-for-deployment' });
+      mockChecksRepo.find.mockResolvedValue([row]);
+
+      const checks = await service.listChecksForProject(
+        'proj-1',
+        'user-1',
+        100,
+        '12345',
+      );
+
+      expect(mockReleasesRepo.findOne).toHaveBeenCalledWith({
+        where: { projectId: 'proj-1', githubDeploymentId: '12345' },
+        select: { id: true },
+      });
+      expect(mockChecksRepo.find).toHaveBeenCalledWith({
+        where: { releaseId: 'release-for-deployment' },
+        order: { createdAt: 'DESC' },
+        take: 100,
+      });
+      expect(checks).toEqual([row]);
+    });
   });
 
   describe('scheduleChecks', () => {

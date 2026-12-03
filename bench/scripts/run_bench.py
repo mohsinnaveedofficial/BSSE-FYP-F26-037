@@ -144,22 +144,25 @@ def _incident_for_release(items: List[Dict[str, Any]], release_sha: str) -> Opti
     )
 
 
-def _action_for_verdict(verdict: Optional[str]) -> Optional[str]:
-    if verdict == "LIKELY_CODE_CHANGE":
-        return "code_change"
-    if verdict == "LIKELY_NOT_CODE":
-        return "not_code_change"
-    return None
-
-
-def _scenario_passed(
-    expected_detection: bool,
-    expected_action: str,
-    detected: bool,
-    actual_action: Optional[str],
-) -> bool:
-    action_matches = expected_action == "none" or expected_action == actual_action
-    return expected_detection == detected and action_matches
+def _fetch_incident_checks(
+    project_id: str,
+    token: str,
+    deployment_id: int,
+) -> List[Dict[str, Any]]:
+    query = urllib.parse.urlencode({
+        "perPage": 100,
+        "githubDeploymentId": str(deployment_id),
+    })
+    status, rows = _http_json(
+        "GET",
+        f"{BACKEND_URL}/projects/{project_id}/detection-checks?{query}",
+        headers={"Cookie": f"access_token={token}"},
+    )
+    if status != 200 or not isinstance(rows, list):
+        raise RuntimeError(
+            f"Unable to export IncidentCheck rows for deployment {deployment_id}: HTTP {status}"
+        )
+    return rows
 
 
 def _detector_compose_env(benchmark_mode: bool, soak: bool) -> Dict[str, str]:
@@ -436,6 +439,7 @@ def _save_telemetry_snapshots(
         "http_requests_total": f'http_requests_total{{job="{job}"}}',
         "http_5xx_rate": f'sum(rate(http_requests_total{{job="{job}",status_code=~"5.."}}[1m])) or vector(0)',
         "http_p95_latency": f'histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{{job="{job}"}}[1m])) by (le))',
+        "http_latency_buckets": f'sum by (le) (increase(http_request_duration_seconds_bucket{{job="{job}"}}[1m]))',
     }
     prom_snap: Dict[str, Any] = {}
     for key, q in prom_queries.items():
@@ -501,6 +505,7 @@ def run_scenario(
 
     window_start = datetime.datetime.now(datetime.timezone.utc)
     deploy_id_base = int(time.time() * 10) % 1_000_000_000
+    fault_deploy_id = deploy_id_base + 1
     baseline_deploy_at = _send_release_webhooks(
         app,
         history["commits"][-3:],
@@ -536,7 +541,7 @@ def run_scenario(
             cid = _compose(["ps", "-q", app_id], env=base_env).stdout.strip()
             if cid:
                 subprocess.run(["docker", "update", "--cpus=0.05", cid], check=True, capture_output=True)
-        deploy_dt = _send_release_webhooks(app, [], head_sha, deploy_id=deploy_id_base + 1)
+        deploy_dt = _send_release_webhooks(app, [], head_sha, deploy_id=fault_deploy_id)
     else:
         injection = inject_fault(
             repo_dir=repo_dir,
@@ -562,7 +567,7 @@ def run_scenario(
         )
         _wait_http(f"{app_url}/health", timeout_s=60.0)
         time.sleep(3.0)
-        deploy_dt = _send_release_webhooks(app, release_commits, head_sha, deploy_id=deploy_id_base + 1)
+        deploy_dt = _send_release_webhooks(app, release_commits, head_sha, deploy_id=fault_deploy_id)
 
     post_traffic_started = datetime.datetime.now(datetime.timezone.utc)
     post_traffic = run_traffic(app_url, rps=rps, duration_s=detect_s, seed=post_seed)
@@ -574,6 +579,7 @@ def run_scenario(
     poll_deadline = time.monotonic() + wait_check_s
     detected_incident: Optional[Dict[str, Any]] = None
     first_incident_observed_at: Optional[str] = None
+    incident_checks: List[Dict[str, Any]] = []
     while time.monotonic() < poll_deadline:
         status, inc_list = _http_json(
             "GET",
@@ -582,28 +588,42 @@ def run_scenario(
         )
         if status == 200 and isinstance(inc_list, dict) and inc_list.get("items"):
             cand = _incident_for_release(inc_list["items"], head_sha)
-            if cand:
+            if cand and detected_incident is None:
                 first_incident_observed_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 _, detail = _http_json("GET", f"{BACKEND_URL}/incidents/{cand['id']}", headers=auth_headers)
                 detected_incident = detail if isinstance(detail, dict) else cand
-                break
+        incident_checks = _fetch_incident_checks(
+            project_id,
+            token,
+            fault_deploy_id,
+        )
+        if (
+            len(incident_checks) >= 2
+            and all(row.get("status") != "PENDING" for row in incident_checks)
+        ):
+            break
         time.sleep(3.0)
 
     end_dt = datetime.datetime.now(datetime.timezone.utc)
+    _write_json(scenario_dir / "incident_checks.json", incident_checks)
+    if len(incident_checks) < 2 or any(
+        row.get("status") == "PENDING" for row in incident_checks
+    ):
+        raise RuntimeError(
+            f"Expected two completed IncidentCheck rows for deployment {fault_deploy_id}; "
+            f"found {len(incident_checks)}"
+        )
     _save_telemetry_snapshots(app, window_start, end_dt, scenario_dir)
 
     detection_latency_s: Optional[float] = None
     suspects: List[Dict[str, Any]] = []
     incident_id: Optional[str] = None
-    actual_action: Optional[str] = None
     cause_hints: Optional[Dict[str, Any]] = None
     if detected_incident:
         incident_id = detected_incident.get("id")
         suspects = detected_incident.get("suspects") or []
         evidence = detected_incident.get("evidence") or {}
         cause_hints = evidence.get("causeHints") or detected_incident.get("causeHints")
-        verdict = cause_hints.get("verdict") if isinstance(cause_hints, dict) else None
-        actual_action = _action_for_verdict(verdict)
         det_str = detected_incident.get("detectedAt")
         if det_str:
             det_dt = datetime.datetime.fromisoformat(det_str.replace("Z", "+00:00"))
@@ -618,13 +638,6 @@ def run_scenario(
         "difficulty": scenario["difficulty"],
         "expected_detection": scenario["expected_detection"],
         "expected_action": scenario["expected_action"],
-        "actual_action": actual_action,
-        "passed": _scenario_passed(
-            scenario["expected_detection"],
-            scenario["expected_action"],
-            detected_incident is not None,
-            actual_action,
-        ),
         "cause_hints": cause_hints,
         "culprit_commit_sha": culprit_sha,
         "head_sha": head_sha,
@@ -636,6 +649,8 @@ def run_scenario(
         "detection_latency_s": detection_latency_s,
         "suspects": suspects,
         "fault_commits": release_commits,
+        "incident_checks_file": "incident_checks.json",
+        "incident_checks_count": len(incident_checks),
         "baseline_traffic": baseline_traffic,
         "post_traffic": post_traffic,
         "deploy_at": deploy_dt.isoformat(),
