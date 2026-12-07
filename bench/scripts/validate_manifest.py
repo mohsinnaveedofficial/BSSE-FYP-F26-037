@@ -17,6 +17,8 @@ from typing import Any, Dict, List
 from jsonschema import Draft202012Validator, FormatChecker
 
 BENCH_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BENCH_ROOT / "injectors"))
+from commit_messages import culprit_identifier  # noqa: E402
 DEFAULT_MANIFEST = BENCH_ROOT / "manifest.json"
 DEFAULT_SCHEMA = BENCH_ROOT / "manifest.schema.json"
 DEFAULT_RECIPES = BENCH_ROOT / "injectors" / "recipes.json"
@@ -124,6 +126,16 @@ def validate_manifest(
             errors.append(f"Scenario '{sid}' references unknown recipe '{recipe_id}'")
         elif recipe_id is not None and recipes[recipe_id]["app"] != app_id:
             errors.append(f"Scenario '{sid}' recipe '{recipe_id}' is for app '{recipes[recipe_id]['app']}', not '{app_id}'")
+
+        if recipe_id is None or recipe_id in recipes:
+            expected_ident = culprit_identifier(sc, recipes)
+            if sc.get("culprit_identifier") != expected_ident:
+                errors.append(
+                    f"Scenario '{sid}' culprit_identifier {sc.get('culprit_identifier')!r} does not match the "
+                    f"injector's {expected_ident!r}; run python bench/injectors/commit_messages.py --update-manifest"
+                )
+            elif expected_ident and expected_ident["files"] != sorted(sc.get("files_changed") or []):
+                errors.append(f"Scenario '{sid}' culprit_identifier files differ from files_changed")
 
         st = sc.get("scenario_type")
         if st in {"plain_fault", "multi_suspect"}:

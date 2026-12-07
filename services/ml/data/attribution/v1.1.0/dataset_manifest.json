@@ -1,0 +1,82 @@
+{
+  "bench_dataset_version": "0.1.0",
+  "bench_manifest_sha256": "3ce4a3dfb868ba56d4a0ad47d0d1f7803d187587762de3e5944abed0961e56c7",
+  "content_sha256": "5d063444d8dc4e812e53fc44258b76b9642e3614f664f1d34db78963a75a3057",
+  "dataset": "opsintel-attribution",
+  "dataset_version": "1.1.0",
+  "excluded_bench_artifacts": [
+    ".bench_history.json"
+  ],
+  "files": {
+    "real.jsonl": "77a15b139676954e499e40e4e0c7f491578f7124bbf20ad7971f26d391a5630f",
+    "synthetic.jsonl": "92a4d4020dacb4e14fbb1ec40b01e1fc2ff63e94d6daca81fa1bfe456afab172"
+  },
+  "indicative_only": true,
+  "min_real_examples_for_claims": 20,
+  "real_by_repository": {
+    "opsintel-bench/nest-demo": 9
+  },
+  "real_by_split": {
+    "train": 9
+  },
+  "real_distinct_scenarios": 4,
+  "real_examples": 9,
+  "repository_splits": {
+    "opsintel-bench/fastapi-demo": "held_out",
+    "opsintel-bench/nest-demo": "train"
+  },
+  "skipped_runs": [
+    {
+      "example_id": "20261130T102608272Z-nest-decoy-docs/nest-decoy-docs",
+      "reason": "no incident was created, nothing to attribute"
+    },
+    {
+      "example_id": "20261130T104356898Z-nest-latency-regression-orders/nest-latency-regression-orders",
+      "reason": "no incident was created, nothing to attribute"
+    },
+    {
+      "example_id": "20261130T105100308Z-nest-decoy-docs/nest-decoy-docs",
+      "reason": "no incident was created, nothing to attribute"
+    },
+    {
+      "example_id": "20261203T104716532371Z/nest-null-deref-orders",
+      "reason": "no incident was created, nothing to attribute"
+    }
+  ],
+  "skipped_synthetic_scenarios": [
+    {
+      "example_id": "synthetic/fastapi-decoy-docs",
+      "reason": "no fault recipe (decoy); nothing to derive a frame or culprit from"
+    },
+    {
+      "example_id": "synthetic/fastapi-decoy-refactor",
+      "reason": "no fault recipe (decoy); nothing to derive a frame or culprit from"
+    },
+    {
+      "example_id": "synthetic/fastapi-infra-cpu-throttle",
+      "reason": "no fault recipe (infrastructure); nothing to derive a frame or culprit from"
+    },
+    {
+      "example_id": "synthetic/nest-decoy-docs",
+      "reason": "no fault recipe (decoy); nothing to derive a frame or culprit from"
+    },
+    {
+      "example_id": "synthetic/nest-decoy-multi-commit",
+      "reason": "no fault recipe (decoy); nothing to derive a frame or culprit from"
+    },
+    {
+      "example_id": "synthetic/nest-decoy-refactor",
+      "reason": "no fault recipe (decoy); nothing to derive a frame or culprit from"
+    },
+    {
+      "example_id": "synthetic/nest-infra-kill-container",
+      "reason": "no fault recipe (infrastructure); nothing to derive a frame or culprit from"
+    }
+  ],
+  "split_rule": "by repository from bench/manifest.json apps (train -> train, test -> held_out); synthetic examples are in their own 'synthetic' split and never held out",
+  "synthetic_by_repository": {
+    "opsintel-bench/fastapi-demo": 11,
+    "opsintel-bench/nest-demo": 10
+  },
+  "synthetic_examples": 21
+}

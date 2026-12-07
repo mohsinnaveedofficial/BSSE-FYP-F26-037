@@ -41,6 +41,8 @@ export interface DetectionRequest {
   postStart: Date;
   postEnd: Date;
   previousPending: SignalName[];
+  /** End time (ms) of the window where previousPending first appeared (monitor). */
+  previousPendingSinceMs?: number | null;
   releaseCorrelation: ReleaseCorrelation;
 }
 
@@ -155,6 +157,7 @@ export class DetectionOrchestratorService {
       crashReference,
       newFingerprint,
       previousPending: req.previousPending,
+      previousPendingSinceMs: req.previousPendingSinceMs ?? null,
     });
 
     const causeHints = await this.collectCauseHints({

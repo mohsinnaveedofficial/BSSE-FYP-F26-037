@@ -551,6 +551,7 @@ def run_scenario(
             params=scenario.get("params") or {},
             extra_commits=scenario.get("extra_commits", 0),
             near_miss_files=scenario.get("near_miss_files") or [],
+            scenario_id=sid,
         )
         culprit_sha = injection["culprit_commit_sha"]
         head_sha = injection["head_sha"]

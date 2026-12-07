@@ -664,8 +664,17 @@ describe('IncidentsService', () => {
       monitorTelemetry({ baseRequests: 600, postRequests: 600, base5xx: 1, post5xx: 14 });
       const t1 = await service.runMonitorCheck('proj-1', false, NOW);
       expect(t1.incidentCreated).toBe(false);
+      // Five minutes later the 15-minute window still holds most of the first
+      // window's evidence, so it cannot confirm it.
       const t2 = await service.runMonitorCheck('proj-1', false, new Date(NOW.getTime() + 5 * 60_000));
-      expect(t2.incidentCreated).toBe(true);
+      expect(t2.incidentCreated).toBe(false);
+      // A window that starts where the first one ended (15 minutes later) is
+      // independent evidence and confirms. The telemetry double marks everything
+      // from postStartMs on as post-deploy, so the boundary moves to this window's
+      // start: its baseline stays clean and its own data carries the fault.
+      monitorTelemetry({ baseRequests: 600, postRequests: 600, base5xx: 1, post5xx: 14, postStartMs: NOW.getTime() - 15_000 });
+      const t3 = await service.runMonitorCheck('proj-1', false, new Date(NOW.getTime() + 15 * 60_000));
+      expect(t3.incidentCreated).toBe(true);
       expect(mockIncidentsRepo.create.mock.calls[0][0].evidence.detection.decision.path).toBe('CONSECUTIVE_WINDOW');
     });
 

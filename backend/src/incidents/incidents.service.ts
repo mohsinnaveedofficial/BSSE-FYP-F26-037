@@ -32,6 +32,7 @@ import { IncidentCheck } from './entities/incident-check.entity';
 import { IncidentTimelineEvent } from './entities/incident-timeline-event.entity';
 import { IncidentState } from './enums/incident-state.enum';
 import { NaiveSuspectRankingService } from './analyzer/suspect-ranking.service';
+import { mergePathMapping } from './stack-trace/frame-resolver';
 import { assertValidTransition } from './state-machine/incident-state-machine';
 import {
   DetectionOrchestratorService,
@@ -449,6 +450,7 @@ export class IncidentsService implements OnModuleInit {
     const state = (row?.summary ?? {}) as {
       lastTick?: number;
       pending?: SignalName[];
+      pendingSinceMs?: number | null;
       history?: unknown[];
     };
     if (row && state.lastTick === tick && !manual) {
@@ -505,6 +507,7 @@ export class IncidentsService implements OnModuleInit {
         postStart,
         postEnd,
         previousPending: state.pending ?? [],
+        previousPendingSinceMs: state.pendingSinceMs ?? null,
         releaseCorrelation,
       });
     } catch (error) {
@@ -542,6 +545,7 @@ export class IncidentsService implements OnModuleInit {
       reason: decision.reason,
       lastTick: tick,
       pending: decision.confirmation.pending,
+      pendingSinceMs: decision.confirmation.pendingSinceMs ?? null,
       history,
       detection: outcome.record,
     } as unknown as Record<string, unknown>;
@@ -692,11 +696,23 @@ export class IncidentsService implements OnModuleInit {
 
     // ── Suspect Ranking ─────────────────────────────────────────────────────
     const candidateCommits = await this.findCommitsForRelease(release);
+    // Pass the frame path as printed (e.g. /app/dist/x.js or .next/server/...)
+    // so the resolver can apply the project's output-dir mapping itself.
     const topFrames = errorGroups
-      .map((g) => g.topFrame)
+      .map((g) => {
+        if (!g.topFrame) return undefined;
+        const printed = g.frames?.find((f) => f.isApp)?.file;
+        return { ...g.topFrame, file: printed || g.topFrame.file };
+      })
       .filter((f): f is NonNullable<typeof f> => Boolean(f));
 
-    const suspects = await this.suspectRanker.rank(candidateCommits, topFrames);
+    const { config: detectorConfig } = this.detectorConfig.forProject(project);
+    const suspects = await this.suspectRanker.rank(candidateCommits, topFrames, {
+      pathMapping: mergePathMapping(
+        detectorConfig.parser.pathMapping,
+        detectorConfig.parser.buildPrefixes,
+      ),
+    });
 
     // ── Create Incident & State Transitions ─────────────────────────────────
     const errorLogs = decision.signals.find((s) => s.signal === 'errorLogs');

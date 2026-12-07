@@ -30,4 +30,6 @@ EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
   CMD wget -qO- http://localhost:3001/health || exit 1
 
-CMD ["node", "dist/main.js"]
+# Source maps (emitted by tsc, copied with dist/) make stack frames print
+# src/*.ts paths and TypeScript line numbers.
+CMD ["node", "--enable-source-maps", "dist/main.js"]

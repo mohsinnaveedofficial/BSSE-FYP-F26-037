@@ -1,3 +1,5 @@
+import type { PathMappingConfig } from './frame-resolver';
+
 export type TraceLanguage = 'node' | 'python' | 'unknown';
 
 /**
@@ -65,6 +67,11 @@ export interface ParserOptions {
   appPatterns?: string[];
   /** Extra container/build root prefixes to strip, e.g. "/srv/myapp/". */
   buildPrefixes?: string[];
+  /**
+   * How compiled or installed frame paths map to repository files, used when
+   * matching frames to commit diffs. Missing keys keep DEFAULT_PATH_MAPPING.
+   */
+  pathMapping?: Partial<PathMappingConfig>;
 }
 
 export function emptyTrace(

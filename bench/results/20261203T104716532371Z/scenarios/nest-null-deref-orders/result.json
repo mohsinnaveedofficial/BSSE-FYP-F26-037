@@ -1,0 +1,73 @@
+{
+  "scenario_id": "nest-null-deref-orders",
+  "app": "nest-demo",
+  "split": "train",
+  "fault_type": "null_deref",
+  "scenario_type": "plain_fault",
+  "difficulty": "easy",
+  "expected_detection": true,
+  "expected_action": "code_change",
+  "cause_hints": null,
+  "culprit_commit_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+  "head_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+  "detected": false,
+  "incident_id": null,
+  "incident_release_sha": null,
+  "detection_latency_s": null,
+  "suspects": [],
+  "fault_commits": [
+    {
+      "sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+      "message": "feat(orders): align orders with release plan (#4415)",
+      "is_culprit": true,
+      "files": [
+        "src/orders/orders.controller.ts"
+      ]
+    }
+  ],
+  "incident_checks_file": "incident_checks.json",
+  "incident_checks_count": 2,
+  "baseline_traffic": {
+    "sent": 438,
+    "ok": 409,
+    "status_4xx": 29,
+    "status_5xx": 0,
+    "conn_err": 0
+  },
+  "post_traffic": {
+    "sent": 598,
+    "ok": 489,
+    "status_4xx": 55,
+    "status_5xx": 54,
+    "conn_err": 0
+  },
+  "deploy_at": "2026-12-03T10:54:08.279114+00:00",
+  "timestamps": {
+    "scenario_started_at": "2026-12-03T10:47:26.971701+00:00",
+    "baseline_deploy_in_progress_at": "2026-12-03T10:49:13.349129+00:00",
+    "baseline_traffic_started_at": "2026-12-03T10:49:13.349140+00:00",
+    "baseline_traffic_ended_at": "2026-12-03T10:50:13.598241+00:00",
+    "fault_deploy_success_at": "2026-12-03T10:54:08.279114+00:00",
+    "post_traffic_started_at": "2026-12-03T10:54:08.296575+00:00",
+    "post_traffic_ended_at": "2026-12-03T10:55:08.297129+00:00",
+    "first_matching_incident_observed_at": null,
+    "completed_at": "2026-12-03T10:56:27.686676+00:00"
+  },
+  "seeds": {
+    "baseline": 101,
+    "post_deploy": 102
+  },
+  "detection_correlation": {
+    "required_release_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+    "matched_release_sha": null
+  },
+  "completed_at": "2026-12-03T10:56:27.686676+00:00",
+  "metadata": {
+    "code_version": {
+      "commit": "324bd8f691a932142749a0cfb5fc8eaf7a5e372a",
+      "dirty": true,
+      "tracked_diff_sha256": "20c5047dd05613e9db92b9e8987cb362c22cae836894e5f7314bb33ead654747"
+    },
+    "dataset_version": "0.1.0"
+  }
+}

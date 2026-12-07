@@ -371,11 +371,21 @@ function compareLatency(
     return skeleton('no request exposure in one of the latency windows');
   }
 
-  const dispersionEstimate = estimateDispersion(baseTail.tail, baselineRequests, {
-    minBuckets: cfg.stats.dispersion.minBuckets,
-    fallback: cfg.stats.dispersion.fallback,
-    max: cfg.stats.dispersion.max,
-  });
+  // Estimate overdispersion from both windows, not the baseline alone. A quiet
+  // baseline (zero or a few slow requests) gives no information about how
+  // clustered slow requests are, and the baseline-only estimate then fell back
+  // to the design effect. Under the null hypothesis both windows share one rate,
+  // so the pooled Pearson estimate is consistent; a real latency shift only makes
+  // it larger, which is the conservative direction.
+  const dispersionEstimate = estimateDispersion(
+    [...baseTail.tail, ...postTail.tail],
+    [...baselineRequests, ...postRequestsByStep],
+    {
+      minBuckets: cfg.stats.dispersion.minBuckets,
+      fallback: cfg.stats.dispersion.fallback,
+      max: cfg.stats.dispersion.max,
+    },
+  );
   const dispersion = Math.max(
     dispersionEstimate.dispersion,
     Math.min(cfg.stats.dispersion.max, designEffect),
