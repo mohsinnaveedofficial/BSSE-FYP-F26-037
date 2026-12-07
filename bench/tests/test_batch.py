@@ -228,6 +228,21 @@ class RunBenchGuards(unittest.TestCase):
         rbench._require_traffic({"sent": 0, "ok": 0}, "baseline")
 
 
+class StaleDetection(unittest.TestCase):
+    def test_stale_error_found_in_run_root_failure_record(self):
+        root = Path(tempfile.mkdtemp())
+        try:
+            run_dir = root / "run1"
+            run_dir.mkdir()
+            (run_dir / "failure.json").write_text(
+                json.dumps({"error": {"type": rb.STALE_ERROR_TYPE, "message": "stale"}}), encoding="utf-8")
+            self.assertTrue(rb.stale_error(run_dir, "s1"))
+            self.assertFalse(rb.stale_error(root / "missing", "s1"))
+        finally:
+            import shutil
+            shutil.rmtree(root, ignore_errors=True)
+
+
 class DryRun(unittest.TestCase):
     def test_dry_run_starts_nothing(self):
         root = Path(tempfile.mkdtemp())

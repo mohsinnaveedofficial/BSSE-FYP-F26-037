@@ -391,10 +391,11 @@ def preflight(skip_build: bool, allow_dirty: bool, identity: Dict[str, Any]) -> 
         built = _compose(["build", *BUILD_SERVICES], capture=False)
         if built.returncode != 0:
             raise SystemExit(f"refusing to run: backend build failed (exit {built.returncode})")
-    ids = _compose(["images", "-q", "backend"]).stdout.split()
-    if not ids:
-        raise SystemExit("refusing to run: no backend image after the build")
-    inspected = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", ids[0]],
+    # Read the tag the stack will run, not `compose images`, which can list an old image left by a stopped container.
+    names = [n for n in _compose(["config", "--images"]).stdout.split() if n.endswith("-backend")]
+    if len(names) != 1:
+        raise SystemExit(f"refusing to run: expected one backend image name, found {names}")
+    inspected = subprocess.run(["docker", "image", "inspect", "-f", "{{.Id}}", names[0]],
                                capture_output=True, text=True, check=False)
     image_id = inspected.stdout.strip()
     if not image_id:
@@ -427,8 +428,11 @@ def attempt_succeeded(run_dir: Path, sid: str) -> bool:
 
 
 def stale_error(run_dir: Path, sid: str) -> bool:
-    failure = _read_json(run_dir / "scenarios" / sid / "failure.json") or {}
-    return (failure.get("error") or {}).get("type") == STALE_ERROR_TYPE
+    for path in (run_dir / "scenarios" / sid / "failure.json", run_dir / "failure.json"):
+        failure = _read_json(path) or {}
+        if (failure.get("error") or {}).get("type") == STALE_ERROR_TYPE:
+            return True
+    return False
 
 
 # --------------------------------------------------------------------------- #
