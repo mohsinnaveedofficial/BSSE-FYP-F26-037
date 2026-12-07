@@ -1,0 +1,17 @@
+{
+  "status": "completed",
+  "scenario_id": "nest-multi-suspect-null-deref",
+  "started_at": "2026-12-03T11:04:41.899074+00:00",
+  "completed_at": "2026-12-03T11:10:20.198544+00:00",
+  "code_version": {
+    "commit": "324bd8f691a932142749a0cfb5fc8eaf7a5e372a",
+    "dirty": true,
+    "tracked_diff_sha256": "20c5047dd05613e9db92b9e8987cb362c22cae836894e5f7314bb33ead654747"
+  },
+  "dataset_version": "0.1.0",
+  "seed": 101,
+  "seeds": {
+    "baseline": 101,
+    "post_deploy": 102
+  }
+}

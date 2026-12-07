@@ -33,8 +33,9 @@ These are operational defaults in addition to the statistical and impact thresho
 | `monitor.correlationLookbackMinutes` | 120 minutes | Recent-release correlation window for monitoring. |
 | `guards.strongRatio` / `guards.latency.strongRatio` | 3 / 2 | Minimum effect ratio for a strong single-signal path. |
 | `guards.latency.rangeSeconds` | 60 seconds | Rolling range used for each histogram-bucket sample. |
-| `confirmation.requireForLowSeverity` | `true` | Low-severity single-signal candidates wait for corroboration. |
-| `confirmation.monitorConsecutiveTicks` | 2 | Consecutive monitor hits needed for non-critical findings. |
+| `confirmation.requireForLowSeverity` | `true` | A lone signal below HIGH severity, without a strong effect, waits for corroboration. |
+| `confirmation.monitorConsecutiveTicks` | 2 | Monitor hits needed for non-critical findings, each in evidence the first hit did not contain. |
+| `confirmation.monitorMaxOverlapFraction` | 0.1 | Largest share of a monitor window that may overlap the window where the candidate first appeared. Must be in [0, 1). |
 | `cause.onsetToleranceSeconds` | 90 seconds | Onset window considered to begin at deployment. |
 | `cause.endpointConcentrationShare` | 0.6 | Route share needed for concentrated endpoint evidence. |
 | `cause.gradualCorrelation` | 0.7 | Spearman threshold for gradual-onset evidence. |
@@ -50,7 +51,7 @@ Events are counted in the baseline window `(k1, e1)` and the post window `(k2, e
 
 Under H0 (equal rates), conditional on `N = k1 + k2`, the post count follows `Binomial(N, pi0)` with `pi0 = e2 / (e1 + e2)`. The one-sided p-value is `P(X >= k2)`. This is the exact conditional test for two Poisson rates. It is conservative, so it does not invent evidence.
 
-**Overdispersion.** Errors are bursty (retries, one bad client), so plain Poisson is too eager. The dispersion factor `phi = Var/Mean` is estimated from the baseline buckets by the Pearson statistic. The counts are divided by `phi` before the binomial tail is taken (quasi-Poisson), and the 95% CI widens by `sqrt(phi)`.
+**Overdispersion.** Errors are bursty (retries, one bad client), so plain Poisson is too eager. The dispersion factor `phi = Var/Mean` is estimated from the baseline and post-window buckets together by the Pearson statistic. (Earlier versions used the baseline alone, which gave no information when the baseline had few slow requests.) The counts are divided by `phi` before the binomial tail is taken (quasi-Poisson), and the 95% CI widens by `sqrt(phi)`.
 
 - Buckets needed for the estimate: 6. Fallback when there are fewer: `phi = 1.5`.
 - Clamp: `phi` in `[1, 10]`.
@@ -61,7 +62,7 @@ Under H0 (equal rates), conditional on `N = k1 + k2`, the post count follows `Bi
 
 The detector queries cumulative `http_request_duration_seconds_bucket` increments at the configured query step. It chooses the smallest finite bucket boundary containing at least 99% of baseline observations, unless `guards.latency.thresholdSeconds` supplies a fixed boundary. For each step it counts requests slower than that same boundary in both windows (`+Inf` count minus the selected cumulative bucket).
 
-Those tail counts use the same one-sided conditional rate-ratio test and baseline Pearson overdispersion estimate as error counts. Since the Prometheus bucket query uses a rolling range, its design effect is `rangeSeconds / stepSeconds` (60 / 30 = 2 at production defaults), capped by the configured maximum dispersion of 10. The rate ratio remains meaningful when the baseline tail count is zero because the test uses the same 0.5 smoothing.
+Those tail counts use the same one-sided conditional rate-ratio test and baseline Pearson overdispersion estimate as error counts. The overdispersion for this signal is pooled over both windows, as for error counts. Since the Prometheus bucket query uses a rolling range, its design effect is `rangeSeconds / stepSeconds` (60 / 30 = 2 at production defaults), capped by the configured maximum dispersion of 10. The rate ratio remains meaningful when the baseline tail count is zero because the test uses the same 0.5 smoothing.
 
 The guards are minimum post-window traffic and minimum relative tail-rate increase. Because the test compares bucket counts rather than sampled p95 values, a short window can still detect a large regression without requiring many quantile samples. A jump from millisecond latency to seconds moves requests across histogram boundaries and is detectable even in the default fast window.
 
@@ -115,10 +116,10 @@ A rate or latency signal that passes its guards and its adjusted level is **FIRI
 3. **New fingerprint** with a firing rate signal fires as `NEW_FINGERPRINT`.
 4. **Two rate signals** fire as `MULTI_SIGNAL`.
 5. **One strong signal** (adjusted p below `strongAlpha` and ratio at least `guards.strongRatio` = 3, or latency ratio at least 2) fires as `STRONG_SINGLE_SIGNAL`.
-6. **Severity at least MEDIUM** fires as `IMPACT_SEVERITY`.
-7. **Otherwise** the signal is held as `pending`. The next window fires it (`CONSECUTIVE_WINDOW`) if it is still firing. Monitor ticks need `monitorConsecutiveTicks` = 2 consecutive hits.
+6. **Severity HIGH or CRITICAL** fires as `IMPACT_SEVERITY`. A lone signal at MEDIUM or LOW severity without a strong effect does not fire at once.
+7. **Otherwise** the signal is held as `pending`. The next window fires it (`CONSECUTIVE_WINDOW`) if it is still firing. In release checks that is the slow check, which reads what the fast check left. Monitor ticks have their own rule below.
 
-Pending signals are stored on the check, so the slow check reads what the fast check left.
+Pending signals are stored on the check, so the slow check reads what the fast check left. Monitor checks also store the end time of the window where the pending evidence first appeared (`pendingSinceMs`).
 
 ## Severity
 
@@ -153,7 +154,18 @@ Verdict: `LIKELY_CODE_CHANGE` at score >= 0.4, `LIKELY_NOT_CODE` at score <= -0.
 
 ## Monitoring
 
-The monitor runs every 5 minutes (`DETECTOR_MONITOR_ENABLED=true`). It checks the last 15 minutes against the window before it and the same window 24 h earlier, at `monitorAlpha`. Non-critical findings need two consecutive ticks.
+The monitor runs every 5 minutes (`DETECTOR_MONITOR_ENABLED=true`). It checks the last 15 minutes against the window before it and the same window 24 h earlier, at `monitorAlpha`.
+
+**Confirmation of non-critical findings needs independent evidence.** A candidate that first appears in a window must be seen again in a window whose start is no earlier than that window's end, less `monitorMaxOverlapFraction` of its length. Two consecutive 5-minute ticks share two thirds of their data, so the earlier rule let one anomalous bucket confirm itself. Under this rule a candidate first seen at tick T is confirmed at about T + 15 minutes, if it is still firing then. Release checks are unchanged, and so are the crash fast path and CRITICAL impact.
+
+**Monitor detection-latency cost (measured, `simulation.spec.ts`, 10 sustained error x8 trials, seeds 8000 to 8009):**
+
+| Confirmation rule | Detected within 30 min | Detection delays (min) |
+| --- | --- | --- |
+| Overlap allowed (`monitorMaxOverlapFraction` 0.99, approximates the earlier rule) | 9 of 10 | 15 x8, 10 |
+| Independent evidence (0.1, the default) | 1 of 10 | 10 |
+
+The delay alone is about 15 minutes, which is inside the 30-minute goal. The loss comes from the pre-deploy baseline. It is the window directly before the post window, so after 15 minutes it contains the fault. The rate-ratio guard then fails or the significance drops, and the conservative choice across baselines (`pickConservative`) keeps the weaker comparison. In one checked tick the pre-deploy comparison had ratio 2.36 and p = 2.2e-4, while the seasonal 24-hour comparison had p = 1.1e-12, and the detector reported the pre-deploy one. Pinning the monitor baseline to the window before the first evidence would remove this. That is a design change not made here.
 
 **Release correlation.** A monitor tick is correlated with a release only if the latest successful release landed within 120 minutes. Otherwise `releaseCorrelation.kind = 'NONE'` and the incident title says "no release correlation".
 

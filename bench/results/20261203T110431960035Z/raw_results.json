@@ -1,0 +1,250 @@
+[
+  {
+    "scenario_id": "nest-multi-suspect-null-deref",
+    "app": "nest-demo",
+    "split": "train",
+    "fault_type": "null_deref",
+    "scenario_type": "multi_suspect",
+    "difficulty": "hard",
+    "expected_detection": true,
+    "expected_action": "code_change",
+    "cause_hints": {
+      "verdict": "LIKELY_CODE_CHANGE",
+      "features": {
+        "oomKills": {
+          "note": "no OOM events",
+          "detail": {
+            "post": 0,
+            "baseline": 0
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "gradualOnset": {
+          "note": "post-window series too short",
+          "detail": {},
+          "weight": 0,
+          "direction": "UNKNOWN"
+        },
+        "onsetAtDeploy": {
+          "note": "onset could not be located",
+          "detail": {},
+          "weight": 0,
+          "direction": "UNKNOWN"
+        },
+        "newFingerprint": {
+          "note": "145 of 145 errors have a fingerprint never seen in the baseline",
+          "detail": {
+            "share": 1,
+            "newEvents": 145,
+            "totalEvents": 145
+          },
+          "weight": 0.35,
+          "direction": "CODE"
+        },
+        "crossVersionSpread": {
+          "note": "errors are concentrated in one version",
+          "detail": {
+            "versions": 1,
+            "totalEvents": 144,
+            "topVersionShare": 1,
+            "otherVersionShare": null
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "dependencyTimeouts": {
+          "note": "dependency timeouts/refusals did not increase materially",
+          "detail": {
+            "post": 0,
+            "baseline": 0,
+            "increase": 0,
+            "shareOfErrors": 0
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "hostResourceErrors": {
+          "note": "host or resource errors did not increase materially",
+          "detail": {
+            "post": 0,
+            "baseline": 0,
+            "increase": 0,
+            "shareOfErrors": 0
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        },
+        "endpointConcentration": {
+          "note": "100% of the 5xx increase is on /orders/:id",
+          "detail": {
+            "topRoute": "/orders/:id",
+            "topShare": 1,
+            "increaseTotal": 49.8125,
+            "routesWithIncrease": 1
+          },
+          "weight": 0.2,
+          "direction": "CODE"
+        },
+        "noApplicationSourceChanges": {
+          "note": "release changed application source files",
+          "detail": {
+            "sourceFiles": 3,
+            "changedFiles": 4
+          },
+          "weight": 0,
+          "direction": "NEUTRAL"
+        }
+      },
+      "codeScore": 0.55,
+      "evidenceFor": [
+        "100% of the 5xx increase is on /orders/:id",
+        "145 of 145 errors have a fingerprint never seen in the baseline"
+      ],
+      "evidenceAgainst": []
+    },
+    "culprit_commit_sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b",
+    "head_sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d",
+    "detected": true,
+    "incident_id": "b71aff9a-01e8-4fba-8bd3-effc0fbea692",
+    "incident_release_sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d",
+    "detection_latency_s": 75.87762,
+    "suspects": [
+      {
+        "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d",
+        "score": 30,
+        "author": "OpsIntel Bench",
+        "reason": "Latest commit in release (fallback candidate)",
+        "message": "perf(changelog): small change in changelog (#7277)",
+        "matchedFiles": []
+      },
+      {
+        "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009",
+        "score": 25,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "fix(users): revise users behaviour (#7922)",
+        "matchedFiles": []
+      },
+      {
+        "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c",
+        "score": 20,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "perf(orders): follow-up for orders (#8307)",
+        "matchedFiles": []
+      },
+      {
+        "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b",
+        "score": 15,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "feat(orders): follow-up for orders (#4447)",
+        "matchedFiles": []
+      },
+      {
+        "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936",
+        "score": 10,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "feat(changelog): revise changelog behaviour (#9052)",
+        "matchedFiles": []
+      },
+      {
+        "sha": "5543f2741a75086188425e407fe47c8fa7114d04",
+        "score": 10,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "perf(users): small change in users (#9779)",
+        "matchedFiles": []
+      },
+      {
+        "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c",
+        "score": 10,
+        "author": "OpsIntel Bench",
+        "reason": "Commit in release without direct stack-trace match",
+        "message": "fix(orders): align orders with release plan (#1488)",
+        "matchedFiles": []
+      }
+    ],
+    "fault_commits": [
+      {
+        "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b",
+        "message": "feat(orders): follow-up for orders (#4447)",
+        "is_culprit": true,
+        "files": [
+          "src/orders/orders.controller.ts"
+        ]
+      },
+      {
+        "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c",
+        "message": "perf(orders): follow-up for orders (#8307)",
+        "is_culprit": false,
+        "files": [
+          "src/orders/orders.controller.ts"
+        ]
+      },
+      {
+        "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009",
+        "message": "fix(users): revise users behaviour (#7922)",
+        "is_culprit": false,
+        "files": [
+          "src/users/users.controller.ts"
+        ]
+      },
+      {
+        "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d",
+        "message": "perf(changelog): small change in changelog (#7277)",
+        "is_culprit": false,
+        "files": [
+          "CHANGELOG.md"
+        ]
+      }
+    ],
+    "incident_checks_file": "incident_checks.json",
+    "incident_checks_count": 2,
+    "baseline_traffic": {
+      "sent": 465,
+      "ok": 432,
+      "status_4xx": 33,
+      "status_5xx": 0,
+      "conn_err": 0
+    },
+    "post_traffic": {
+      "sent": 553,
+      "ok": 456,
+      "status_4xx": 49,
+      "status_5xx": 48,
+      "conn_err": 0
+    },
+    "deploy_at": "2026-12-03T11:07:48.630380+00:00",
+    "timestamps": {
+      "scenario_started_at": "2026-12-03T11:04:41.899074+00:00",
+      "baseline_deploy_in_progress_at": "2026-12-03T11:05:57.795812+00:00",
+      "baseline_traffic_started_at": "2026-12-03T11:05:57.795821+00:00",
+      "baseline_traffic_ended_at": "2026-12-03T11:06:57.880613+00:00",
+      "fault_deploy_success_at": "2026-12-03T11:07:48.630380+00:00",
+      "post_traffic_started_at": "2026-12-03T11:07:48.674365+00:00",
+      "post_traffic_ended_at": "2026-12-03T11:08:48.674865+00:00",
+      "first_matching_incident_observed_at": "2026-12-03T11:09:19.105260+00:00",
+      "completed_at": "2026-12-03T11:10:20.198544+00:00"
+    },
+    "seeds": {
+      "baseline": 101,
+      "post_deploy": 102
+    },
+    "detection_correlation": {
+      "required_release_sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d",
+      "matched_release_sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d"
+    },
+    "completed_at": "2026-12-03T11:10:20.198544+00:00",
+    "metadata": {
+      "code_version": {
+        "commit": "324bd8f691a932142749a0cfb5fc8eaf7a5e372a",
+        "dirty": true,
+        "tracked_diff_sha256": "20c5047dd05613e9db92b9e8987cb362c22cae836894e5f7314bb33ead654747"
+      },
+      "dataset_version": "0.1.0"
+    }
+  }
+]

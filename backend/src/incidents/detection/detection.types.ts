@@ -140,6 +140,12 @@ export interface ConfirmationState {
   pending: SignalName[];
   /** Signals pending in the previous window. */
   previousPending: SignalName[];
+  /**
+   * Monitor mode: end time (ms) of the first window in which the pending signals
+   * appeared. A confirming window must not overlap it by more than the configured
+   * fraction. Null when nothing is pending.
+   */
+  pendingSinceMs?: number | null;
   confirmedBy: 'NONE' | 'MULTI_SIGNAL' | 'NEW_FINGERPRINT' | 'CONSECUTIVE_WINDOW';
   note: string;
 }

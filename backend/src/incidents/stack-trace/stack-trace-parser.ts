@@ -16,7 +16,15 @@ export {
   mapFramesToRepo,
   matchFrameToFiles,
   normalizeRepoPath,
+  stripRuntimePrefixes,
 } from './path-mapper';
+export {
+  DEFAULT_PATH_MAPPING,
+  candidatePaths,
+  mergePathMapping,
+  resolveFrameFile,
+} from './frame-resolver';
+export type { FrameResolution, PathMappingConfig } from './frame-resolver';
 
 /** Guess the language of a trace from its shape. */
 export function detectTraceLanguage(text: string): TraceLanguage {

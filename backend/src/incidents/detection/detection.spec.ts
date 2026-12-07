@@ -312,14 +312,59 @@ describe('confirmation rules', () => {
     expect(tick1.fired).toBe(false);
     expect(tick1.confirmation.required).toBe(true);
     expect(tick1.confirmation.pending.length).toBeGreaterThan(0);
-    const tick2 = run(post, [base], {
+    // A second tick over the same data overlaps the first window completely, so
+    // it is not independent evidence and must not confirm the candidate.
+    const overlapping = run(post, [base], {
       mode: 'MONITOR',
       previousPending: tick1.confirmation.pending,
+      previousPendingSinceMs: post.endMs,
+    });
+    expect(overlapping.fired).toBe(false);
+    expect(overlapping.confirmation.pendingSinceMs).toBe(post.endMs);
+    // The same evidence in a window that starts where the first one ended is
+    // independent, and confirms.
+    const length = post.endMs - post.startMs;
+    const later = { ...post, startMs: post.endMs, endMs: post.endMs + length };
+    const tick2 = run(later, [base], {
+      mode: 'MONITOR',
+      previousPending: tick1.confirmation.pending,
+      previousPendingSinceMs: post.endMs,
     });
     expect(tick2.fired).toBe(true);
     expect(tick2.path).toBe('CONSECUTIVE_WINDOW');
   });
 
+  it('a lone borderline MEDIUM signal waits for a second window; HIGH and strong signals still fire', () => {
+    // MEDIUM severity, 5xx ratio 2.4 (below the strong cutoff of 3): the old rule fired at once.
+    const medium = pair(77, { rps: 40, seconds: 900, share5xx: 0.02, errorLogRate: 0.002 },
+      { rps: 40, seconds: 900, share5xx: 0.05, errorLogRate: 0.002 });
+    const first = run(medium.post, [medium.base], { mode: 'RELEASE_FAST' });
+    expect(first.severity).toBe(IncidentSeverity.MEDIUM);
+    expect(first.signals.find((s) => s.signal === 'http5xx')?.status).toBe('FIRING');
+    expect(first.fired).toBe(false);
+    expect(first.confirmation.required).toBe(true);
+    const second = run(medium.post, [medium.base], {
+      mode: 'RELEASE_FAST',
+      previousPending: first.confirmation.pending,
+    });
+    expect(second.fired).toBe(true);
+    expect(second.path).toBe('CONSECUTIVE_WINDOW');
+
+    // HIGH severity, same kind of signal: still fires at once.
+    const high = pair(77, { rps: 40, seconds: 900, share5xx: 0.05, errorLogRate: 0.002 },
+      { rps: 40, seconds: 900, share5xx: 0.12, errorLogRate: 0.002 });
+    const dh = run(high.post, [high.base], { mode: 'RELEASE_FAST' });
+    expect(dh.severity).toBe(IncidentSeverity.HIGH);
+    expect(dh.fired).toBe(true);
+    expect(dh.path).toBe('IMPACT_SEVERITY');
+
+    // A strong effect (ratio about 6, LOW severity) fires at once on its own.
+    const strong = pair(77, { rps: 40, seconds: 900, share5xx: 0.002, errorLogRate: 0.002 },
+      { rps: 40, seconds: 900, share5xx: 0.012, errorLogRate: 0.002 });
+    const ds = run(strong.post, [strong.base], { mode: 'RELEASE_FAST' });
+    expect(ds.fired).toBe(true);
+    expect(ds.path).toBe('STRONG_SINGLE_SIGNAL');
+  });
   it('monitor mode still fires immediately on crashes and CRITICAL impact', () => {
     const crash = pair(33, {}, { crashes: 3 });
     expect(run(crash.post, [crash.base], { mode: 'MONITOR' }).fired).toBe(true);

@@ -20,6 +20,9 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "injectors"))
+from commit_messages import BENCH_ARTIFACTS, commit_message, history_key  # noqa: E402
+
 BENCH_ROOT = Path(__file__).resolve().parent.parent
 DEMO_APPS_DIR = BENCH_ROOT / "demo-apps"
 DEFAULT_WORK_DIR = BENCH_ROOT / ".work" / "repos"
@@ -46,7 +49,10 @@ def _git(repo_dir: Path, args: List[str], env: Dict[str, str] | None = None) -> 
     return res.stdout.strip()
 
 
-def _commit(repo_dir: Path, idx: int, message: str) -> Dict[str, Any]:
+def _commit(repo_dir: Path, app: str, idx: int, intent: str) -> Dict[str, Any]:
+    """Commit the staged step. `intent` describes the step for humans; the
+    commit message comes from commit_messages.commit_message, so its style
+    carries no information about the change or its role."""
     ts = (BASE_TIMESTAMP + datetime.timedelta(hours=idx)).strftime("%Y-%m-%dT%H:%M:%SZ")
     env = {
         "GIT_AUTHOR_NAME": FIXED_AUTHOR,
@@ -57,6 +63,8 @@ def _commit(repo_dir: Path, idx: int, message: str) -> Dict[str, Any]:
         "GIT_COMMITTER_DATE": ts,
     }
     _git(repo_dir, ["add", "-A"], env=env)
+    staged = [f for f in _git(repo_dir, ["diff", "--cached", "--name-only"]).splitlines() if f]
+    message = commit_message(history_key(app, idx), staged)
     _git(repo_dir, ["commit", "-m", message, "--allow-empty"], env=env)
     sha = _git(repo_dir, ["rev-parse", "HEAD"])
     changed = _git(repo_dir, ["diff-tree", "--no-commit-id", "--name-only", "-r", sha]).splitlines()
@@ -64,6 +72,7 @@ def _commit(repo_dir: Path, idx: int, message: str) -> Dict[str, Any]:
         "index": idx,
         "sha": sha,
         "message": message,
+        "intent": intent,
         "timestamp": ts,
         "files": [f for f in changed if f],
     }
@@ -115,7 +124,8 @@ def _append(path: Path, text: str) -> None:
 
 def _generate_nest_commits(repo_dir: Path) -> List[Dict[str, Any]]:
     commits: List[Dict[str, Any]] = []
-    commits.append(_commit(repo_dir, 0, "chore: initial nest-demo service scaffold"))
+    app = "nest-demo"
+    commits.append(_commit(repo_dir, app, 0, "chore: initial nest-demo service scaffold"))
 
     steps = [
         ("chore: add initial SQL migration baseline", lambda: _write(
@@ -263,14 +273,15 @@ def _generate_nest_commits(repo_dir: Path) -> List[Dict[str, Any]]:
 
     for idx, (msg, fn) in enumerate(steps, start=1):
         fn()
-        commits.append(_commit(repo_dir, idx, msg))
+        commits.append(_commit(repo_dir, app, idx, msg))
 
     return commits
 
 
 def _generate_fastapi_commits(repo_dir: Path) -> List[Dict[str, Any]]:
     commits: List[Dict[str, Any]] = []
-    commits.append(_commit(repo_dir, 0, "chore: initial fastapi-demo service scaffold"))
+    app = "fastapi-demo"
+    commits.append(_commit(repo_dir, app, 0, "chore: initial fastapi-demo service scaffold"))
 
     steps = [
         ("chore: add initial SQL migration baseline", lambda: _write(
@@ -424,7 +435,7 @@ def _generate_fastapi_commits(repo_dir: Path) -> List[Dict[str, Any]]:
 
     for idx, (msg, fn) in enumerate(steps, start=1):
         fn()
-        commits.append(_commit(repo_dir, idx, msg))
+        commits.append(_commit(repo_dir, app, idx, msg))
 
     return commits
 
@@ -437,6 +448,11 @@ def generate_app_history(app_name: str, output_dir: Path | None = None) -> Dict[
     dst = output_dir or (DEFAULT_WORK_DIR / app_name)
     _copy_app_source(src, dst)
     _git(dst, ["init", "-b", "main"])
+    # The history file below is bench metadata, never repository content.
+    exclude = dst / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with exclude.open("a", encoding="utf-8", newline="\n") as fh:
+        fh.write("".join(f"\n{name}\n" for name in BENCH_ARTIFACTS))
 
     if app_name == "nest-demo":
         commits = _generate_nest_commits(dst)

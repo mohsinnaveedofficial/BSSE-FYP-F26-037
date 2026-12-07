@@ -19,6 +19,9 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from commit_messages import BENCH_ARTIFACTS, commit_message, recipe_files, release_key  # noqa: E402
+
 RECIPES_PATH = Path(__file__).resolve().parent / "recipes.json"
 FIXED_AUTHOR = "OpsIntel Bench"
 FIXED_EMAIL = "bench@opsintel.local"
@@ -98,7 +101,9 @@ def _extract_changed_lines(repo_dir: Path, sha: str) -> Dict[str, List[int]]:
     return lines_by_file
 
 
-def _commit_with_timestamp(repo_dir: Path, message: str, ts: datetime.datetime) -> str:
+def _commit_with_timestamp(repo_dir: Path, message: str, ts: datetime.datetime, paths: List[str]) -> str:
+    """Commit exactly `paths`. Nothing else in the working tree is staged, so
+    bench artifacts such as .bench_history.json never enter a release commit."""
     ts_str = ts.strftime("%Y-%m-%dT%H:%M:%SZ")
     env = {
         "GIT_AUTHOR_NAME": FIXED_AUTHOR,
@@ -108,7 +113,9 @@ def _commit_with_timestamp(repo_dir: Path, message: str, ts: datetime.datetime) 
         "GIT_COMMITTER_EMAIL": FIXED_EMAIL,
         "GIT_COMMITTER_DATE": ts_str,
     }
-    _git(repo_dir, ["add", "-A"], env=env)
+    staged = sorted({p for p in paths if Path(p).name not in BENCH_ARTIFACTS})
+    if staged:
+        _git(repo_dir, ["add", "--", *staged], env=env)
     _git(repo_dir, ["commit", "-m", message, "--allow-empty"], env=env)
     return _git(repo_dir, ["rev-parse", "HEAD"])
 
@@ -121,14 +128,20 @@ def inject_fault(
     params: Dict[str, Any] | None = None,
     extra_commits: int = 0,
     near_miss_files: List[str] | None = None,
+    scenario_id: str | None = None,
 ) -> Dict[str, Any]:
+    """scenario_id seeds the commit messages (see commit_messages.py); pass the
+    manifest scenario id so subjects match manifest culprit_identifier. Without
+    it the branch name is used as the seed."""
     _git(repo_dir, ["checkout", "-B", branch_name, base_ref])
+    seed = scenario_id or branch_name
 
     release_commits: List[Dict[str, Any]] = []
     culprit_sha: str | None = None
     files_changed: List[str] = []
     lines_changed: Dict[str, List[int]] = {}
     ts_cursor = INJECT_BASE_TIME
+    position = 0
 
     if recipe_id is not None:
         recipes = load_recipes()
@@ -140,43 +153,38 @@ def inject_fault(
         for patch in recipe["patches"]:
             _apply_patch(repo_dir, patch, merged_params)
 
-        culprit_sha = _commit_with_timestamp(repo_dir, recipe["commit_message"], ts_cursor)
+        patched = recipe_files(recipe)
+        msg = commit_message(release_key(seed, position), patched)
+        culprit_sha = _commit_with_timestamp(repo_dir, msg, ts_cursor, patched)
         lines_changed = _extract_changed_lines(repo_dir, culprit_sha)
         files_changed = sorted(lines_changed.keys())
         release_commits.append({
             "sha": culprit_sha,
-            "message": recipe["commit_message"],
+            "message": msg,
             "is_culprit": True,
             "files": files_changed,
         })
         ts_cursor += datetime.timedelta(minutes=5)
+        position += 1
 
-    # Optional unrelated / near-miss commits for decoy or multi-suspect releases
+    # Optional unrelated / near-miss commits for decoy or multi-suspect releases.
+    # Their content and messages are neutral: nothing in them names their role.
     near_miss_list = near_miss_files or []
     for i in range(extra_commits):
-        if i < len(near_miss_list):
-            target_file = repo_dir / near_miss_list[i]
-            if target_file.exists():
-                existing = target_file.read_text(encoding="utf-8")
-                comment_prefix = "#" if target_file.suffix == ".py" else "//"
-                target_file.write_text(
-                    existing + f"\n{comment_prefix} near-miss refactor note #{i + 1}\n",
-                    encoding="utf-8",
-                    newline="\n",
-                )
-                msg = f"refactor: clarify comments in {near_miss_list[i]}"
-            else:
-                doc_file = repo_dir / "CHANGELOG.md"
-                existing = doc_file.read_text(encoding="utf-8") if doc_file.exists() else ""
-                doc_file.write_text(existing + f"\n- Maintenance note {i + 1}\n", encoding="utf-8", newline="\n")
-                msg = f"docs: add maintenance note {i + 1}"
+        if i < len(near_miss_list) and (repo_dir / near_miss_list[i]).exists():
+            rel = near_miss_list[i]
+            target_file = repo_dir / rel
+            existing = target_file.read_text(encoding="utf-8")
+            comment_prefix = "#" if target_file.suffix == ".py" else "//"
+            target_file.write_text(existing + f"\n{comment_prefix} note {i + 1}\n", encoding="utf-8", newline="\n")
         else:
-            doc_file = repo_dir / "CHANGELOG.md"
+            rel = "CHANGELOG.md"
+            doc_file = repo_dir / rel
             existing = doc_file.read_text(encoding="utf-8") if doc_file.exists() else ""
-            doc_file.write_text(existing + f"\n- Release housekeeping {i + 1}\n", encoding="utf-8", newline="\n")
-            msg = f"chore: release housekeeping {i + 1}"
+            doc_file.write_text(existing + f"\n- Release note {i + 1}\n", encoding="utf-8", newline="\n")
+        msg = commit_message(release_key(seed, position + i), [rel])
 
-        sha = _commit_with_timestamp(repo_dir, msg, ts_cursor)
+        sha = _commit_with_timestamp(repo_dir, msg, ts_cursor, [rel])
         changed = sorted(_extract_changed_lines(repo_dir, sha).keys())
         release_commits.append({
             "sha": sha,
@@ -208,6 +216,7 @@ def main() -> int:
     parser.add_argument("--params", default="{}")
     parser.add_argument("--extra-commits", type=int, default=0)
     parser.add_argument("--near-miss", nargs="*", default=[])
+    parser.add_argument("--scenario-id", default=None, help="seed for commit messages (manifest scenario id)")
     args = parser.parse_args()
 
     result = inject_fault(
@@ -218,6 +227,7 @@ def main() -> int:
         params=json.loads(args.params),
         extra_commits=args.extra_commits,
         near_miss_files=args.near_miss,
+        scenario_id=args.scenario_id,
     )
     print(json.dumps(result, indent=2))
     return 0

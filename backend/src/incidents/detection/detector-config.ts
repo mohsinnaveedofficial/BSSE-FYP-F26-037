@@ -1,5 +1,6 @@
 import { NoiseConfig } from '../fingerprint/noise-filter';
 import { ParserOptions } from '../stack-trace/stack-trace.types';
+import { validatePathMapping } from '../stack-trace/frame-resolver';
 
 /**
  * Every tunable of the detection layer, with its default. The values here are
@@ -95,6 +96,13 @@ export interface DetectorConfig {
     requireForLowSeverity: boolean;
     /** Consecutive monitor ticks required (monitor mode). */
     monitorConsecutiveTicks: number;
+    /**
+     * Monitor mode: largest share of a window that may overlap the window in
+     * which the candidate first appeared. Confirmation needs evidence outside
+     * that overlap, so one anomalous bucket cannot confirm itself. 0 means
+     * windows must not overlap at all.
+     */
+    monitorMaxOverlapFraction: number;
   };
   severity: {
     critical: { crashes: number; affectedShare: number; sustainedShare: number };
@@ -270,7 +278,11 @@ export const DEFAULT_DETECTOR_CONFIG: DetectorConfig = {
     crash: { minCrashes: 2 },
     newFingerprint: { minEvents: 5, minShare: 0.2 },
   },
-  confirmation: { requireForLowSeverity: true, monitorConsecutiveTicks: 2 },
+  confirmation: {
+    requireForLowSeverity: true,
+    monitorConsecutiveTicks: 2,
+    monitorMaxOverlapFraction: 0.1,
+  },
   severity: {
     critical: { crashes: 3, affectedShare: 0.25, sustainedShare: 0.1 },
     high: {
@@ -372,5 +384,10 @@ export function validateDetectorConfig(cfg: DetectorConfig): string[] {
     problems.push('stats.dispersion.fallback must be >= 1');
   }
   positive('guards.crash.minCrashes', cfg.guards.crash.minCrashes);
+  const overlap = cfg.confirmation.monitorMaxOverlapFraction;
+  if (!(overlap >= 0 && overlap < 1)) {
+    problems.push(`confirmation.monitorMaxOverlapFraction must be in [0, 1), got ${overlap}`);
+  }
+  problems.push(...validatePathMapping(cfg.parser.pathMapping));
   return problems;
 }

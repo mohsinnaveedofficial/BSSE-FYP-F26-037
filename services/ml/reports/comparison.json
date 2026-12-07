@@ -1,0 +1,4076 @@
+{
+  "dataset_content_sha256": "ac9c6b0839c167363426611c97bb51daeb268285ff1a91271cccc407517ff187",
+  "dataset_version": "1.2.0",
+  "indicative_only": true,
+  "metrics_status": "indicative only",
+  "no_code_threshold": 0.5,
+  "rankers": [
+    {
+      "implemented": true,
+      "label": "Baseline A: latest commit",
+      "name": "baseline_a_latest"
+    },
+    {
+      "implemented": true,
+      "label": "Baseline B: file overlap only",
+      "name": "baseline_b_file_overlap"
+    },
+    {
+      "implemented": false,
+      "label": "Baseline C: LLM only (stub, not implemented)",
+      "name": "baseline_c_llm_only"
+    },
+    {
+      "implemented": true,
+      "label": "Heuristic (hand-set weights)",
+      "name": "heuristic"
+    },
+    {
+      "implemented": true,
+      "label": "Heuristic + message keywords (reference, leaky on old runs)",
+      "name": "heuristic_msg_keywords"
+    },
+    {
+      "implemented": true,
+      "label": "Existing backend ranker (port, reference)",
+      "name": "existing_naive"
+    }
+  ],
+  "real": {
+    "all_real": {
+      "difficulty=easy": {
+        "examples": 3,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "difficulty=hard": {
+        "examples": 3,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.25,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.3333,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.3333
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.3333,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.3333
+          },
+          "heuristic": {
+            "mrr": 0.5556,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.3333,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "difficulty=medium": {
+        "examples": 3,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 0.3333,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 0.3333,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 0.3333,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 0.6667,
+              "correct_no_code": 1,
+              "n": 3,
+              "predicted_no_code": 1,
+              "true_no_code": 2
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 0.6667,
+              "correct_no_code": 1,
+              "n": 3,
+              "predicted_no_code": 1,
+              "true_no_code": 2
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=infrastructure": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": null,
+            "n": 0,
+            "no_code": {
+              "accuracy": 0.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": null,
+            "top3": null
+          },
+          "baseline_b_file_overlap": {
+            "mrr": null,
+            "n": 0,
+            "no_code": {
+              "accuracy": 0.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": null,
+            "top3": null
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": null,
+            "n": 0,
+            "no_code": {
+              "accuracy": 0.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": null,
+            "top3": null
+          },
+          "heuristic": {
+            "mrr": null,
+            "n": 0,
+            "no_code": {
+              "accuracy": 0.5,
+              "correct_no_code": 1,
+              "n": 2,
+              "predicted_no_code": 1,
+              "true_no_code": 2
+            },
+            "top1": null,
+            "top3": null
+          },
+          "heuristic_msg_keywords": {
+            "mrr": null,
+            "n": 0,
+            "no_code": {
+              "accuracy": 0.5,
+              "correct_no_code": 1,
+              "n": 2,
+              "predicted_no_code": 1,
+              "true_no_code": 2
+            },
+            "top1": null,
+            "top3": null
+          }
+        }
+      },
+      "fault_type=latency_regression": {
+        "examples": 1,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 1,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 1,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 1,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 1,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 1,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 1,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=null_deref": {
+        "examples": 6,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.625,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 0.5
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.6667,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 0.6667
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.6667,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 0.6667
+          },
+          "heuristic": {
+            "mrr": 0.7778,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.6667,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "multi_suspect": {
+        "examples": 3,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.25,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.3333,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.3333
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.3333,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.3333
+          },
+          "heuristic": {
+            "mrr": 0.5556,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.3333,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 3,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 3,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "near_miss": {
+        "examples": 6,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.625,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 0.5
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.6667,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 0.6667
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.6667,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 0.6667
+          },
+          "heuristic": {
+            "mrr": 0.7778,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.6667,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 6,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 6,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "overall": {
+        "examples": 9,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.6786,
+            "n": 7,
+            "no_code": {
+              "accuracy": 0.7778,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": 0.5714,
+            "top3": 0.5714
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.7143,
+            "n": 7,
+            "no_code": {
+              "accuracy": 0.7778,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": 0.5714,
+            "top3": 0.7143
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.7143,
+            "n": 7,
+            "no_code": {
+              "accuracy": 0.7778,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 2
+            },
+            "top1": 0.5714,
+            "top3": 0.7143
+          },
+          "heuristic": {
+            "mrr": 0.8095,
+            "n": 7,
+            "no_code": {
+              "accuracy": 0.8889,
+              "correct_no_code": 1,
+              "n": 9,
+              "predicted_no_code": 1,
+              "true_no_code": 2
+            },
+            "top1": 0.7143,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 7,
+            "no_code": {
+              "accuracy": 0.8889,
+              "correct_no_code": 1,
+              "n": 9,
+              "predicted_no_code": 1,
+              "true_no_code": 2
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      }
+    },
+    "held_out_split": {
+      "examples": 0,
+      "metrics": null,
+      "note": "no real held-out example exists; no held-out evaluation is possible",
+      "status": "indicative only"
+    },
+    "per_example": [
+      {
+        "candidates": 1,
+        "culprit": "60f3861709ab3a57102facb5f036431fb1421934",
+        "difficulty": "easy",
+        "example_id": "20261130T075124Z/nest-null-deref-orders",
+        "fault_type": "null_deref",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.2,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.2,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 1,
+        "scenario_id": "nest-null-deref-orders",
+        "scenario_type": "plain_fault",
+        "split": "train"
+      },
+      {
+        "candidates": 4,
+        "culprit": "60f3861709ab3a57102facb5f036431fb1421934",
+        "difficulty": "easy",
+        "example_id": "20261130T082421Z/nest-null-deref-orders",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.2,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.2,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 1,
+        "scenario_id": "nest-null-deref-orders",
+        "scenario_type": "plain_fault",
+        "split": "train"
+      },
+      {
+        "candidates": 3,
+        "culprit": "none",
+        "difficulty": "medium",
+        "example_id": "20261130T103456782Z-nest-infra-bad-env/nest-infra-bad-env",
+        "fault_type": "infrastructure",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-infra-bad-env",
+        "scenario_type": "infrastructure",
+        "split": "train"
+      },
+      {
+        "candidates": 7,
+        "culprit": "23eaff96c342b747cf02b1e01052b3cd5b249b74",
+        "difficulty": "hard",
+        "example_id": "20261130T103822808Z-nest-multi-suspect-null-deref/nest-multi-suspect-null-deref",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 3,
+            "no_code_score": 0.2,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.2,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 4,
+        "scenario_id": "nest-multi-suspect-null-deref",
+        "scenario_type": "multi_suspect",
+        "split": "train"
+      },
+      {
+        "candidates": 4,
+        "culprit": "04c3ae47c8f9c9d952ad50e443b9231f61a77ca2",
+        "difficulty": "medium",
+        "example_id": "20261203T081418576081Z/nest-latency-regression-orders",
+        "fault_type": "latency_regression",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 1,
+        "scenario_id": "nest-latency-regression-orders",
+        "scenario_type": "plain_fault",
+        "split": "train"
+      },
+      {
+        "candidates": 3,
+        "culprit": "none",
+        "difficulty": "medium",
+        "example_id": "20261203T082003336795Z/nest-infra-bad-env",
+        "fault_type": "infrastructure",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": null,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": null,
+            "no_code_score": 1.0,
+            "predicts_no_code": true
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": null,
+            "no_code_score": 1.0,
+            "predicts_no_code": true
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-infra-bad-env",
+        "scenario_type": "infrastructure",
+        "split": "train"
+      },
+      {
+        "candidates": 7,
+        "culprit": "90c4163178577db4bf7c08915eb1336224a0b7ef",
+        "difficulty": "hard",
+        "example_id": "20261203T082526866635Z/nest-multi-suspect-null-deref",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 3,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 4,
+        "scenario_id": "nest-multi-suspect-null-deref",
+        "scenario_type": "multi_suspect",
+        "split": "train"
+      },
+      {
+        "candidates": 4,
+        "culprit": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+        "difficulty": "easy",
+        "example_id": "20261203T105942761638Z/nest-null-deref-orders",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 1,
+        "scenario_id": "nest-null-deref-orders",
+        "scenario_type": "plain_fault",
+        "split": "train"
+      },
+      {
+        "candidates": 7,
+        "culprit": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b",
+        "difficulty": "hard",
+        "example_id": "20261203T110431960035Z/nest-multi-suspect-null-deref",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 2,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 2,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": 4,
+        "scenario_id": "nest-multi-suspect-null-deref",
+        "scenario_type": "multi_suspect",
+        "split": "train"
+      }
+    ],
+    "spotlight": [
+      {
+        "culprit": "23eaff96c342b747cf02b1e01052b3cd5b249b74",
+        "example_id": "20261130T103822808Z-nest-multi-suspect-null-deref/nest-multi-suspect-null-deref",
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "newest commit in the release"
+                ],
+                "score": 1.0,
+                "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "2nd newest commit in the release"
+                ],
+                "score": 0.5,
+                "sha": "c28bf67256559d804fc0e80791ed61411d57710e"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "3rd newest commit in the release"
+                ],
+                "score": 0.333333,
+                "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "4th newest commit in the release"
+                ],
+                "score": 0.25,
+                "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "5th newest commit in the release"
+                ],
+                "score": 0.2,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "6th newest commit in the release"
+                ],
+                "score": 0.166667,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "7th newest commit in the release"
+                ],
+                "score": 0.142857,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              }
+            ]
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "c28bf67256559d804fc0e80791ed61411d57710e"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              }
+            ]
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "Latest commit in release (fallback candidate)"
+                ],
+                "score": 30.0,
+                "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 25.0,
+                "sha": "c28bf67256559d804fc0e80791ed61411d57710e"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 20.0,
+                "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 15.0,
+                "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              }
+            ]
+          },
+          "heuristic": {
+            "culprit_rank": 3,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "2nd newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.326923,
+                "sha": "c28bf67256559d804fc0e80791ed61411d57710e"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "3rd newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.276923,
+                "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "changes application source code",
+                  "4th newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.226923,
+                "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "6th newest commit",
+                  "8% of the lines changed in the release"
+                ],
+                "score": 1.088462,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "8% of the lines changed in the release"
+                ],
+                "score": 1.038462,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "newest commit in the release",
+                  "15% of the lines changed in the release"
+                ],
+                "score": -1.623077,
+                "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "23% of the lines changed in the release",
+                  "5th newest commit"
+                ],
+                "score": -1.784615,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              }
+            ]
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "order": [
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "changes application source code",
+                  "4th newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.226923,
+                "sha": "23eaff96c342b747cf02b1e01052b3cd5b249b74"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "2nd newest commit"
+                ],
+                "score": 0.826923,
+                "sha": "c28bf67256559d804fc0e80791ed61411d57710e"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "3rd newest commit"
+                ],
+                "score": 0.776923,
+                "sha": "d9e3ed0485923811fa1642ea5ebedbd305209c6f"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "6th newest commit"
+                ],
+                "score": 0.588462,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "8% of the lines changed in the release"
+                ],
+                "score": 0.538462,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "23% of the lines changed in the release",
+                  "5th newest commit"
+                ],
+                "score": -1.784615,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "message says 'housekeeping' (lowers suspicion)",
+                  "newest commit in the release"
+                ],
+                "score": -2.323077,
+                "sha": "521cf527c1381e960cfcf63d3cb50f2240fa0b34"
+              }
+            ]
+          }
+        },
+        "saved_existing_ranker_rank": 4
+      },
+      {
+        "culprit": "90c4163178577db4bf7c08915eb1336224a0b7ef",
+        "example_id": "20261203T082526866635Z/nest-multi-suspect-null-deref",
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "newest commit in the release"
+                ],
+                "score": 1.0,
+                "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "2nd newest commit in the release"
+                ],
+                "score": 0.5,
+                "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "3rd newest commit in the release"
+                ],
+                "score": 0.333333,
+                "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "4th newest commit in the release"
+                ],
+                "score": 0.25,
+                "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "5th newest commit in the release"
+                ],
+                "score": 0.2,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "6th newest commit in the release"
+                ],
+                "score": 0.166667,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "7th newest commit in the release"
+                ],
+                "score": 0.142857,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              }
+            ]
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "no stack frames in the incident, so no file evidence"
+                ],
+                "score": 0.0,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              }
+            ]
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "Latest commit in release (fallback candidate)"
+                ],
+                "score": 30.0,
+                "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 25.0,
+                "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 20.0,
+                "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 15.0,
+                "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              }
+            ]
+          },
+          "heuristic": {
+            "culprit_rank": 3,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "2nd newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.326923,
+                "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "3rd newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.276923,
+                "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "changes application source code",
+                  "4th newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.226923,
+                "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "6th newest commit",
+                  "8% of the lines changed in the release"
+                ],
+                "score": 1.088462,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "8% of the lines changed in the release"
+                ],
+                "score": 1.038462,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "newest commit in the release",
+                  "15% of the lines changed in the release"
+                ],
+                "score": -1.623077,
+                "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "23% of the lines changed in the release",
+                  "5th newest commit"
+                ],
+                "score": -1.784615,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              }
+            ]
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "order": [
+              {
+                "is_culprit": true,
+                "message": "feat(orders): include order notes in detail response",
+                "reasons": [
+                  "changes application source code",
+                  "4th newest commit",
+                  "15% of the lines changed in the release"
+                ],
+                "score": 1.226923,
+                "sha": "90c4163178577db4bf7c08915eb1336224a0b7ef"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/users/users.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "2nd newest commit"
+                ],
+                "score": 0.826923,
+                "sha": "3a2fe559719e2c7ac709412ebedbc31c54023743"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor: clarify comments in src/orders/orders.controller.ts",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "3rd newest commit"
+                ],
+                "score": 0.776923,
+                "sha": "c1b1e0887ec345696fe4a100a955ffc003c8296d"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(users): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "6th newest commit"
+                ],
+                "score": 0.588462,
+                "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1"
+              },
+              {
+                "is_culprit": false,
+                "message": "refactor(orders): minor formatting comment",
+                "reasons": [
+                  "changes application source code",
+                  "message says 'refactor' (lowers suspicion)",
+                  "8% of the lines changed in the release"
+                ],
+                "score": 0.538462,
+                "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: tag release baseline v1.1.0",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "23% of the lines changed in the release",
+                  "5th newest commit"
+                ],
+                "score": -1.784615,
+                "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce"
+              },
+              {
+                "is_culprit": false,
+                "message": "chore: release housekeeping 3",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "message says 'housekeeping' (lowers suspicion)",
+                  "newest commit in the release"
+                ],
+                "score": -2.323077,
+                "sha": "4481a334eefd986f1f6d4d5694d49681747b1b21"
+              }
+            ]
+          }
+        },
+        "saved_existing_ranker_rank": 4
+      },
+      {
+        "culprit": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b",
+        "example_id": "20261203T110431960035Z/nest-multi-suspect-null-deref",
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "perf(changelog): small change in changelog (#7277)",
+                "reasons": [
+                  "newest commit in the release"
+                ],
+                "score": 1.0,
+                "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(users): revise users behaviour (#7922)",
+                "reasons": [
+                  "2nd newest commit in the release"
+                ],
+                "score": 0.5,
+                "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(orders): follow-up for orders (#8307)",
+                "reasons": [
+                  "3rd newest commit in the release"
+                ],
+                "score": 0.333333,
+                "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): follow-up for orders (#4447)",
+                "reasons": [
+                  "4th newest commit in the release"
+                ],
+                "score": 0.25,
+                "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b"
+              },
+              {
+                "is_culprit": false,
+                "message": "feat(changelog): revise changelog behaviour (#9052)",
+                "reasons": [
+                  "5th newest commit in the release"
+                ],
+                "score": 0.2,
+                "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(users): small change in users (#9779)",
+                "reasons": [
+                  "6th newest commit in the release"
+                ],
+                "score": 0.166667,
+                "sha": "5543f2741a75086188425e407fe47c8fa7114d04"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(orders): align orders with release plan (#1488)",
+                "reasons": [
+                  "7th newest commit in the release"
+                ],
+                "score": 0.142857,
+                "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c"
+              }
+            ]
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 2,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "perf(orders): follow-up for orders (#8307)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames"
+                ],
+                "score": 0.777273,
+                "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): follow-up for orders (#4447)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames"
+                ],
+                "score": 0.777273,
+                "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(orders): align orders with release plan (#1488)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames"
+                ],
+                "score": 0.777273,
+                "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(users): revise users behaviour (#7922)",
+                "reasons": [
+                  "changes src/users/users.controller.ts, named in the stack frames"
+                ],
+                "score": 0.172727,
+                "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(users): small change in users (#9779)",
+                "reasons": [
+                  "changes src/users/users.controller.ts, named in the stack frames"
+                ],
+                "score": 0.172727,
+                "sha": "5543f2741a75086188425e407fe47c8fa7114d04"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(changelog): small change in changelog (#7277)",
+                "reasons": [
+                  "changes no file named in the stack frames"
+                ],
+                "score": 0.0,
+                "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d"
+              },
+              {
+                "is_culprit": false,
+                "message": "feat(changelog): revise changelog behaviour (#9052)",
+                "reasons": [
+                  "changes no file named in the stack frames"
+                ],
+                "score": 0.0,
+                "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936"
+              }
+            ]
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 2,
+            "order": [
+              {
+                "is_culprit": false,
+                "message": "perf(orders): follow-up for orders (#8307)",
+                "reasons": [
+                  "Modified file src/orders/orders.controller.ts matching error frame",
+                  "Modified file src/orders/orders.controller.ts matching error frame"
+                ],
+                "score": 100.0,
+                "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c"
+              },
+              {
+                "is_culprit": true,
+                "message": "feat(orders): follow-up for orders (#4447)",
+                "reasons": [
+                  "Modified file src/orders/orders.controller.ts matching error frame",
+                  "Modified file src/orders/orders.controller.ts matching error frame"
+                ],
+                "score": 100.0,
+                "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(orders): align orders with release plan (#1488)",
+                "reasons": [
+                  "Modified file src/orders/orders.controller.ts matching error frame",
+                  "Modified file src/orders/orders.controller.ts matching error frame"
+                ],
+                "score": 100.0,
+                "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(users): revise users behaviour (#7922)",
+                "reasons": [
+                  "Modified file src/users/users.controller.ts matching error frame"
+                ],
+                "score": 50.0,
+                "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(users): small change in users (#9779)",
+                "reasons": [
+                  "Modified file src/users/users.controller.ts matching error frame"
+                ],
+                "score": 50.0,
+                "sha": "5543f2741a75086188425e407fe47c8fa7114d04"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(changelog): small change in changelog (#7277)",
+                "reasons": [
+                  "Latest commit in release (fallback candidate)"
+                ],
+                "score": 30.0,
+                "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d"
+              },
+              {
+                "is_culprit": false,
+                "message": "feat(changelog): revise changelog behaviour (#9052)",
+                "reasons": [
+                  "Commit in release without direct stack-trace match"
+                ],
+                "score": 10.0,
+                "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936"
+              }
+            ]
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "order": [
+              {
+                "is_culprit": true,
+                "message": "feat(orders): follow-up for orders (#4447)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames",
+                  "changes the function that contains the failing line",
+                  "changes application source code"
+                ],
+                "score": 6.135665,
+                "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(orders): follow-up for orders (#8307)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames",
+                  "changes application source code",
+                  "changes code 13 line(s) from the failing line"
+                ],
+                "score": 4.025409,
+                "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(orders): align orders with release plan (#1488)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames",
+                  "changes application source code",
+                  "changes code 12 line(s) from the failing line"
+                ],
+                "score": 3.811457,
+                "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(users): revise users behaviour (#7922)",
+                "reasons": [
+                  "changes application source code",
+                  "changes src/users/users.controller.ts, named in the stack frames",
+                  "2nd newest commit"
+                ],
+                "score": 1.845104,
+                "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(users): small change in users (#9779)",
+                "reasons": [
+                  "changes application source code",
+                  "changes src/users/users.controller.ts, named in the stack frames",
+                  "6th newest commit"
+                ],
+                "score": 1.606643,
+                "sha": "5543f2741a75086188425e407fe47c8fa7114d04"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(changelog): small change in changelog (#7277)",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "newest commit in the release",
+                  "15% of the lines changed in the release"
+                ],
+                "score": -1.623077,
+                "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d"
+              },
+              {
+                "is_culprit": false,
+                "message": "feat(changelog): revise changelog behaviour (#9052)",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "23% of the lines changed in the release",
+                  "5th newest commit"
+                ],
+                "score": -1.784615,
+                "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936"
+              }
+            ]
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "order": [
+              {
+                "is_culprit": true,
+                "message": "feat(orders): follow-up for orders (#4447)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames",
+                  "changes the function that contains the failing line",
+                  "changes application source code"
+                ],
+                "score": 6.135665,
+                "sha": "9902e468c3eba0510ae14d019f81a3ffb3b0ec7b"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(orders): follow-up for orders (#8307)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames",
+                  "changes application source code",
+                  "changes code 13 line(s) from the failing line"
+                ],
+                "score": 4.025409,
+                "sha": "b7048608c89e70fb1c95e275b57fa2e5fd98fa6c"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(orders): align orders with release plan (#1488)",
+                "reasons": [
+                  "changes src/orders/orders.controller.ts, named in the stack frames",
+                  "changes application source code",
+                  "changes code 12 line(s) from the failing line"
+                ],
+                "score": 4.011457,
+                "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c"
+              },
+              {
+                "is_culprit": false,
+                "message": "fix(users): revise users behaviour (#7922)",
+                "reasons": [
+                  "changes application source code",
+                  "changes src/users/users.controller.ts, named in the stack frames",
+                  "2nd newest commit"
+                ],
+                "score": 2.045104,
+                "sha": "22a55d20f3c6dc18c511a33f65158bf604eb7009"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(users): small change in users (#9779)",
+                "reasons": [
+                  "changes application source code",
+                  "changes src/users/users.controller.ts, named in the stack frames",
+                  "6th newest commit"
+                ],
+                "score": 1.606643,
+                "sha": "5543f2741a75086188425e407fe47c8fa7114d04"
+              },
+              {
+                "is_culprit": false,
+                "message": "perf(changelog): small change in changelog (#7277)",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "newest commit in the release",
+                  "15% of the lines changed in the release"
+                ],
+                "score": -1.623077,
+                "sha": "ce48ccfc9c2a709370c95989d454475fc24e0e4d"
+              },
+              {
+                "is_culprit": false,
+                "message": "feat(changelog): revise changelog behaviour (#9052)",
+                "reasons": [
+                  "documentation-only change (lowers suspicion)",
+                  "23% of the lines changed in the release",
+                  "5th newest commit"
+                ],
+                "score": -1.784615,
+                "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936"
+              }
+            ]
+          }
+        },
+        "saved_existing_ranker_rank": 4
+      }
+    ],
+    "status": "indicative only",
+    "train_split": {
+      "examples": 9,
+      "status": "indicative only"
+    }
+  },
+  "real_distinct_scenarios": 4,
+  "real_examples": 9,
+  "synthetic": {
+    "all_synthetic": {
+      "difficulty=easy": {
+        "examples": 5,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "difficulty=hard": {
+        "examples": 7,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.7857,
+            "n": 7,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 7,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.7143,
+            "top3": 0.7143
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.8571,
+            "n": 7,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 7,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.7143,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.9286,
+            "n": 7,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 7,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8571,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 7,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 7,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 7,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 7,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "difficulty=medium": {
+        "examples": 9,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 9,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 9,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 9,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 9,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 0.9444,
+            "n": 9,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 9,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8889,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=bad_dependency_bump": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=config_env_error": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=latency_regression": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 0.75,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=memory_leak": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=migration_break": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=null_deref": {
+        "examples": 4,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.8125,
+            "n": 4,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 4,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.75,
+            "top3": 0.75
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.875,
+            "n": 4,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 4,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.75,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 4,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 4,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 4,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 4,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 4,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 4,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=silent_wrong_output": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "fault_type=unhandled_exception": {
+        "examples": 5,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.85,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8,
+            "top3": 0.8
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.9,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.9,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 5,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 5,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "multi_suspect": {
+        "examples": 2,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.25,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 0.0
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.5,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.0,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.75,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.5,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 2,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 2,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "near_miss": {
+        "examples": 11,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.8636,
+            "n": 11,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 11,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8182,
+            "top3": 0.8182
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.9091,
+            "n": 11,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 11,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.8182,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.9545,
+            "n": 11,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 11,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.9091,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 11,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 11,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 1.0,
+            "n": 11,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 11,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          }
+        }
+      },
+      "overall": {
+        "examples": 21,
+        "rankers": {
+          "baseline_a_latest": {
+            "mrr": 0.9286,
+            "n": 21,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 21,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.9048,
+            "top3": 0.9048
+          },
+          "baseline_b_file_overlap": {
+            "mrr": 0.9524,
+            "n": 21,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 21,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.9048,
+            "top3": 1.0
+          },
+          "baseline_c_llm_only": {
+            "status": "not implemented"
+          },
+          "existing_naive": {
+            "mrr": 0.9762,
+            "n": 21,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 21,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.9524,
+            "top3": 1.0
+          },
+          "heuristic": {
+            "mrr": 1.0,
+            "n": 21,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 21,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 1.0,
+            "top3": 1.0
+          },
+          "heuristic_msg_keywords": {
+            "mrr": 0.9762,
+            "n": 21,
+            "no_code": {
+              "accuracy": 1.0,
+              "correct_no_code": 0,
+              "n": 21,
+              "predicted_no_code": 0,
+              "true_no_code": 0
+            },
+            "top1": 0.9524,
+            "top3": 1.0
+          }
+        }
+      }
+    },
+    "per_example": [
+      {
+        "candidates": 4,
+        "culprit": "aa3770642e33e39e72b2edac9492011bd51695d1",
+        "difficulty": "medium",
+        "example_id": "synthetic/fastapi-bad-dep-bump",
+        "fault_type": "bad_dependency_bump",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-bad-dep-bump",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "1d4389896386a3536831a66eeac276f7926739c6",
+        "difficulty": "medium",
+        "example_id": "synthetic/fastapi-config-env-missing-secret",
+        "fault_type": "config_env_error",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-config-env-missing-secret",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "524ec227543a4ea6585866802031f7fced29441a",
+        "difficulty": "medium",
+        "example_id": "synthetic/fastapi-latency-regression-orders",
+        "fault_type": "latency_regression",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 2,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-latency-regression-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "b5e9ab2ae3902818afd9fe037b7cd179a4d07bf0",
+        "difficulty": "hard",
+        "example_id": "synthetic/fastapi-memory-leak-orders",
+        "fault_type": "memory_leak",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-memory-leak-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "8f470c4ef5bfb1a708505d29ba52fa1e3fbfc2d7",
+        "difficulty": "medium",
+        "example_id": "synthetic/fastapi-migration-break-orders",
+        "fault_type": "migration_break",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-migration-break-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 7,
+        "culprit": "4d6aadb94716a0f7b7f7778890ccddcfd625966a",
+        "difficulty": "hard",
+        "example_id": "synthetic/fastapi-multi-suspect-null-deref",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 2,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-multi-suspect-null-deref",
+        "scenario_type": "multi_suspect",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "b13a294b267d7fd72e84f8db06160e55b071cb1d",
+        "difficulty": "easy",
+        "example_id": "synthetic/fastapi-null-deref-orders",
+        "fault_type": "null_deref",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-null-deref-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "20de27c3306120d69ba960f43fad9c440b8c083a",
+        "difficulty": "medium",
+        "example_id": "synthetic/fastapi-null-deref-users",
+        "fault_type": "null_deref",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-null-deref-users",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "4a30f651c93347fc1c400cca9f0543c56e3ed061",
+        "difficulty": "hard",
+        "example_id": "synthetic/fastapi-silent-wrong-output-orders",
+        "fault_type": "silent_wrong_output",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-silent-wrong-output-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "dd75dd07b2f503503e1f40bd0f6888733681ad99",
+        "difficulty": "easy",
+        "example_id": "synthetic/fastapi-unhandled-exc-orders",
+        "fault_type": "unhandled_exception",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-unhandled-exc-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "6ae3da5a62d27c82165a876b56b1c7cc1c12f8d7",
+        "difficulty": "easy",
+        "example_id": "synthetic/fastapi-unhandled-exc-users",
+        "fault_type": "unhandled_exception",
+        "near_miss": false,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "fastapi-unhandled-exc-users",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "729312dd93568898967d0d21862220ab0de6b075",
+        "difficulty": "medium",
+        "example_id": "synthetic/nest-bad-dep-bump",
+        "fault_type": "bad_dependency_bump",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-bad-dep-bump",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "c817d29dc66619b9c66657b0ca294d9255d3d695",
+        "difficulty": "medium",
+        "example_id": "synthetic/nest-config-env-missing-secret",
+        "fault_type": "config_env_error",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-config-env-missing-secret",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "815f68645e6ad67e55884596205eccc1e6c6d5da",
+        "difficulty": "hard",
+        "example_id": "synthetic/nest-latency-regression-severe",
+        "fault_type": "latency_regression",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-latency-regression-severe",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "6e0053c2e8ccd9c60071e4dbb8806102c1d342be",
+        "difficulty": "hard",
+        "example_id": "synthetic/nest-memory-leak-orders",
+        "fault_type": "memory_leak",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-memory-leak-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "5128685877a50a8196be2bca47bfc1db4013b2cc",
+        "difficulty": "medium",
+        "example_id": "synthetic/nest-migration-break-orders",
+        "fault_type": "migration_break",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-migration-break-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 7,
+        "culprit": "8f8e87a75e2d6faff19792865ba85fd8b38fc6d8",
+        "difficulty": "hard",
+        "example_id": "synthetic/nest-multi-suspect-unhandled-exc",
+        "fault_type": "unhandled_exception",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 4,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 2,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 2,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-multi-suspect-unhandled-exc",
+        "scenario_type": "multi_suspect",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "e4a9395e26e5b6a0413ab173d91309451250f856",
+        "difficulty": "medium",
+        "example_id": "synthetic/nest-null-deref-users",
+        "fault_type": "null_deref",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-null-deref-users",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "27103830c6e2ed6c77aa91267de342a995aeb580",
+        "difficulty": "hard",
+        "example_id": "synthetic/nest-silent-wrong-output-orders",
+        "fault_type": "silent_wrong_output",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.1,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-silent-wrong-output-orders",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "867ac995b9ee5ff806599e1529d99cbaa9f9bd65",
+        "difficulty": "easy",
+        "example_id": "synthetic/nest-unhandled-exc-orders-items",
+        "fault_type": "unhandled_exception",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-unhandled-exc-orders-items",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      },
+      {
+        "candidates": 4,
+        "culprit": "f4bae2d4dc4bfaca50fbf310a85532055c2f58d7",
+        "difficulty": "easy",
+        "example_id": "synthetic/nest-unhandled-exc-orders-list",
+        "fault_type": "unhandled_exception",
+        "near_miss": true,
+        "rankers": {
+          "baseline_a_latest": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_b_file_overlap": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "baseline_c_llm_only": null,
+          "existing_naive": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          },
+          "heuristic_msg_keywords": {
+            "culprit_rank": 1,
+            "no_code_score": 0.0,
+            "predicts_no_code": false
+          }
+        },
+        "saved_existing_ranker_rank": null,
+        "scenario_id": "nest-unhandled-exc-orders-list",
+        "scenario_type": "plain_fault",
+        "split": "synthetic"
+      }
+    ],
+    "status": "synthetic: derived from fault recipes, not evidence of real-world performance; indicative only"
+  },
+  "synthetic_examples": 21
+}

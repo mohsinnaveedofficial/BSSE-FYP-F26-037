@@ -36,6 +36,25 @@ export function normalizeRepoPath(
   file: string,
   options: Pick<ParserOptions, 'buildPrefixes'> = {},
 ): string {
+  let p = stripRuntimePrefixes(file, options);
+  // Map the build dir to src so dist/orders/x.js and src/orders/x.ts line up.
+  const segs = p.split('/');
+  if (segs.length > 1 && BUILD_DIRS.has(segs[0])) {
+    segs[0] = 'src';
+    p = segs.join('/');
+  }
+  return p;
+}
+
+/**
+ * Repository-relative path with URL schemes, drive letters and container/CI
+ * roots removed, but with build directories (dist/, build/, ...) kept. The
+ * first half of {@link normalizeRepoPath}.
+ */
+export function stripRuntimePrefixes(
+  file: string,
+  options: Pick<ParserOptions, 'buildPrefixes'> = {},
+): string {
   let p = file.trim().replace(/\\/g, '/');
   if (!p) return '';
 
@@ -72,15 +91,8 @@ export function normalizeRepoPath(
       : segments.slice(-3).join('/');
   }
 
-  // Strip leading "./" segments that webpack leaves behind, then map the build
-  // dir to src so dist/orders/x.js and src/orders/x.ts line up.
-  p = p.replace(/^(\.\/)+/, '');
-  const segs = p.split('/');
-  if (segs.length > 1 && BUILD_DIRS.has(segs[0])) {
-    segs[0] = 'src';
-    p = segs.join('/');
-  }
-  return p;
+  // Strip leading "./" segments that webpack leaves behind.
+  return p.replace(/^(\.\/)+/, '');
 }
 
 /** Resolve "." and ".." segments; leading ".." that escape the root are dropped. */

@@ -1,0 +1,30 @@
+{
+  "run_id": "20261203T105942761638Z",
+  "status": "completed",
+  "started_at": "2026-12-03T10:59:44.439850+00:00",
+  "code_version": {
+    "commit": "324bd8f691a932142749a0cfb5fc8eaf7a5e372a",
+    "dirty": true,
+    "tracked_diff_sha256": "20c5047dd05613e9db92b9e8987cb362c22cae836894e5f7314bb33ead654747"
+  },
+  "dataset_version": "0.1.0",
+  "manifest_sha256": "3ce4a3dfb868ba56d4a0ad47d0d1f7803d187587762de3e5944abed0961e56c7",
+  "scenario_ids": [
+    "nest-null-deref-orders"
+  ],
+  "seed": 101,
+  "benchmark_mode": true,
+  "settings": {
+    "baseline_seconds": 60.0,
+    "detect_seconds": 60.0,
+    "wait_check_seconds": 155.0,
+    "rps": 10.0,
+    "soak_seconds": null,
+    "detector_fast_window_minutes": 1,
+    "detector_slow_window_minutes": 2,
+    "detector_step_seconds": 5,
+    "fast_check_delay_ms": "75000",
+    "slow_check_delay_ms": "135000"
+  },
+  "completed_at": "2026-12-03T11:04:23.167169+00:00"
+}

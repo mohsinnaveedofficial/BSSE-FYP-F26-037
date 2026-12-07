@@ -1,0 +1,685 @@
+{
+  "resolveFrameFile": [
+    {
+      "file": "/app/dist/orders/orders.controller.js",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/orders/orders.controller.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "src/orders/orders.controller.js",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/orders/orders.controller.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/usr/src/app/dist/users/users.controller.js",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/users/users.controller.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/users/users.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "file:///app/dist/orders/orders.controller.js",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/orders/orders.controller.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/src/orders/orders.controller.ts",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/orders/orders.controller.ts",
+        "method": "exact",
+        "confidence": 1,
+        "candidates": [
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/build/a/b.mjs",
+      "repo": [
+        "src/a/b.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/a/b.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/a/b.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/out/a/b.cjs",
+      "repo": [
+        "src/a/b.cts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/a/b.cts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/a/b.cts"
+        ]
+      }
+    },
+    {
+      "file": "/app/.next/server/app/orders/page.js",
+      "repo": [
+        "app/orders/page.tsx",
+        "README.md"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "app/orders/page.tsx",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "app/orders/page.tsx"
+        ]
+      }
+    },
+    {
+      "file": "/app/dist/bundle.js",
+      "sourceFile": "webpack://app/./src/orders/orders.controller.ts",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/orders/orders.controller.ts",
+        "method": "source-map",
+        "confidence": 1,
+        "candidates": [
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/dist/orders/orders.controller.js",
+      "sourceFile": "/elsewhere/vendor.ts",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/orders/orders.controller.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/dist/orders/orders.controller.js",
+      "repo": [
+        "services/api/src/orders/orders.controller.ts",
+        "services/web/src/app.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "services/api/src/orders/orders.controller.ts",
+        "method": "suffix",
+        "confidence": 0.85,
+        "candidates": [
+          "services/api/src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/dist/orders/orders.controller.js",
+      "repo": [
+        "src/orders/orders.controller.ts",
+        "orders/orders.controller.ts"
+      ],
+      "result": {
+        "status": "ambiguous",
+        "file": null,
+        "method": null,
+        "confidence": 0,
+        "candidates": [
+          "orders/orders.controller.ts",
+          "src/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/dist/a.js",
+      "repo": [
+        "src/a.ts",
+        "src/a.js"
+      ],
+      "result": {
+        "status": "ambiguous",
+        "file": null,
+        "method": null,
+        "confidence": 0,
+        "candidates": [
+          "src/a.js",
+          "src/a.ts"
+        ]
+      }
+    },
+    {
+      "file": "/srv/x/orders/orders.controller.js",
+      "repo": [
+        "a/orders/orders.controller.ts",
+        "b/orders/orders.controller.ts"
+      ],
+      "result": {
+        "status": "ambiguous",
+        "file": null,
+        "method": null,
+        "confidence": 0,
+        "candidates": [
+          "a/orders/orders.controller.ts",
+          "b/orders/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "orders.controller.js",
+      "repo": [
+        "a/orders.controller.ts",
+        "b/orders.controller.ts"
+      ],
+      "result": {
+        "status": "ambiguous",
+        "file": null,
+        "method": null,
+        "confidence": 0,
+        "candidates": [
+          "a/orders.controller.ts",
+          "b/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "orders.controller.js",
+      "repo": [
+        "x/orders.controller.ts"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "x/orders.controller.ts",
+        "method": "basename",
+        "confidence": 0.6,
+        "candidates": [
+          "x/orders.controller.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/dist/zzz.js",
+      "repo": [
+        "package.json",
+        "src/main.ts",
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "result": {
+        "status": "unmatched",
+        "file": null,
+        "method": null,
+        "confidence": 0,
+        "candidates": []
+      }
+    },
+    {
+      "file": "/app/app/routes/orders.py",
+      "repo": [
+        "app/routes/orders.py",
+        "app/routes/users.py",
+        "requirements.txt"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "app/routes/orders.py",
+        "method": "exact",
+        "confidence": 1,
+        "candidates": [
+          "app/routes/orders.py"
+        ]
+      }
+    },
+    {
+      "file": "/usr/local/lib/python3.12/site-packages/myapp/routes/orders.py",
+      "repo": [
+        "src/myapp/routes/orders.py"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/myapp/routes/orders.py",
+        "method": "python-package",
+        "confidence": 0.95,
+        "candidates": [
+          "src/myapp/routes/orders.py"
+        ]
+      }
+    },
+    {
+      "file": "/app/.venv/lib/python3.11/site-packages/myapp/routes/orders.py",
+      "repo": [
+        "src/myapp/routes/orders.py"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/myapp/routes/orders.py",
+        "method": "python-package",
+        "confidence": 0.95,
+        "candidates": [
+          "src/myapp/routes/orders.py"
+        ]
+      }
+    },
+    {
+      "file": "/opt/venv/lib/python3.12/site-packages/myapp/routes/__pycache__/orders.cpython-312.pyc",
+      "repo": [
+        "src/myapp/routes/orders.py"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/myapp/routes/orders.py",
+        "method": "python-package",
+        "confidence": 0.95,
+        "candidates": [
+          "src/myapp/routes/orders.py"
+        ]
+      }
+    },
+    {
+      "file": "C:\\venvs\\svc\\Lib\\site-packages\\myapp\\routes\\orders.py",
+      "repo": [
+        "src/myapp/routes/orders.py"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "src/myapp/routes/orders.py",
+        "method": "python-package",
+        "confidence": 0.95,
+        "candidates": [
+          "src/myapp/routes/orders.py"
+        ]
+      }
+    },
+    {
+      "file": "/usr/lib/python3/dist-packages/myapp/x.py",
+      "repo": [
+        "myapp/x.py",
+        "src/myapp/x.py"
+      ],
+      "result": {
+        "status": "ambiguous",
+        "file": null,
+        "method": null,
+        "confidence": 0,
+        "candidates": [
+          "myapp/x.py",
+          "src/myapp/x.py"
+        ]
+      }
+    },
+    {
+      "file": "/srv/myapp/current/compiled/a/b.js",
+      "repo": [
+        "source/a/b.ts"
+      ],
+      "mapping": {
+        "outputDirs": {
+          "compiled": [
+            "source"
+          ]
+        }
+      },
+      "buildPrefixes": [
+        "/srv/myapp/current/"
+      ],
+      "result": {
+        "status": "matched",
+        "file": "source/a/b.ts",
+        "method": "mapped",
+        "confidence": 0.95,
+        "candidates": [
+          "source/a/b.ts"
+        ]
+      }
+    },
+    {
+      "file": "/app/lib/x.js",
+      "repo": [
+        "src/x.ts"
+      ],
+      "mapping": {
+        "outputDirs": {
+          "lib": []
+        }
+      },
+      "result": {
+        "status": "matched",
+        "file": "src/x.ts",
+        "method": "basename",
+        "confidence": 0.6,
+        "candidates": [
+          "src/x.ts"
+        ]
+      }
+    }
+  ],
+  "normalizeMessage": [
+    {
+      "input": "Cannot read properties of null (reading 'notes')",
+      "output": "cannot read properties of null (reading 'notes')"
+    },
+    {
+      "input": "Order o4 at 2026-12-03T08:28:06Z took 5000ms from http://db:5432/x?y=1",
+      "output": "order :id at :ts took :num from http://db/:path"
+    },
+    {
+      "input": "User u-missing not found",
+      "output": "user u-missing not found"
+    },
+    {
+      "input": "Unhandled exception: Order missing not found",
+      "output": "unhandled exception: order missing not found"
+    },
+    {
+      "input": "connect ECONNREFUSED 10.0.0.12:5432",
+      "output": "connect econnrefused :ip"
+    },
+    {
+      "input": "request 3f9a2c1b9d failed for 550e8400-e29b-41d4-a716-446655440000",
+      "output": "request :hash failed for :uuid"
+    },
+    {
+      "input": "file /usr/src/app/dist/main.js missing, mail bob@example.com",
+      "output": "file :path missing, mail :email"
+    },
+    {
+      "input": "deadbeef cafe 0x1f 12.5mb 80%",
+      "output": "deadbeef cafe :hex :num :num"
+    }
+  ],
+  "parseLogEntry": [
+    {
+      "input": "Unhandled exception: Cannot read properties of null (reading 'notes')",
+      "message": "Unhandled exception: Cannot read properties of null (reading 'notes')",
+      "errorType": "Error",
+      "fingerprint": "d775e3c238f28967",
+      "topFrame": null
+    },
+    {
+      "input": "Unhandled exception: Order missing not found",
+      "message": "Unhandled exception: Order missing not found",
+      "errorType": "Error",
+      "fingerprint": "057a95df9502999c",
+      "topFrame": null
+    },
+    {
+      "input": "{\"level\":50,\"msg\":\"boom\",\"err\":{\"message\":\"Cannot read properties of null (reading 'notes')\",\"stack\":\"TypeError: Cannot read properties of null (reading 'notes')\\n    at OrdersController.findOne (/app/src/orders/orders.controller.ts:30:52)\\n    at /app/node_modules/@nestjs/core/router/router-execution-context.js:38:29\\n    at async Promise.all (index 0)\\n    at processTicksAndRejections (node:internal/process/task_queues:95:5)\"}}",
+      "message": "Cannot read properties of null (reading 'notes')",
+      "errorType": "TypeError",
+      "fingerprint": "6f536080d27b47d2",
+      "topFrame": {
+        "file": "src/orders/orders.controller.ts",
+        "function": "OrdersController.findOne",
+        "line": 30
+      }
+    },
+    {
+      "input": "{\"level\":50,\"msg\":\"x\",\"err\":{\"message\":\"Order cache store unavailable\",\"stack\":\"Error: Order cache store unavailable\\n    at OrdersController.list (/usr/src/app/dist/orders/orders.controller.js:21:15)\\n    at Object.<anonymous> (/usr/src/app/dist/main.js:4:1)\"}}",
+      "message": "Order cache store unavailable",
+      "errorType": "Error",
+      "fingerprint": "355d3bfc57f35fae",
+      "topFrame": {
+        "file": "src/orders/orders.controller.js",
+        "function": "OrdersController.list",
+        "line": 21
+      }
+    },
+    {
+      "input": "{\"levelname\":\"ERROR\",\"message\":\"'NoneType' object is not subscriptable\",\"exc_info\":\"Traceback (most recent call last):\\n  File \\\"/usr/local/lib/python3.12/site-packages/starlette/routing.py\\\", line 74, in app\\n    response = await func(request)\\n  File \\\"/app/app/routes/orders.py\\\", line 22, in get_order\\n    return order['metadata']['notes']\\nTypeError: 'NoneType' object is not subscriptable\"}",
+      "message": "'NoneType' object is not subscriptable",
+      "errorType": "TypeError",
+      "fingerprint": "8ac467995baed4f0",
+      "topFrame": {
+        "file": "app/routes/orders.py",
+        "function": "get_order",
+        "line": 22
+      }
+    }
+  ],
+  "frames": [
+    {
+      "input": "TypeError: Cannot read properties of null (reading 'notes')\n    at OrdersController.findOne (/app/src/orders/orders.controller.ts:30:52)\n    at /app/node_modules/@nestjs/core/router/router-execution-context.js:38:29\n    at async Promise.all (index 0)\n    at processTicksAndRejections (node:internal/process/task_queues:95:5)",
+      "frames": [
+        {
+          "file": "/app/src/orders/orders.controller.ts",
+          "function": "OrdersController.findOne",
+          "line": 30,
+          "isApp": true,
+          "isNative": false,
+          "repoPath": "src/orders/orders.controller.ts"
+        },
+        {
+          "file": "/app/node_modules/@nestjs/core/router/router-execution-context.js",
+          "function": "<anonymous>",
+          "line": 38,
+          "isApp": false,
+          "isNative": false,
+          "repoPath": "node_modules/@nestjs/core/router/router-execution-context.js"
+        },
+        {
+          "file": "",
+          "function": "Promise.all",
+          "line": null,
+          "isApp": false,
+          "isNative": true,
+          "repoPath": null
+        },
+        {
+          "file": "node:internal/process/task_queues",
+          "function": "processTicksAndRejections",
+          "line": 95,
+          "isApp": false,
+          "isNative": true,
+          "repoPath": null
+        }
+      ]
+    },
+    {
+      "input": "Error: Order cache store unavailable\n    at OrdersController.list (/usr/src/app/dist/orders/orders.controller.js:21:15)\n    at Object.<anonymous> (/usr/src/app/dist/main.js:4:1)",
+      "frames": [
+        {
+          "file": "/usr/src/app/dist/orders/orders.controller.js",
+          "function": "OrdersController.list",
+          "line": 21,
+          "isApp": true,
+          "isNative": false,
+          "repoPath": "src/orders/orders.controller.js"
+        },
+        {
+          "file": "/usr/src/app/dist/main.js",
+          "function": "Object.<anonymous>",
+          "line": 4,
+          "isApp": true,
+          "isNative": false,
+          "repoPath": "src/main.js"
+        }
+      ]
+    },
+    {
+      "input": "Traceback (most recent call last):\n  File \"/usr/local/lib/python3.12/site-packages/starlette/routing.py\", line 74, in app\n    response = await func(request)\n  File \"/app/app/routes/orders.py\", line 22, in get_order\n    return order['metadata']['notes']\nTypeError: 'NoneType' object is not subscriptable",
+      "frames": [
+        {
+          "file": "/app/app/routes/orders.py",
+          "function": "get_order",
+          "line": 22,
+          "isApp": true,
+          "isNative": false,
+          "repoPath": "app/routes/orders.py"
+        },
+        {
+          "file": "/usr/local/lib/python3.12/site-packages/starlette/routing.py",
+          "function": "app",
+          "line": 74,
+          "isApp": false,
+          "isNative": false,
+          "repoPath": "src/python3.12/site-packages/starlette/routing.py"
+        }
+      ]
+    }
+  ],
+  "matchFrameToFiles": [
+    {
+      "frame": "/app/src/orders/orders.controller.ts",
+      "files": [
+        "src/orders/orders.controller.ts",
+        "src/users/users.controller.ts"
+      ],
+      "matches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "confidence": 1,
+          "method": "exact"
+        }
+      ]
+    },
+    {
+      "frame": "/usr/src/app/dist/orders/orders.controller.js",
+      "files": [
+        "src/orders/orders.controller.ts"
+      ],
+      "matches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "confidence": 1,
+          "method": "exact"
+        }
+      ]
+    },
+    {
+      "frame": "/srv/x/orders/orders.controller.ts",
+      "files": [
+        "src/orders/orders.controller.ts",
+        "other/orders/orders.controller.ts"
+      ],
+      "matches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "confidence": 0.85,
+          "method": "suffix"
+        }
+      ]
+    },
+    {
+      "frame": "/elsewhere/deep/thing/orders.controller.ts",
+      "files": [
+        "src/orders/orders.controller.ts"
+      ],
+      "matches": [
+        {
+          "file": "src/orders/orders.controller.ts",
+          "confidence": 0.6,
+          "method": "basename"
+        }
+      ]
+    },
+    {
+      "frame": "/elsewhere/deep/thing/orders.controller.ts",
+      "files": [
+        "a/orders.controller.ts",
+        "b/orders.controller.ts"
+      ],
+      "matches": [
+        {
+          "file": "a/orders.controller.ts",
+          "confidence": 0.35,
+          "method": "basename"
+        },
+        {
+          "file": "b/orders.controller.ts",
+          "confidence": 0.35,
+          "method": "basename"
+        }
+      ]
+    },
+    {
+      "frame": "/app/app/routes/orders.py",
+      "files": [
+        "app/routes/orders.py",
+        "app/routes/users.py"
+      ],
+      "matches": [
+        {
+          "file": "app/routes/orders.py",
+          "confidence": 1,
+          "method": "exact"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+{
+  "scenario_id": "nest-null-deref-orders",
+  "app": "nest-demo",
+  "split": "train",
+  "fault_type": "null_deref",
+  "scenario_type": "plain_fault",
+  "difficulty": "easy",
+  "expected_detection": true,
+  "expected_action": "code_change",
+  "cause_hints": {
+    "verdict": "UNCERTAIN",
+    "features": {
+      "oomKills": {
+        "note": "no OOM events",
+        "detail": {
+          "post": 0,
+          "baseline": 0
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "gradualOnset": {
+        "note": "post-window series too short",
+        "detail": {},
+        "weight": 0,
+        "direction": "UNKNOWN"
+      },
+      "onsetAtDeploy": {
+        "note": "onset could not be located",
+        "detail": {},
+        "weight": 0,
+        "direction": "UNKNOWN"
+      },
+      "newFingerprint": {
+        "note": "every error fingerprint also appeared in the baseline",
+        "detail": {
+          "share": 0,
+          "newEvents": 0,
+          "totalEvents": 163
+        },
+        "weight": -0.15,
+        "direction": "NOT_CODE"
+      },
+      "crossVersionSpread": {
+        "note": "errors are concentrated in one version",
+        "detail": {
+          "versions": 1,
+          "totalEvents": 161,
+          "topVersionShare": 1,
+          "otherVersionShare": null
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "dependencyTimeouts": {
+        "note": "dependency timeouts/refusals did not increase materially",
+        "detail": {
+          "post": 0,
+          "baseline": 0,
+          "increase": 0,
+          "shareOfErrors": 0
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "hostResourceErrors": {
+        "note": "host or resource errors did not increase materially",
+        "detail": {
+          "post": 0,
+          "baseline": 0,
+          "increase": 0,
+          "shareOfErrors": 0
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      },
+      "endpointConcentration": {
+        "note": "100% of the 5xx increase is on /orders/:id",
+        "detail": {
+          "topRoute": "/orders/:id",
+          "topShare": 1,
+          "increaseTotal": 51.5876,
+          "routesWithIncrease": 1
+        },
+        "weight": 0.2,
+        "direction": "CODE"
+      },
+      "noApplicationSourceChanges": {
+        "note": "release changed application source files",
+        "detail": {
+          "sourceFiles": 1,
+          "changedFiles": 1
+        },
+        "weight": 0,
+        "direction": "NEUTRAL"
+      }
+    },
+    "codeScore": 0.05,
+    "evidenceFor": [
+      "100% of the 5xx increase is on /orders/:id"
+    ],
+    "evidenceAgainst": [
+      "every error fingerprint also appeared in the baseline"
+    ]
+  },
+  "culprit_commit_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+  "head_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+  "detected": true,
+  "incident_id": "4d6356e8-c7b5-4ba9-b586-e063060ce952",
+  "incident_release_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+  "detection_latency_s": 75.258914,
+  "suspects": [
+    {
+      "sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+      "score": 30,
+      "author": "OpsIntel Bench",
+      "reason": "Latest commit in release (fallback candidate)",
+      "message": "feat(orders): align orders with release plan (#4415)",
+      "matchedFiles": []
+    },
+    {
+      "sha": "b77bfdcd452c8ca8c6ee7a6ead9ca24149c3e936",
+      "score": 25,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "feat(changelog): revise changelog behaviour (#9052)",
+      "matchedFiles": []
+    },
+    {
+      "sha": "5543f2741a75086188425e407fe47c8fa7114d04",
+      "score": 20,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "perf(users): small change in users (#9779)",
+      "matchedFiles": []
+    },
+    {
+      "sha": "f0e2f52ad8206cf0213b6b92ba37ed33cf62a83c",
+      "score": 15,
+      "author": "OpsIntel Bench",
+      "reason": "Commit in release without direct stack-trace match",
+      "message": "fix(orders): align orders with release plan (#1488)",
+      "matchedFiles": []
+    }
+  ],
+  "fault_commits": [
+    {
+      "sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+      "message": "feat(orders): align orders with release plan (#4415)",
+      "is_culprit": true,
+      "files": [
+        "src/orders/orders.controller.ts"
+      ]
+    }
+  ],
+  "incident_checks_file": "incident_checks.json",
+  "incident_checks_count": 2,
+  "baseline_traffic": {
+    "sent": 570,
+    "ok": 528,
+    "status_4xx": 42,
+    "status_5xx": 0,
+    "conn_err": 0
+  },
+  "post_traffic": {
+    "sent": 596,
+    "ok": 487,
+    "status_4xx": 55,
+    "status_5xx": 54,
+    "conn_err": 0
+  },
+  "deploy_at": "2026-12-03T11:01:58.291086+00:00",
+  "timestamps": {
+    "scenario_started_at": "2026-12-03T10:59:49.139210+00:00",
+    "baseline_deploy_in_progress_at": "2026-12-03T11:00:28.963764+00:00",
+    "baseline_traffic_started_at": "2026-12-03T11:00:28.963775+00:00",
+    "baseline_traffic_ended_at": "2026-12-03T11:01:28.963937+00:00",
+    "fault_deploy_success_at": "2026-12-03T11:01:58.291086+00:00",
+    "post_traffic_started_at": "2026-12-03T11:01:58.350759+00:00",
+    "post_traffic_ended_at": "2026-12-03T11:02:58.351302+00:00",
+    "first_matching_incident_observed_at": "2026-12-03T11:03:19.962454+00:00",
+    "completed_at": "2026-12-03T11:04:22.801562+00:00"
+  },
+  "seeds": {
+    "baseline": 101,
+    "post_deploy": 102
+  },
+  "detection_correlation": {
+    "required_release_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355",
+    "matched_release_sha": "39d1475c16e74e353587e49e24b6a4e11dee1355"
+  },
+  "completed_at": "2026-12-03T11:04:22.801562+00:00",
+  "metadata": {
+    "code_version": {
+      "commit": "324bd8f691a932142749a0cfb5fc8eaf7a5e372a",
+      "dirty": true,
+      "tracked_diff_sha256": "20c5047dd05613e9db92b9e8987cb362c22cae836894e5f7314bb33ead654747"
+    },
+    "dataset_version": "0.1.0"
+  }
+}

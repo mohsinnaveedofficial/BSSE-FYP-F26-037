@@ -35,6 +35,26 @@ export interface DetectInput {
   newFingerprint: NewFingerprintEvidence;
   /** Signals that were significant but unconfirmed in the previous window. */
   previousPending: SignalName[];
+  /** End time (ms) of the window where previousPending first appeared (monitor mode). */
+  previousPendingSinceMs?: number | null;
+}
+
+/**
+ * Monitor mode confirmation must rest on evidence the first window did not
+ * already contain. A confirming window overlaps the first one by at most
+ * `monitorMaxOverlapFraction` of its length. Without a recorded first window
+ * (state written before this rule) nothing counts as independent yet, so the
+ * clock starts on the next tick.
+ */
+export function monitorEvidenceIsIndependent(
+  post: WindowData,
+  firstWindowEndMs: number | null | undefined,
+  cfg: DetectorConfig,
+): boolean {
+  if (firstWindowEndMs === null || firstWindowEndMs === undefined) return false;
+  const windowMs = post.endMs - post.startMs;
+  const overlapMs = Math.max(0, firstWindowEndMs - post.startMs);
+  return overlapMs <= cfg.confirmation.monitorMaxOverlapFraction * windowMs;
 }
 
 const RATE_SIGNALS: SignalName[] = ['errorLogs', 'http5xx', 'latencyTail'];
@@ -201,6 +221,7 @@ export function decide(input: DetectInput): DecisionRecord {
     previousPending: [...input.previousPending],
     confirmedBy: 'NONE',
     note: '',
+    pendingSinceMs: null,
   };
 
   let fired = false;
@@ -226,8 +247,13 @@ export function decide(input: DetectInput): DecisionRecord {
         !relaxedByNewFingerprint.has(s)
       );
     });
+    // A lone signal that is not strong fires at once only at HIGH or CRITICAL
+    // severity. Below that it needs a second signal or a second window, the same
+    // rule that already applied to LOW severity.
     const severeEnough =
-      severity !== IncidentSeverity.LOW || !cfg.confirmation.requireForLowSeverity;
+      severity === IncidentSeverity.HIGH ||
+      severity === IncidentSeverity.CRITICAL ||
+      !cfg.confirmation.requireForLowSeverity;
     const critical = severity === IncidentSeverity.CRITICAL;
     const consecutiveWanted =
       mode === 'MONITOR' ? cfg.confirmation.monitorConsecutiveTicks > 1 : false;
@@ -247,20 +273,28 @@ export function decide(input: DetectInput): DecisionRecord {
     }
 
     const consecutive = firingList.some((s) => pendingBefore.has(s));
+    const independent = monitorEvidenceIsIndependent(
+      post,
+      input.previousPendingSinceMs,
+      cfg,
+    );
     if (critical) {
       fired = true;
       path = candidatePath ?? 'IMPACT_SEVERITY';
       confirmation.note = 'CRITICAL impact: no confirmation required';
     } else if (consecutiveWanted) {
-      // Monitor mode looks many times per day; every candidate must repeat.
-      if (consecutive) {
+      // Monitor mode looks many times per day; every candidate must repeat in
+      // evidence the first window did not contain.
+      if (consecutive && independent) {
         fired = true;
         path = 'CONSECUTIVE_WINDOW';
         confirmation.confirmedBy = 'CONSECUTIVE_WINDOW';
-        confirmation.note = `confirmed by previous monitor tick (${[...pendingBefore].join(', ')})`;
+        confirmation.note = `confirmed by an independent monitor window (${[...pendingBefore].join(', ')})`;
       } else {
         confirmation.required = true;
-        confirmation.note = `monitor mode needs ${cfg.confirmation.monitorConsecutiveTicks} consecutive ticks`;
+        confirmation.note = consecutive
+          ? `waiting for evidence outside the first window (overlap above ${cfg.confirmation.monitorMaxOverlapFraction * 100}%)`
+          : `monitor mode needs ${cfg.confirmation.monitorConsecutiveTicks} consecutive ticks`;
       }
     } else if (candidatePath) {
       fired = true;
@@ -287,6 +321,14 @@ export function decide(input: DetectInput): DecisionRecord {
     // Weak first-window evidence is remembered so the next window can confirm it.
     confirmation.pending = [...new Set([...confirmation.pending, ...candidates])];
   }
+  // Keep the window where the pending evidence first appeared, so independence
+  // is measured from there and not from the latest tick.
+  const carriedPending = confirmation.pending.some((s) => pendingBefore.has(s));
+  confirmation.pendingSinceMs = confirmation.pending.length
+    ? carriedPending && input.previousPendingSinceMs != null
+      ? input.previousPendingSinceMs
+      : post.endMs
+    : null;
 
   const nearMisses: DecisionRecord['nearMisses'] = [];
   for (const r of results) {

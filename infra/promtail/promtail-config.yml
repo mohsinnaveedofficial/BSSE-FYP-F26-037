@@ -35,17 +35,17 @@ scrape_configs:
         target_label: stream
 
     pipeline_stages:
-      # Parse JSON log lines emitted by pino
+      # Parse JSON log lines (pino / structured Python logging) to read labels.
       - json:
           expressions:
             level: level
-            message: message
             version: version
-            gitSha: gitSha
-            route: route
-            statusCode: statusCode
+      # Only low-cardinality fields become labels. Everything else stays in
+      # the stored line.
       - labels:
           level:
           version:
-      - output:
-          source: message
+      # There is deliberately no `output` stage: the stored line is the full
+      # JSON record, so err.stack / err.message, route and statusCode reach
+      # Loki and the backend parser can extract stack frames. An
+      # `output: source: message` stage here would drop the stack.
