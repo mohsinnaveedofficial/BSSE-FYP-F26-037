@@ -46,7 +46,13 @@ LOKI_URL = os.getenv("BENCH_LOKI_URL", "http://localhost:3100")
 PROMETHEUS_URL = os.getenv("BENCH_PROMETHEUS_URL", "http://localhost:9090")
 WEBHOOK_SECRET = os.getenv("BENCH_WEBHOOK_SECRET", "opsintel_bench_webhook_secret")
 COMPOSE_ENV: Dict[str, str] = {}
+# Image ID of the backend container this run uses; recorded in every result.
+BACKEND_IMAGE_ID: Optional[str] = None
 ACTIVE_LOG_PATH: Optional[Path] = None
+
+
+class StaleBackendError(RuntimeError):
+    """The running backend is not the image the batch built. Not retried; the batch stops."""
 
 
 def _log(message: str) -> None:
@@ -74,6 +80,15 @@ class _Tee:
         return self.stream.isatty()
 
 
+# Paths that define the code under test. Benchmark output and work copies are
+# excluded, so writing results does not make the code look dirty.
+CODE_PATHSPEC = [
+    ".",
+    ":(exclude)bench/results",
+    ":(exclude)bench/.work",
+]
+
+
 def _git_metadata() -> Dict[str, Any]:
     def git(*args: str) -> str:
         result = subprocess.run(
@@ -86,12 +101,12 @@ def _git_metadata() -> Dict[str, Any]:
         return result.stdout.strip() if result.returncode == 0 else "unknown"
 
     diff = subprocess.run(
-        ["git", "diff", "--binary", "HEAD"],
+        ["git", "diff", "--binary", "HEAD", "--", *CODE_PATHSPEC],
         cwd=str(REPO_ROOT),
         capture_output=True,
         check=False,
     )
-    status = git("status", "--porcelain")
+    status = git("status", "--porcelain", "--", *CODE_PATHSPEC)
     return {
         "commit": git("rev-parse", "HEAD"),
         "dirty": bool(status),
@@ -262,6 +277,51 @@ def _wait_http(url: str, timeout_s: float = 90.0) -> None:
             last_err = exc
         time.sleep(2.0)
     raise RuntimeError(f"Timed out waiting for {url}: {last_err}")
+
+
+def _verify_backend_image() -> str:
+    """Return the image ID of the running backend container.
+
+    If BENCH_EXPECT_BACKEND_IMAGE is set (the batch sets it after building the
+    backend), refuse to continue when the container runs any other image: that
+    container would be testing older code.
+    """
+    cid = _compose(["ps", "-q", "backend"]).stdout.strip()
+    if not cid:
+        raise RuntimeError("backend container is not running")
+    inspected = subprocess.run(
+        ["docker", "inspect", "-f", "{{.Image}}", cid],
+        capture_output=True, text=True, check=True,
+    )
+    image_id = inspected.stdout.strip()
+    expected = os.getenv("BENCH_EXPECT_BACKEND_IMAGE", "").strip()
+    if expected and not image_id.startswith(expected):
+        raise StaleBackendError(
+            f"backend container runs image {image_id[:19]}, but the batch built {expected}; refusing to test stale code"
+        )
+    return image_id
+
+
+def _wait_for_flowing(app_url: str, timeout_s: float = 60.0) -> datetime.datetime:
+    """Return once the app answers three health probes in a row (traffic can flow)."""
+    deadline = time.monotonic() + timeout_s
+    streak = 0
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"{app_url}/health", timeout=3.0) as resp:
+                streak = streak + 1 if resp.status == 200 else 0
+        except Exception:
+            streak = 0
+        if streak >= 3:
+            return datetime.datetime.now(datetime.timezone.utc)
+        time.sleep(1.0)
+    raise RuntimeError(f"app at {app_url} did not answer three health probes within {timeout_s:.0f}s")
+
+
+def _require_traffic(stats: Dict[str, Any], label: str) -> None:
+    """A window with requests sent but none answered is a failed run, not a result."""
+    if int(stats.get("sent", 0)) > 0 and int(stats.get("ok", 0)) == 0:
+        raise RuntimeError(f"{label} traffic not flowing: 0 of {stats['sent']} requests answered")
 
 
 def _psql(sql: str) -> str:
@@ -516,10 +576,12 @@ def run_scenario(
 
     baseline_seed = seed
     post_seed = seed + 1
+    traffic_flowing_at = _wait_for_flowing(app_url)
     baseline_traffic_started = datetime.datetime.now(datetime.timezone.utc)
     baseline_traffic = run_traffic(app_url, rps=rps, duration_s=baseline_s, seed=baseline_seed)
     baseline_traffic_ended = datetime.datetime.now(datetime.timezone.utc)
     print(f"  Baseline traffic: {baseline_traffic}")
+    _require_traffic(baseline_traffic, "baseline")
 
     # 2. Deploy fault / decoy / infra change
     culprit_sha: Optional[str] = None
@@ -658,6 +720,7 @@ def run_scenario(
         "timestamps": {
             "scenario_started_at": started_at.isoformat(),
             "baseline_deploy_in_progress_at": baseline_deploy_at.isoformat(),
+            "traffic_flowing_at": traffic_flowing_at.isoformat(),
             "baseline_traffic_started_at": baseline_traffic_started.isoformat(),
             "baseline_traffic_ended_at": baseline_traffic_ended.isoformat(),
             "fault_deploy_success_at": deploy_dt.isoformat(),
@@ -678,6 +741,7 @@ def run_scenario(
     result["metadata"] = {
         "code_version": code_version,
         "dataset_version": dataset_version,
+        "backend_image": BACKEND_IMAGE_ID,
     }
     _write_json(scenario_dir / "result.json", result)
     _write_json(scenario_dir / "run_metadata.json", {
@@ -789,7 +853,7 @@ def _run_clean_soak(
 
 
 def main() -> int:
-    global ACTIVE_LOG_PATH, COMPOSE_ENV
+    global ACTIVE_LOG_PATH, COMPOSE_ENV, BACKEND_IMAGE_ID
 
     parser = argparse.ArgumentParser(description="Run OpsIntel-Bench scenarios or a clean soak")
     selection = parser.add_mutually_exclusive_group(required=True)
@@ -882,6 +946,8 @@ def main() -> int:
         print(f"Starting OpsIntel-Bench core stack (backend={BACKEND_URL})...")
         _compose(["up", "-d", "postgres", "redis", "loki", "promtail", "prometheus", "backend"])
         _wait_http(f"{BACKEND_URL}/", timeout_s=120.0)
+        BACKEND_IMAGE_ID = _verify_backend_image()
+        print(f"Backend container image: {BACKEND_IMAGE_ID}")
         _wait_http(f"{LOKI_URL}/ready", timeout_s=60.0)
         _wait_http(f"{PROMETHEUS_URL}/-/ready", timeout_s=60.0)
         token, project_ids = _ensure_bench_auth_and_projects(manifest)

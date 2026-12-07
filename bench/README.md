@@ -20,10 +20,12 @@ bench/
     validate_manifest.py   # Manifest schema & semantic validator
     traffic_gen.py         # Seeded synthetic traffic generator
     run_bench.py           # End-to-end Docker + webhook + telemetry runner
+    run_batch.py           # Unattended batch runner: resume, summary, gate, dry run
     eval_results.py        # Detection metrics + Stage 2 attribution stubs
     baseline.py            # Pass/Fail check against starting targets
   tests/
     test_bench.py          # Unit tests for manifest, history, injector, eval
+    test_batch.py          # Unit tests for batch selection, resume, report (no Docker)
   docker-compose.bench.yml # Isolated Postgres, Redis, Loki, Promtail, Prometheus, Backend, Apps
   manifest.schema.json     # JSON Schema for manifest.json
   manifest.json            # 32 benchmark scenarios (21 faults, 5 decoys, 3 multi-suspect, 3 infra)
@@ -171,6 +173,104 @@ for the default). Normal mode waits up to 930 seconds for the 15-minute slow
 check, so the same soak takes at least about 30 minutes plus startup. The
 command writes a `soak_result.json` with the false-alarm count; this command
 has not been run as part of the bounded scenario pass.
+
+## Unattended Batch Runs
+
+`bench/scripts/run_batch.py` runs many scenarios in one command. Each scenario
+is a separate `run_bench.py --scenario <id> --benchmark-mode` process, so no
+state carries from one scenario to the next.
+
+```bash
+# List what would run and the estimated time. Starts nothing.
+python bench/scripts/run_batch.py --dry-run
+
+# Run everything, then print the summary table and baseline gate
+python bench/scripts/run_batch.py
+
+# Filters (they combine; manifest order is kept)
+python bench/scripts/run_batch.py --tag smoke
+python bench/scripts/run_batch.py --app fastapi-demo --limit 5
+python bench/scripts/run_batch.py --ids nest-decoy-docs,nest-null-deref-orders
+
+# Continue an interrupted batch from results/batch_state.json
+python bench/scripts/run_batch.py --resume
+
+# Skip the backend image rebuild when it was just built
+python bench/scripts/run_batch.py --skip-build
+```
+
+`--allow-dirty` runs with uncommitted code. Those results are saved but never
+count as valid, so use it only for debugging. The batch refuses to start on
+uncommitted changes to `backend/`, `bench/` or `infra/` (benchmark output under
+`bench/results/` and `bench/.work/` is excluded from this check).
+
+### What happens for each scenario
+
+1. Before the batch starts: the backend image is built (`docker compose build backend`).
+   The batch also checks that Docker is up and that the code is committed.
+2. Before each attempt: `docker compose -f bench/docker-compose.bench.yml down -v --remove-orphans`.
+   Volumes are deleted, so Postgres projects, releases and incidents, and the
+   Loki and Prometheus data, start empty. The same teardown runs after the attempt.
+3. The attempt runs `run_bench.py`, which builds the app images from that
+   scenario's generated repository, waits until baseline traffic is flowing
+   (three `/health` 200s, up to 60 s), then starts the detection clock.
+4. A failed attempt writes its `failure.json`, the stack is torn down, and the
+   batch moves on. Each scenario gets at most two attempts per invocation. A
+   retry starts from an empty stack as well.
+5. A stale backend stops the whole batch with no retry (see below).
+
+### Resume and validity
+
+A saved result is **valid** when all of these hold:
+
+- `run_metadata.json` has status `completed`.
+- The result includes `metadata` (results saved before this check do not).
+- `dataset_version` matches `bench/manifest.json`.
+- The code identity matches the current commit and tracked diff hash, and was not dirty.
+
+Without `--resume`, the batch still skips scenarios that already have a valid
+result. `--resume` also re-runs scenarios whose last attempt failed, and it
+reads `results/batch_state.json`. The newest valid result for each scenario is
+used both for skip decisions and for the summary and gate.
+
+`results/batch_state.json` is written before and after each attempt. It holds
+the batch ID, queue, per-scenario status and attempts, the last error, and
+whether the batch finished or was interrupted. A stopped batch (Ctrl-C) tears
+down the stack and exits with code 130.
+
+### Backend staleness check, and its limit
+
+The backend has no commit endpoint, so the batch cannot read the backend's
+commit. Instead, it records the backend image ID before the batch starts and
+passes it to each run as `BENCH_EXPECT_BACKEND_IMAGE`. Before a scenario runs,
+`run_bench.py` checks that the running backend container uses that image. If
+not, it raises `StaleBackendError` and the batch stops.
+
+This check is weaker than a commit check. It catches a rebuilt or replaced
+image, but it does not know which commit the image was built from. A backend
+`GIT_SHA` build arg or label, or a `/version` endpoint, would make the check
+exact. That change is outside `bench/`, so it was not made here.
+
+### Time estimate and summary
+
+Before a batch starts, it prints how many scenarios will run and the estimated
+total time. Each scenario's estimate is the median duration of past completed
+runs (from `scenario_started_at` to `completed_at`). With no past runs, it uses
+6 minutes. That default comes from two saved runs, about 288 s and 541 s (the
+second with a cold image build). The estimate does not include the first
+backend build.
+
+At the end, the batch prints one table (scenario, expected, actual, passed,
+detection latency, result folder), the totals by app and by fault type, and the
+baseline gate over the latest valid result per scenario. It writes these to
+`results/batch_<batch_id>/summary.json` and `summary.txt`. The batch exits with
+code 1 when any selected scenario has no valid result.
+
+Any slice or gate based on fewer than 20 scenarios is labelled
+`[indicative only]`.
+
+Stopping on a stale backend skips the final table. Run the batch again with
+`--resume` after the stack is fixed.
 
 ## Reading Results & Baseline Gate
 

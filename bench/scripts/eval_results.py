@@ -88,9 +88,18 @@ def _evaluated_result(result: Dict[str, Any]) -> Dict[str, Any]:
     return evaluated
 
 
-def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str, Any]:
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    results = _load_results(run_dir)
+def summarize_results(
+    results: List[Dict[str, Any]],
+    manifest: Dict[str, Any],
+    run_id: str,
+    code_version: str | None = None,
+) -> Dict[str, Any]:
+    """Stage 1 metrics for a list of scenario results. Writes nothing.
+
+    Used per run by evaluate_run, and by the batch runner over the latest valid
+    result of each scenario.
+    """
+    code_version = code_version or _git_version()
     evaluated_results = [_evaluated_result(result) for result in results]
 
     positives = [r for r in results if r["expected_detection"]]
@@ -133,8 +142,8 @@ def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str
     )
 
     summary = {
-        "run_id": run_dir.name,
-        "code_version": _git_version(),
+        "run_id": run_id,
+        "code_version": code_version,
         "dataset_version": manifest.get("dataset_version", "unknown"),
         "total_scenarios": len(results),
         "detection": {
@@ -171,6 +180,12 @@ def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str
         "scenarios": evaluated_results,
     }
 
+    return summary
+
+
+def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str, Any]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    summary = summarize_results(_load_results(run_dir), manifest, run_dir.name)
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (run_dir / "summary.md").write_text(_render_markdown(summary), encoding="utf-8")
     return summary
