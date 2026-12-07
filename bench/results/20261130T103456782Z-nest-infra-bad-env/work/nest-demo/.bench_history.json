@@ -1,0 +1,321 @@
+{
+  "app": "nest-demo",
+  "repo_path": "D:\\Mohsin Old Data\\javascript\\opsintel\\bench\\results\\20261130T103456782Z-nest-infra-bad-env\\work\\nest-demo",
+  "commit_count": 35,
+  "head_sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+  "commits": [
+    {
+      "index": 0,
+      "sha": "f44703a1c28721dc62ce778282af4932ab93e436",
+      "message": "chore: initial nest-demo service scaffold",
+      "timestamp": "2026-01-01T10:00:00Z",
+      "files": []
+    },
+    {
+      "index": 1,
+      "sha": "7e8679ad78f4d25e4f66db481e59bdb2ce9ca345",
+      "message": "chore: add initial SQL migration baseline",
+      "timestamp": "2026-01-01T11:00:00Z",
+      "files": [
+        "db/migrations/001_init.sql"
+      ]
+    },
+    {
+      "index": 2,
+      "sha": "9f33ebab766f8cf359c5f528e4852886cfd83d83",
+      "message": "docs: add CHANGELOG for 1.0.x releases",
+      "timestamp": "2026-01-01T12:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 3,
+      "sha": "e1343e1ed4224b60030ba5f75533ec1488364df6",
+      "message": "chore(config): add .env.example template",
+      "timestamp": "2026-01-01T13:00:00Z",
+      "files": [
+        ".env.example"
+      ]
+    },
+    {
+      "index": 4,
+      "sha": "55cad76b438a294d0922143d84c4edc2b87559c6",
+      "message": "feat(health): document readiness check semantics",
+      "timestamp": "2026-01-01T14:00:00Z",
+      "files": [
+        "src/health/health.controller.ts"
+      ]
+    },
+    {
+      "index": 5,
+      "sha": "a4609cc6d2b08289e4d67e5c5f4cb5ba8e154723",
+      "message": "refactor(users): add lookup helper comment",
+      "timestamp": "2026-01-01T15:00:00Z",
+      "files": [
+        "src/users/users.data.ts"
+      ]
+    },
+    {
+      "index": 6,
+      "sha": "a2c123ae8729bd10392d4a501653321b23f7f3fa",
+      "message": "refactor(orders): add order data invariant note",
+      "timestamp": "2026-01-01T16:00:00Z",
+      "files": [
+        "src/orders/orders.data.ts"
+      ]
+    },
+    {
+      "index": 7,
+      "sha": "fc8ba7705e47d7279cd8a9ee320d622cacfd1e69",
+      "message": "test(health): add uptime non-negative assertion",
+      "timestamp": "2026-01-01T17:00:00Z",
+      "files": [
+        "src/health/health.controller.spec.ts"
+      ]
+    },
+    {
+      "index": 8,
+      "sha": "11c28dde9b10aa243dcef67ade9b3d5fee584b11",
+      "message": "chore(ci): add release notes entry for v1.0.1",
+      "timestamp": "2026-01-01T18:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 9,
+      "sha": "8344b15f1ea67fee8c3720357b9eaafdcd32444d",
+      "message": "feat(metrics): document prometheus label cardinality",
+      "timestamp": "2026-01-01T19:00:00Z",
+      "files": [
+        "src/metrics/metrics.controller.ts"
+      ]
+    },
+    {
+      "index": 10,
+      "sha": "dc577a759f3419c931c634549868f1c9f78464e8",
+      "message": "refactor(orders): clarify controller route comments",
+      "timestamp": "2026-01-01T20:00:00Z",
+      "files": [
+        "src/orders/orders.controller.ts"
+      ]
+    },
+    {
+      "index": 11,
+      "sha": "169d46d96a2f3d284a3978e7c69d09fb094b099d",
+      "message": "refactor(users): clarify controller route comments",
+      "timestamp": "2026-01-01T21:00:00Z",
+      "files": [
+        "src/users/users.controller.ts"
+      ]
+    },
+    {
+      "index": 12,
+      "sha": "20a0ce51fe2a67fef0dcf970f0582198341a712d",
+      "message": "chore(db): add index migration 002_orders_user_idx.sql",
+      "timestamp": "2026-01-01T22:00:00Z",
+      "files": [
+        "db/migrations/002_orders_user_idx.sql"
+      ]
+    },
+    {
+      "index": 13,
+      "sha": "7da304a27d9633b57a08a80009898e770953528f",
+      "message": "docs: update README with benchmark notes",
+      "timestamp": "2026-01-01T23:00:00Z",
+      "files": [
+        "README.md"
+      ]
+    },
+    {
+      "index": 14,
+      "sha": "c814a4fcc077728c733e632709bb10a3a7dc5568",
+      "message": "chore: bump changelog for v1.0.2",
+      "timestamp": "2026-01-02T00:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 15,
+      "sha": "0f362e4dd62a56de6519612248ff6cf0248ca4ab",
+      "message": "refactor(filter): document exception filter fields",
+      "timestamp": "2026-01-02T01:00:00Z",
+      "files": [
+        "src/filters/all-exceptions.filter.ts"
+      ]
+    },
+    {
+      "index": 16,
+      "sha": "71dceec06e9500900962fea892e6d982d1211ae6",
+      "message": "test(users): note 404 coverage in users spec",
+      "timestamp": "2026-01-02T02:00:00Z",
+      "files": [
+        "src/users/users.controller.spec.ts"
+      ]
+    },
+    {
+      "index": 17,
+      "sha": "daafc8be2fb1b6eae4343f9a5400fa48c2ede710",
+      "message": "test(orders): note item listing coverage",
+      "timestamp": "2026-01-02T03:00:00Z",
+      "files": [
+        "src/orders/orders.controller.spec.ts"
+      ]
+    },
+    {
+      "index": 18,
+      "sha": "66dbbaa847a6d44a0b2b549d62c1535e3e0b63db",
+      "message": "chore(config): add LOG_FORMAT note to .env.example",
+      "timestamp": "2026-01-02T04:00:00Z",
+      "files": [
+        ".env.example"
+      ]
+    },
+    {
+      "index": 19,
+      "sha": "2259b7ca015f936b2950710a6e2c7d8d42437454",
+      "message": "feat(orders): add order status helper utility",
+      "timestamp": "2026-01-02T05:00:00Z",
+      "files": [
+        "src/orders/orders.helpers.ts"
+      ]
+    },
+    {
+      "index": 20,
+      "sha": "598e6dc77b0f4a4aec0dafd228235557a8bd6067",
+      "message": "feat(users): add user email domain helper",
+      "timestamp": "2026-01-02T06:00:00Z",
+      "files": [
+        "src/users/users.helpers.ts"
+      ]
+    },
+    {
+      "index": 21,
+      "sha": "84fd203925aa181cbe6255eba0fd80ef1a47ce84",
+      "message": "chore: bump changelog for v1.0.3",
+      "timestamp": "2026-01-02T07:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 22,
+      "sha": "04e323b8d7b5bcf6fd3ee7784688ce8a5a9ca346",
+      "message": "refactor(app): document pino customProps",
+      "timestamp": "2026-01-02T08:00:00Z",
+      "files": [
+        "src/app.module.ts"
+      ]
+    },
+    {
+      "index": 23,
+      "sha": "ce88e4dcb966dfed8f93924ae2cae49335a971eb",
+      "message": "refactor(main): document graceful listen host",
+      "timestamp": "2026-01-02T09:00:00Z",
+      "files": [
+        "src/main.ts"
+      ]
+    },
+    {
+      "index": 24,
+      "sha": "b234c042e672ce649ea32ea2a503a74fcd7e8007",
+      "message": "chore(db): add migration 003_orders_status_idx.sql",
+      "timestamp": "2026-01-02T10:00:00Z",
+      "files": [
+        "db/migrations/003_orders_status_idx.sql"
+      ]
+    },
+    {
+      "index": 25,
+      "sha": "59e4dfb5b0cc0827f68ed0aa82b445c151f4a12b",
+      "message": "docs: add SLO target notes to README",
+      "timestamp": "2026-01-02T11:00:00Z",
+      "files": [
+        "README.md"
+      ]
+    },
+    {
+      "index": 26,
+      "sha": "e08406e142b4f78e70c7bf24a8d52ba4f0b806a1",
+      "message": "chore: bump changelog for v1.0.4",
+      "timestamp": "2026-01-02T12:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 27,
+      "sha": "ee19f1d94e614711fcd05f238088de612e0b2855",
+      "message": "refactor(orders): annotate helper exports",
+      "timestamp": "2026-01-02T13:00:00Z",
+      "files": [
+        "src/orders/orders.helpers.ts"
+      ]
+    },
+    {
+      "index": 28,
+      "sha": "97eb20ae966f57c6ce5f2aa3d7f8deb5471fd1ad",
+      "message": "refactor(users): annotate helper exports",
+      "timestamp": "2026-01-02T14:00:00Z",
+      "files": [
+        "src/users/users.helpers.ts"
+      ]
+    },
+    {
+      "index": 29,
+      "sha": "85d6d219351e90e63e095c06c81c7a28730cc57d",
+      "message": "chore(config): document APP_VERSION in .env.example",
+      "timestamp": "2026-01-02T15:00:00Z",
+      "files": [
+        ".env.example"
+      ]
+    },
+    {
+      "index": 30,
+      "sha": "1c12ff4ca096872e0d58429df77e51be0b7ea839",
+      "message": "refactor(metrics): add histogram bucket comment",
+      "timestamp": "2026-01-02T16:00:00Z",
+      "files": [
+        "src/metrics/metrics.module.ts"
+      ]
+    },
+    {
+      "index": 31,
+      "sha": "e156b0f0a974534754dd6015c6ca4bd0dd393761",
+      "message": "chore: bump changelog for v1.0.5",
+      "timestamp": "2026-01-02T17:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "index": 32,
+      "sha": "03e3be48de04e1996e2c36781425c4bdc4a9a286",
+      "message": "refactor(orders): minor formatting comment",
+      "timestamp": "2026-01-02T18:00:00Z",
+      "files": [
+        "src/orders/orders.controller.ts"
+      ]
+    },
+    {
+      "index": 33,
+      "sha": "4b614ad68a70d488a10d435cd5588bb87a7a31c1",
+      "message": "refactor(users): minor formatting comment",
+      "timestamp": "2026-01-02T19:00:00Z",
+      "files": [
+        "src/users/users.controller.ts"
+      ]
+    },
+    {
+      "index": 34,
+      "sha": "08157e84f4231f3088d6ebba94065507daa4d2ce",
+      "message": "chore: tag release baseline v1.1.0",
+      "timestamp": "2026-01-02T20:00:00Z",
+      "files": [
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
