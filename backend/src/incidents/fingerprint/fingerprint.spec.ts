@@ -317,6 +317,24 @@ describe('noise filtering', () => {
     expect(noise.match({ rawLine: 'python: BrokenPipeError: [Errno 32]' })?.id).toBe('client-disconnect');
   });
 
+  it('ignores handled 4xx exceptions but still counts 5xx exceptions', () => {
+    const exceptionLine = (statusCode: number, message: string) =>
+      JSON.stringify({
+        level: 50,
+        context: 'ExceptionFilter',
+        req: { method: 'GET', url: '/orders/missing' },
+        err: { type: 'Object', message, stack: nodeTrace({ type: 'NotFoundException' }) },
+        method: 'GET',
+        statusCode,
+        message: `Unhandled exception: ${message}`,
+      });
+    const notFound = exceptionLine(404, 'Order missing not found');
+    const serverError = exceptionLine(500, 'database connection lost');
+    const noise = new NoiseFilter();
+    expect(noise.match({ rawLine: notFound })?.id).toBe('handled-client-error');
+    expect(noise.match({ rawLine: serverError })).toBeNull();
+    expect(new NoiseFilter({ disableDefaults: ['handled-client-error'] }).match({ rawLine: notFound })).toBeNull();
+  });
   it('does not treat unrelated timeouts as third-party noise', () => {
     const noise = new NoiseFilter();
     const own = JSON.stringify({ level: 50, err: { message: 'connect ETIMEDOUT 10.0.0.9:5432', stack: 'Error: x' } });
