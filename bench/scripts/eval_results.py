@@ -93,9 +93,11 @@ def summarize_results(
     manifest: Dict[str, Any],
     run_id: str,
     code_version: str | None = None,
+    soak: Dict[str, Any] | None = None,
 ) -> Dict[str, Any]:
     """Stage 1 metrics for a list of scenario results. Writes nothing.
 
+    `soak` is the clean-traffic run's soak_result.json content, when there is one.
     Used per run by evaluate_run, and by the batch runner over the latest valid
     result of each scenario.
     """
@@ -132,14 +134,16 @@ def summarize_results(
         if r["detected"] and r.get("detection_latency_s") is not None
     ]
 
-    # Estimate false alarms per service per day based on observed decoy window
-    total_decoy_s = sum(
-        max(1.0, float((r.get("post_traffic") or {}).get("sent", 0)) / 10.0)
-        for r in decoys
-    )
-    false_alarms_per_service_day = (
-        round((fp / max(1.0, total_decoy_s)) * 86400.0, 2) if decoys else None
-    )
+    # False alarms are measured on clean traffic only (the soak run): alarms per
+    # hour of clean traffic. Decoy windows are minutes long and say nothing
+    # about an alarm rate, so they are reported as pass or fail instead.
+    soak_seconds = float((soak or {}).get("duration_seconds") or 0)
+    if soak_seconds > 0:
+        false_alarms_per_hour = round(float((soak or {}).get("false_alarm_count", 0)) / (soak_seconds / 3600.0), 4)
+        false_alarms_per_service_day = round(false_alarms_per_hour * 24.0, 2)
+    else:
+        false_alarms_per_hour = None
+        false_alarms_per_service_day = None
 
     summary = {
         "run_id": run_id,
@@ -156,7 +160,11 @@ def summarize_results(
             "crash_fault_recall": _safe_rate(crash_tp, len(crash_pos)),
             "latency_or_rate_recall": _safe_rate(lat_tp, len(lat_pos)),
             "decoy_false_alarm_rate": _safe_rate(fp, len(decoys)),
-            "false_alarms_per_service_day": false_alarms_per_service_day,
+            "false_alarms_per_hour": false_alarms_per_hour,
+    "false_alarms_per_service_day": false_alarms_per_service_day,
+    "decoy_pass": tn,
+    "decoy_total": len(decoys),
+    "soak": soak,
             "by_fault_type": by_fault_type,
             "latency_seconds": {
                 "count": len(latencies),
@@ -185,7 +193,9 @@ def summarize_results(
 
 def evaluate_run(run_dir: Path, manifest_path: Path = MANIFEST_PATH) -> Dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    summary = summarize_results(_load_results(run_dir), manifest, run_dir.name)
+    soak_path = run_dir / "soak_result.json"
+    soak = json.loads(soak_path.read_text(encoding="utf-8")) if soak_path.exists() else None
+    summary = summarize_results(_load_results(run_dir), manifest, run_dir.name, soak=soak)
     (run_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     (run_dir / "summary.md").write_text(_render_markdown(summary), encoding="utf-8")
     return summary

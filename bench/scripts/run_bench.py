@@ -592,6 +592,11 @@ def _save_telemetry_snapshots(
         "http_5xx_rate": f'sum(rate(http_requests_total{{job="{job}",status_code=~"5.."}}[1m])) or vector(0)',
         "http_p95_latency": f'histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{{job="{job}"}}[1m])) by (le))',
         "http_latency_buckets": f'sum by (le) (increase(http_request_duration_seconds_bucket{{job="{job}"}}[1m]))',
+        # Target liveness and process state, for judging kill, restart and memory scenarios offline.
+        "up": f'up{{job="{job}"}}',
+        "process_start_time_seconds": f'process_start_time_seconds{{job="{job}"}}',
+        "process_resident_memory_bytes": f'process_resident_memory_bytes{{job="{job}"}}',
+        "nodejs_heap_size_used_bytes": f'nodejs_heap_size_used_bytes{{job="{job}"}}',
     }
     prom_snap: Dict[str, Any] = {}
     for key, q in prom_queries.items():

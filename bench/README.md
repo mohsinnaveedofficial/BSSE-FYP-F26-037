@@ -291,4 +291,20 @@ Starting targets:
 - Latency / error-rate fault recall >= 70%
 - False alarms <= 1 per service per day
 - Median detection latency <= 2 minutes (120s)
-- False alarms per service per day is **N/A** until at least one decoy has real result data; it is not reported as zero when no decoy was run.
+- False alarms per service per day come from the clean-traffic soak run only: `alarms per hour of clean traffic x 24`. The figure is **N/A** until a soak result exists. It is never derived from decoy request counts.
+- Decoys are reported as pass or fail (`decoy_pass` of `decoy_total`). Decoy windows are too short to give an alarm rate.
+
+### Crash and target-down evidence
+
+Crash evidence has two sources, both from Prometheus:
+
+- **Target down:** `up{job}` equals 0 for at least `guards.crash.minDownSeconds` (default 30 s) after the grace period (`crashGraceSeconds`, 30 s). A sustained outage fires the crash fast path without HTTP data, so an app that is down (and so serves no requests) still gets detected.
+- **Process restarts:** changes of `process_start_time_seconds` in the counted window. A restart caused by the scenario's own deploy happens before the post window starts, so a deploy restart alone does not fire.
+
+The Kubernetes restart counter (`kube_pod_container_status_restarts_total`) is disabled. This stack does not export it, so the old query always returned 0.
+
+Each run's `prometheus_snapshot.json` includes `up`, `process_start_time_seconds`, `process_resident_memory_bytes` and `nodejs_heap_size_used_bytes`. Older snapshots lack `up`, so they contain no target-down evidence. Memory-leak scenarios can only be judged from runs that include the memory series.
+
+### Known limitation: replay disagrees with the live detector
+
+`detection/replay` (`npm run detector:tune`) does not reproduce the live alarm on `nest-decoy-refactor`. The live detector raised a false alarm on that decoy, and the replay raises none on the same saved telemetry. The replay has no seasonal baseline and uses its own window alignment, so its recall and false-alarm numbers are not the live numbers. Use the live results (`summary.json`) for pass/fail. Fixing the replay is out of scope for now.

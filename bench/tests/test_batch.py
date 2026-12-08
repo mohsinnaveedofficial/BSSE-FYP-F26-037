@@ -285,6 +285,32 @@ class PreDeployTraffic(unittest.TestCase):
             rbench._check_pre_deploy_traffic({"ok": 473}, self._utc(240), self._utc(180), 120.0)
 
 
+class FalseAlarmRate(unittest.TestCase):
+    def _result(self, sid, expected, detected, fault="none"):
+        return {"scenario_id": sid, "app": "nest-demo", "fault_type": fault, "scenario_type": "decoy" if not expected else "plain_fault",
+                "expected_detection": expected, "expected_action": "none" if not expected else "code_change",
+                "detected": detected, "detection_latency_s": 75.0 if detected else None, "cause_hints": None,
+                "suspects": [], "incident_checks_count": 2, "post_traffic": {"sent": 500, "ok": 500}}
+
+    def test_rate_comes_from_the_soak_run_not_from_request_counts(self):
+        from scripts.eval_results import summarize_results
+        results = [self._result("d1", False, True), self._result("d2", False, False),
+                   self._result("p1", True, True, "null_deref")]
+        soak = {"duration_seconds": 7200, "false_alarm_count": 3}
+        s = summarize_results(results, {"dataset_version": DATASET}, "t", "c", soak=soak)
+        self.assertEqual(s["detection"]["false_alarms_per_hour"], 1.5)
+        self.assertEqual(s["detection"]["false_alarms_per_service_day"], 36.0)
+        self.assertEqual(s["detection"]["decoy_pass"], 1)
+        self.assertEqual(s["detection"]["decoy_total"], 2)
+
+    def test_no_soak_means_no_rate(self):
+        from scripts.eval_results import summarize_results
+        s = summarize_results([self._result("d1", False, False)], {"dataset_version": DATASET}, "t", "c")
+        self.assertIsNone(s["detection"]["false_alarms_per_service_day"])
+        self.assertIsNone(s["detection"]["false_alarms_per_hour"])
+        self.assertEqual(s["detection"]["decoy_pass"], 1)
+
+
 class DryRun(unittest.TestCase):
     def test_dry_run_starts_nothing(self):
         root = Path(tempfile.mkdtemp())
