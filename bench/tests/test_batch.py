@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import subprocess
@@ -20,6 +21,12 @@ from scripts import run_batch as rb  # noqa: E402
 from scripts import run_bench as rbench  # noqa: E402
 
 IDENTITY = {"commit": "c" * 40, "dirty": False, "tracked_diff_sha256": "d" * 64}
+SCENARIO_ID = {"commit": "c" * 40, "dirty": False, "scenario_identity_sha256": "s" * 64}
+
+
+def idents(sids):
+    """Per-scenario identities, all unchanged from SCENARIO_ID."""
+    return {sid: dict(SCENARIO_ID) for sid in sids}
 DATASET = "0.1.0"
 
 
@@ -33,7 +40,7 @@ def scenario(sid: str, app: str = "nest-demo", tags=("smoke",), fault: str = "nu
 def write_result(root: Path, run: str, sid: str, *, status: str = "completed",
                  completed: str = "2026-12-08T10:10:00+00:00", started: str = "2026-12-08T10:04:00+00:00",
                  with_metadata: bool = True, commit: Optional[str] = None, dirty: bool = False,
-                 diff: Optional[str] = None, dataset: str = DATASET, detected: bool = True,
+                 scenario_hash: Optional[str] = None, dataset: str = DATASET, detected: bool = True,
                  detect: bool = True, action: str = "code_change", app: str = "nest-demo",
                  fault: str = "null_deref", latency: float = 60.0, verdict: str = "LIKELY_CODE_CHANGE") -> Path:
     sdir = root / run / "scenarios" / sid
@@ -48,8 +55,8 @@ def write_result(root: Path, run: str, sid: str, *, status: str = "completed",
     }
     if with_metadata:
         result["metadata"] = {
-            "code_version": {"commit": commit or IDENTITY["commit"], "dirty": dirty,
-                             "tracked_diff_sha256": diff or IDENTITY["tracked_diff_sha256"]},
+            "code_version": {"commit": commit or SCENARIO_ID["commit"], "dirty": dirty,
+                             "scenario_identity_sha256": scenario_hash or SCENARIO_ID["scenario_identity_sha256"]},
             "dataset_version": dataset,
         }
     (sdir / "result.json").write_text(json.dumps(result), encoding="utf-8")
@@ -95,7 +102,7 @@ class ValidityAndResume(unittest.TestCase):
         self._tmp.cleanup()
 
     def latest(self, sids):
-        return rb.find_latest_valid(self.root, sids, IDENTITY, DATASET)
+        return rb.find_latest_valid(self.root, sids, idents(sids), DATASET)
 
     def test_completed_result_at_current_code_is_valid(self):
         write_result(self.root, "run1", "s1")
@@ -107,8 +114,7 @@ class ValidityAndResume(unittest.TestCase):
         write_result(self.root, "r-legacy", "s1", with_metadata=False)
         write_result(self.root, "r-failed", "s1", status="failed")
         write_result(self.root, "r-dirty", "s1", dirty=True)
-        write_result(self.root, "r-other-code", "s1", commit="e" * 40)
-        write_result(self.root, "r-other-diff", "s1", diff="f" * 64)
+        write_result(self.root, "r-other-inputs", "s1", scenario_hash="e" * 64)
         write_result(self.root, "r-other-dataset", "s1", dataset="0.0.9")
         latest, rejected = self.latest(["s1"])
         self.assertNotIn("s1", latest)
@@ -116,9 +122,26 @@ class ValidityAndResume(unittest.TestCase):
         self.assertEqual(reasons["r-legacy"], "legacy result without code or dataset metadata")
         self.assertEqual(reasons["r-failed"], "attempt status failed")
         self.assertEqual(reasons["r-dirty"], "saved from uncommitted code")
-        self.assertEqual(reasons["r-other-code"], "saved from different code")
-        self.assertEqual(reasons["r-other-diff"], "saved from different code")
+        self.assertEqual(reasons["r-other-inputs"],
+                         "saved from different scenario inputs (app, recipe, manifest, detector or runner)")
         self.assertIn("dataset v0.0.9", reasons["r-other-dataset"])
+
+    def test_commit_change_alone_does_not_invalidate(self):
+        write_result(self.root, "run1", "s1", commit="a" * 40)
+        latest, rejected = self.latest(["s1"])
+        self.assertIn("s1", latest)
+        self.assertEqual(rejected, [])
+
+    def test_changed_inputs_invalidate_only_that_scenario(self):
+        write_result(self.root, "run1", "s1")
+        write_result(self.root, "run1", "s2")
+        # s2's app, recipe, manifest entry, detector or runner changed; s1's did not.
+        identities = idents(["s1", "s2"])
+        identities["s2"]["scenario_identity_sha256"] = "x" * 64
+        latest, rejected = rb.find_latest_valid(self.root, ["s1", "s2"], identities, DATASET)
+        self.assertIn("s1", latest)
+        self.assertNotIn("s2", latest)
+        self.assertEqual([r["scenario"] for r in rejected], ["s2"])
 
     def test_latest_valid_result_wins(self):
         write_result(self.root, "older", "s1", completed="2026-12-08T10:00:00+00:00")
@@ -170,7 +193,7 @@ class Report(unittest.TestCase):
             write_result(root, "good", "s1", detected=True, completed="2026-12-08T10:00:00+00:00")
             write_result(root, "legacy", "s2", with_metadata=False, detected=False)
             scenarios = [scenario("s1"), scenario("s2")]
-            latest, _ = rb.find_latest_valid(root, ["s1", "s2"], IDENTITY, DATASET)
+            latest, _ = rb.find_latest_valid(root, ["s1", "s2"], idents(["s1", "s2"]), DATASET)
             report = rb.build_report(scenarios, latest, {"dataset_version": DATASET}, IDENTITY, "b1")
             self.assertEqual(report["gate"]["valid_scenarios"], 1)
             # folder is <root>/<run>/scenarios/<sid>, so the run name is the third part from the end
@@ -194,7 +217,7 @@ class Report(unittest.TestCase):
             sids = [f"s{i}" for i in range(20)]
             for sid in sids:
                 write_result(root, "run1", sid)
-            latest, _ = rb.find_latest_valid(root, sids, IDENTITY, DATASET)
+            latest, _ = rb.find_latest_valid(root, sids, idents(sids), DATASET)
             scenarios = [scenario(sid) for sid in sids]
             report = rb.build_report(scenarios, latest, {"dataset_version": DATASET}, IDENTITY, "b1")
             self.assertEqual(report["gate"]["valid_scenarios"], 20)
@@ -243,12 +266,32 @@ class StaleDetection(unittest.TestCase):
             shutil.rmtree(root, ignore_errors=True)
 
 
+class PreDeployTraffic(unittest.TestCase):
+    def _utc(self, seconds_ago: float) -> datetime.datetime:
+        return datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=seconds_ago)
+
+    def test_enough_baseline_traffic_in_the_window_passes_and_is_recorded(self):
+        record = rbench._check_pre_deploy_traffic({"ok": 473}, self._utc(75), self._utc(15), 120.0)
+        self.assertEqual(record["baseline_ok_requests"], 473)
+        self.assertGreaterEqual(record["baseline_traffic_overlap_s"], 55)
+
+    def test_too_few_successful_requests_refuses_to_deploy(self):
+        with self.assertRaises(RuntimeError):
+            rbench._check_pre_deploy_traffic({"ok": 6}, self._utc(75), self._utc(15), 120.0)
+
+    def test_baseline_that_ended_before_the_window_refuses_to_deploy(self):
+        # Traffic stopped 3 minutes ago: the 2-minute pre-deploy window is empty.
+        with self.assertRaises(RuntimeError):
+            rbench._check_pre_deploy_traffic({"ok": 473}, self._utc(240), self._utc(180), 120.0)
+
+
 class DryRun(unittest.TestCase):
     def test_dry_run_starts_nothing(self):
         root = Path(tempfile.mkdtemp())
         boom = AssertionError("dry run must not start processes")
         try:
             with patch.object(rb, "_git_metadata", return_value=IDENTITY), \
+                    patch.object(rb, "scenario_identity", side_effect=lambda sc: dict(SCENARIO_ID)), \
                     patch.object(rb.subprocess, "run", side_effect=boom), \
                     patch.object(rb.subprocess, "Popen", side_effect=boom):
                 code = rb.main(["--dry-run", "--tag", "smoke"], results_root=root)

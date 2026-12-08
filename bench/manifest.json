@@ -153,14 +153,14 @@
       "near_miss_files": [],
       "infra_fault": null,
       "culprit_commit_sha": null,
-      "culprit_identifier": {"subject": "fix(package): align package with release plan (#4852)", "files": ["package.json", "src/users/users.controller.ts"]},
-      "files_changed": ["package.json", "src/users/users.controller.ts"],
-      "lines_changed": { "package.json": [23], "src/users/users.controller.ts": [13, 14, 15] },
+      "culprit_identifier": {"subject": "fix(package-lock): align package-lock with release plan (#4852)", "files": ["package-lock.json", "package.json", "src/users/users.controller.ts"]},
+      "files_changed": ["package-lock.json", "package.json", "src/users/users.controller.ts"],
+      "lines_changed": { "package-lock.json": [20, 65, 6199, 6200, 6201, 6208], "package.json": [23], "src/users/users.controller.ts": [13, 14] },
       "expected_detection": true,
       "expected_action": "code_change",
       "difficulty": "medium",
       "tags": ["crash", "nest-demo", "bad_dependency_bump"],
-      "notes": "Calls uuid.v7 API expecting newer major version."
+      "notes": "Bumps uuid to 11 and refreshes package-lock.json. Guard throws when uuid.v8 is missing (absent in uuid 11.1.1)."
     },
     {
       "id": "nest-latency-regression-orders",

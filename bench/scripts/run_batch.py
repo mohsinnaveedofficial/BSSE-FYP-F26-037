@@ -39,7 +39,7 @@ sys.path.insert(0, str(BENCH_ROOT))
 
 from scripts.baseline import evaluate_targets  # noqa: E402
 from scripts.eval_results import _evaluated_result, summarize_results  # noqa: E402
-from scripts.run_bench import COMPOSE_FILE, MANIFEST_PATH, RESULTS_DIR, _git_metadata  # noqa: E402
+from scripts.run_bench import COMPOSE_FILE, MANIFEST_PATH, RESULTS_DIR, _git_metadata, scenario_identity  # noqa: E402
 
 MAX_ATTEMPTS = 2  # one attempt plus at most one retry
 DEFAULT_SCENARIO_SECONDS = 360.0  # about 5 min run plus image builds, from the saved runs
@@ -118,18 +118,21 @@ def scenario_validity(
     code = saved.get("code_version") or {}
     if code.get("dirty"):
         return False, "saved from uncommitted code"
-    if code.get("commit") != identity["commit"] or code.get("tracked_diff_sha256") != identity["tracked_diff_sha256"]:
-        return False, "saved from different code"
+    if code.get("scenario_identity_sha256") != identity["scenario_identity_sha256"]:
+        return False, "saved from different scenario inputs (app, recipe, manifest, detector or runner)"
     return True, "valid"
 
 
 def find_latest_valid(
     results_root: Path,
     scenario_ids: List[str],
-    identity: Dict[str, Any],
+    identities: Dict[str, Dict[str, Any]],
     dataset_version: str,
 ) -> Tuple[Dict[str, Dict[str, Any]], List[Dict[str, str]]]:
-    """Latest valid result per scenario (by completed_at), and why the others were rejected."""
+    """Latest valid result per scenario (by completed_at), and why the others were rejected.
+
+    `identities` maps each scenario ID to its scenario_identity() dictionary.
+    """
     wanted = set(scenario_ids)
     latest: Dict[str, Dict[str, Any]] = {}
     rejected: List[Dict[str, str]] = []
@@ -137,7 +140,7 @@ def find_latest_valid(
         sid = result["scenario_id"]
         if sid not in wanted:
             continue
-        ok, reason = scenario_validity(scenario_dir, result, identity, dataset_version)
+        ok, reason = scenario_validity(scenario_dir, result, identities[sid], dataset_version)
         if not ok:
             rejected.append({"scenario": sid, "run": run_dir.name, "reason": reason})
             continue
@@ -468,15 +471,17 @@ def main(argv: Optional[List[str]] = None, results_root: Path = RESULTS_DIR) -> 
     state_path = results_root / "batch_state.json"
     previous = load_state(state_path) if args.resume else None
     identity = _git_metadata()
-    latest, rejected = find_latest_valid(results_root, scenario_ids, identity, dataset_version)
+    identities = {sc["id"]: scenario_identity(sc) for sc in scenarios}
+    any_dirty = any(v["dirty"] for v in identities.values())
+    latest, rejected = find_latest_valid(results_root, scenario_ids, identities, dataset_version)
     decisions = plan(scenarios, latest, previous)
     estimates = estimate_seconds(scenario_ids, results_root)
     to_run = [d for d in decisions if d["action"] == "run"]
     total = sum(estimates[d["id"]][0] for d in to_run)
     unknown_estimates = sum(1 for d in to_run if estimates[d["id"]][1].startswith("default"))
 
-    print(f"Selection: {len(scenarios)} scenario(s); code {identity['commit'][:12]}"
-          f"{' (uncommitted changes)' if identity['dirty'] else ''}; dataset v{dataset_version}")
+    print(f"Selection: {len(scenarios)} scenario(s); commit {identity['commit'][:12]}"
+          f"{' (uncommitted scenario inputs)' if any_dirty else ''}; dataset v{dataset_version}")
     print(f"To run: {len(to_run)}; already valid (skipped): {len(decisions) - len(to_run)}")
     print(f"Estimated time: {total / 3600:.1f} h ({total / 60:.0f} min) for {len(to_run)} scenario(s)"
           f" plus backend build; {unknown_estimates} use the default of {DEFAULT_SCENARIO_SECONDS / 60:.0f} min per scenario")
@@ -514,7 +519,7 @@ def main(argv: Optional[List[str]] = None, results_root: Path = RESULTS_DIR) -> 
     log_path = batch_dir / "batch.log"
     exit_code = 0
     try:
-        backend_image = preflight(args.skip_build, args.allow_dirty, identity)
+        backend_image = preflight(args.skip_build, args.allow_dirty, {"dirty": any_dirty})
         for d in decisions:
             sid = d["id"]
             if d["action"] == "skip":
@@ -554,7 +559,7 @@ def main(argv: Optional[List[str]] = None, results_root: Path = RESULTS_DIR) -> 
     finally:
         save_state(state_path, state)
 
-    report = build_report(scenarios, find_latest_valid(results_root, scenario_ids, identity, dataset_version)[0],
+    report = build_report(scenarios, find_latest_valid(results_root, scenario_ids, identities, dataset_version)[0],
                           manifest, identity, batch_id)
     text = format_report(report)
     print("\n" + text)

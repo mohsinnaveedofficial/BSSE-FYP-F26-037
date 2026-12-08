@@ -99,7 +99,11 @@ def release_key(seed: str, position: int) -> str:
 
 
 def recipe_files(recipe: Dict[str, Any]) -> List[str]:
-    return sorted({p["file"] for p in recipe["patches"]})
+    """Files the culprit commit changes. A patched package.json also changes package-lock.json."""
+    files = {p["file"] for p in recipe["patches"]}
+    if "package.json" in files:
+        files.add("package-lock.json")
+    return sorted(files)
 
 
 def culprit_identifier(scenario: Dict[str, Any], recipes: Dict[str, Any]) -> Optional[Dict[str, Any]]:

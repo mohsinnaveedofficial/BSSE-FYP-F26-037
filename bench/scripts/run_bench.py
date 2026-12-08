@@ -114,6 +114,65 @@ def _git_metadata() -> Dict[str, Any]:
     }
 
 
+# Inputs that affect one scenario's saved result. A change elsewhere in the repo
+# (another recipe, docs, other apps) leaves the scenario's saved results valid.
+IDENTITY_DETECTOR_DIRS = ["backend/src/incidents"]
+IDENTITY_RUNNER_PATHS = [
+    "bench/scripts/run_bench.py",
+    "bench/scripts/traffic_gen.py",
+    "bench/scripts/generate_history.py",
+    "bench/injectors/inject_fault.py",
+    "bench/injectors/commit_messages.py",
+    "bench/docker-compose.bench.yml",
+    "bench/infra",
+]
+
+
+def _tracked_files(paths: List[str]) -> List[str]:
+    out = subprocess.run(
+        ["git", "ls-files", "--", *paths],
+        cwd=str(REPO_ROOT), capture_output=True, text=True, check=True,
+    ).stdout
+    return sorted(line for line in out.splitlines() if line)
+
+
+def scenario_identity(scenario: Dict[str, Any]) -> Dict[str, Any]:
+    """Code and data identity for one scenario.
+
+    Covers the scenario's manifest entry, its recipe, its app source, the
+    detector code and the runner code. `dirty` is true when any of those inputs
+    has uncommitted changes.
+    """
+    recipes = json.loads((REPO_ROOT / "bench" / "injectors" / "recipes.json").read_text(encoding="utf-8"))["recipes"]
+    recipe_id = scenario.get("recipe_id")
+    recipe = recipes.get(recipe_id) if recipe_id else None
+    app_paths = [f"bench/demo-apps/{scenario['app']}"]
+    tracked = _tracked_files([*app_paths, *IDENTITY_DETECTOR_DIRS, *IDENTITY_RUNNER_PATHS])
+
+    digest = hashlib.sha256()
+    digest.update(b"manifest\0" + json.dumps(scenario, sort_keys=True).encode("utf-8") + b"\0")
+    digest.update(b"recipe\0" + json.dumps(recipe, sort_keys=True).encode("utf-8") + b"\0")
+    for rel in tracked:
+        digest.update(rel.encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256((REPO_ROOT / rel).read_bytes()).digest())
+
+    scope = ["bench/manifest.json", "bench/injectors/recipes.json", *app_paths,
+             *IDENTITY_DETECTOR_DIRS, *IDENTITY_RUNNER_PATHS]
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--", *scope],
+        cwd=str(REPO_ROOT), capture_output=True, text=True, check=False,
+    ).stdout.strip()
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT), capture_output=True, text=True, check=False,
+    ).stdout.strip() or "unknown"
+    return {
+        "commit": head,
+        "dirty": bool(status),
+        "scenario_identity_sha256": digest.hexdigest(),
+        "scope_files": tracked,
+    }
+
+
 def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -316,6 +375,39 @@ def _wait_for_flowing(app_url: str, timeout_s: float = 60.0) -> datetime.datetim
             return datetime.datetime.now(datetime.timezone.utc)
         time.sleep(1.0)
     raise RuntimeError(f"app at {app_url} did not answer three health probes within {timeout_s:.0f}s")
+
+
+PRE_DEPLOY_MIN_REQUESTS = 100  # successful baseline requests needed before the fault deploy
+
+
+def _check_pre_deploy_traffic(
+    stats: Dict[str, Any],
+    started: datetime.datetime,
+    ended: datetime.datetime,
+    window_s: float,
+) -> Dict[str, Any]:
+    """Refuse to deploy the fault unless baseline traffic filled the pre-deploy window.
+
+    The detector compares post-deploy traffic with the window just before the
+    deploy. When that window holds almost no requests, its rates are meaningless.
+    """
+    deploy_at = datetime.datetime.now(datetime.timezone.utc)
+    window_start = deploy_at - datetime.timedelta(seconds=window_s)
+    overlap_s = max(0.0, (min(ended, deploy_at) - max(started, window_start)).total_seconds())
+    ok_requests = int(stats.get("ok", 0))
+    record = {
+        "window_s": window_s,
+        "checked_at": deploy_at.isoformat(),
+        "baseline_ok_requests": ok_requests,
+        "baseline_traffic_overlap_s": round(overlap_s, 1),
+        "min_ok_requests": PRE_DEPLOY_MIN_REQUESTS,
+    }
+    if ok_requests < PRE_DEPLOY_MIN_REQUESTS or overlap_s < 0.4 * window_s:
+        raise RuntimeError(
+            f"pre-deploy window too quiet: {ok_requests} baseline requests succeeded and "
+            f"{overlap_s:.0f}s of baseline traffic fell in the last {window_s:.0f}s; refusing to deploy the fault"
+        )
+    return record
 
 
 def _require_traffic(stats: Dict[str, Any], label: str) -> None:
@@ -521,6 +613,7 @@ def run_scenario(
     token: str,
     run_dir: Path,
     baseline_s: float,
+    pre_deploy_window_s: float,
     detect_s: float,
     rps: float,
     wait_check_s: float,
@@ -576,6 +669,30 @@ def run_scenario(
 
     baseline_seed = seed
     post_seed = seed + 1
+    # Build the fault image before the baseline traffic. The clean baseline container
+    # keeps serving during the build, so the pre-deploy window is not left empty.
+    # The fault container is recreated later without a rebuild.
+    injection: Optional[Dict[str, Any]] = None
+    fault_env: Dict[str, str] = {}
+    if scenario["scenario_type"] != "infrastructure":
+        injection = inject_fault(
+            repo_dir=repo_dir,
+            base_ref="main",
+            recipe_id=scenario.get("recipe_id"),
+            branch_name=f"bench/{sid}",
+            params=scenario.get("params") or {},
+            extra_commits=scenario.get("extra_commits", 0),
+            near_miss_files=scenario.get("near_miss_files") or [],
+            scenario_id=sid,
+        )
+        fault_env = {
+            context_env_key: str(repo_dir),
+            "APP_VERSION": "1.1.0",
+            "GIT_SHA": injection["head_sha"][:7],
+            "BUG_ENABLED": "false",
+        }
+        _compose(["build", app_id], env=fault_env)
+
     traffic_flowing_at = _wait_for_flowing(app_url)
     baseline_traffic_started = datetime.datetime.now(datetime.timezone.utc)
     baseline_traffic = run_traffic(app_url, rps=rps, duration_s=baseline_s, seed=baseline_seed)
@@ -584,10 +701,13 @@ def run_scenario(
     _require_traffic(baseline_traffic, "baseline")
 
     # 2. Deploy fault / decoy / infra change
+    pre_deploy_check = _check_pre_deploy_traffic(
+        baseline_traffic, baseline_traffic_started, baseline_traffic_ended, pre_deploy_window_s,
+    )
+    print(f"  Pre-deploy traffic check: {pre_deploy_check}")
     culprit_sha: Optional[str] = None
     release_commits: List[Dict[str, Any]] = []
     head_sha = base_sha
-    injection: Optional[Dict[str, Any]] = None
 
     if scenario["scenario_type"] == "infrastructure":
         infra_fault = scenario.get("infra_fault")
@@ -605,29 +725,12 @@ def run_scenario(
                 subprocess.run(["docker", "update", "--cpus=0.05", cid], check=True, capture_output=True)
         deploy_dt = _send_release_webhooks(app, [], head_sha, deploy_id=fault_deploy_id)
     else:
-        injection = inject_fault(
-            repo_dir=repo_dir,
-            base_ref="main",
-            recipe_id=scenario.get("recipe_id"),
-            branch_name=f"bench/{sid}",
-            params=scenario.get("params") or {},
-            extra_commits=scenario.get("extra_commits", 0),
-            near_miss_files=scenario.get("near_miss_files") or [],
-            scenario_id=sid,
-        )
         culprit_sha = injection["culprit_commit_sha"]
         head_sha = injection["head_sha"]
         release_commits = injection["release_commits"]
 
-        _compose(
-            ["up", "-d", "--build", "--force-recreate", app_id],
-            env={
-                context_env_key: str(repo_dir),
-                "APP_VERSION": "1.1.0",
-                "GIT_SHA": head_sha[:7],
-                "BUG_ENABLED": "false",
-            },
-        )
+        # The image was built before the baseline traffic, so this only recreates the container.
+        _compose(["up", "-d", "--force-recreate", app_id], env=fault_env)
         _wait_http(f"{app_url}/health", timeout_s=60.0)
         time.sleep(3.0)
         deploy_dt = _send_release_webhooks(app, release_commits, head_sha, deploy_id=fault_deploy_id)
@@ -715,6 +818,7 @@ def run_scenario(
         "incident_checks_file": "incident_checks.json",
         "incident_checks_count": len(incident_checks),
         "baseline_traffic": baseline_traffic,
+        "pre_deploy_check": pre_deploy_check,
         "post_traffic": post_traffic,
         "deploy_at": deploy_dt.isoformat(),
         "timestamps": {
@@ -910,7 +1014,10 @@ def main() -> int:
     ACTIVE_LOG_PATH = run_dir / "runner.log"
     old_stdout, old_stderr = sys.stdout, sys.stderr
     sys.stdout, sys.stderr = _Tee(old_stdout, ACTIVE_LOG_PATH), _Tee(old_stderr, ACTIVE_LOG_PATH)
-    code_version = _git_metadata()
+    if len(selected) == 1 and not args.soak:
+        code_version = scenario_identity(selected[0])
+    else:
+        code_version = _git_metadata()
     metadata = {
         "run_id": args.run_id,
         "status": "running",
@@ -982,6 +1089,7 @@ def main() -> int:
                         token=token,
                         run_dir=run_dir,
                         baseline_s=baseline_s,
+        pre_deploy_window_s=120.0 if benchmark_defaults else 180.0,
                         detect_s=detect_s,
                         rps=args.rps,
                         wait_check_s=wait_check_s,
