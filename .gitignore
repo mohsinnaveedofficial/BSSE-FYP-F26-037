@@ -33,3 +33,7 @@ Thumbs.db
 # Python testing
 .pytest_cache/
 .mypy_cache/
+
+# OpsIntel-Bench output: saved runs and work copies (kept on disk, not in git)
+bench/results/
+bench/.work/
