@@ -83,6 +83,11 @@ export interface DetectorConfig {
     crash: {
       /** Crashes in the post window needed for the fast path. */
       minCrashes: number;
+      /**
+       * Seconds the scrape target must be down (up == 0) after the grace period
+       * before it counts as a crash, without any restart count or HTTP data.
+       */
+      minDownSeconds: number;
     };
     newFingerprint: {
       /** Events in baseline-absent fingerprints needed to count. */
@@ -163,6 +168,9 @@ export interface QueryTemplates {
   };
   crashes: {
     processRestarts: string;
+    /** Scrape target down: number of `step`-sized samples with up == 0 in the window. */
+    targetDown: string;
+    /** Kubernetes restart counter. Disabled: the bench and production stacks run without it. */
     containerRestarts: string;
     /** Loki: process exit lines. Crash count = max of the three sources. */
     logExits: string;
@@ -215,8 +223,11 @@ export const DEFAULT_QUERIES: QueryTemplates = {
   crashes: {
     processRestarts:
       'sum(changes(process_start_time_seconds{{{jobMatcher}}}[{{window}}])) or vector(0)',
-    containerRestarts:
-      'sum(increase(kube_pod_container_status_restarts_total{container="{{job}}"}[{{window}}])) or vector(0)',
+    targetDown:
+      'sum(count_over_time((up{{{jobMatcher}}} == 0)[{{window}}:{{step}}])) or vector(0)',
+    // Empty: disabled. kube_pod_container_status_restarts_total is not exported by this stack,
+    // so the old query always returned 0 and could never fire.
+    containerRestarts: '',
     logExits:
       'sum(count_over_time({{selector}} |~ `(?i)(uncaughtException|unhandledRejection|FATAL ERROR|heap out of memory|OOMKilled|Segmentation fault|SIGSEGV|SIGKILL|exited with code [1-9]|exit code [1-9]|process exited|worker died|Killed process)` [{{window}}])) or vector(0)',
   },
@@ -275,7 +286,7 @@ export const DEFAULT_DETECTOR_CONFIG: DetectorConfig = {
       strongRatio: 2,
       rangeSeconds: 60,
     },
-    crash: { minCrashes: 2 },
+    crash: { minCrashes: 2, minDownSeconds: 30 },
     newFingerprint: { minEvents: 5, minShare: 0.2 },
   },
   confirmation: {

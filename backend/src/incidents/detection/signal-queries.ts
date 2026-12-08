@@ -81,6 +81,7 @@ export type QueryKey =
   | 'http.requests'
   | 'latency.p95'
   | 'crashes.processRestarts'
+  | 'crashes.targetDown'
   | 'crashes.containerRestarts'
   | 'crashes.logExits'
   | 'hints.oomLogs'

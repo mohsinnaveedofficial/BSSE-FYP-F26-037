@@ -35,6 +35,11 @@ export interface WindowData {
   crashes: number | null;
   /** Seconds over which `crashes` was counted (window minus grace period). */
   crashSeconds: number;
+  /**
+   * Seconds the scrape target reported up == 0 in the counted part of the post
+   * window. Absent in older stored windows; null when the query is unavailable.
+   */
+  targetDownSeconds?: number | null;
 }
 
 /** Long look-back used as the reference rate for rare crash events. */
@@ -211,15 +216,15 @@ export interface QueryRecord {
 
 export type ReleaseCorrelation =
   | {
-      kind: 'RELEASE';
-      releaseId: string;
-      minutesSinceDeploy: number;
-    }
+    kind: 'RELEASE';
+    releaseId: string;
+    minutesSinceDeploy: number;
+  }
   | {
-      kind: 'RECENT_RELEASE';
-      releaseId: string;
-      minutesSinceDeploy: number;
-    }
+    kind: 'RECENT_RELEASE';
+    releaseId: string;
+    minutesSinceDeploy: number;
+  }
   | { kind: 'NONE'; lastReleaseId: string | null; minutesSinceDeploy: number | null };
 
 /** Everything stored for one detection run: why it fired or did not. */

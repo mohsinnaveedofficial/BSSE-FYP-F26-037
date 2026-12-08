@@ -438,7 +438,10 @@ function describeSignal(
       body = `requests slower than ${o.thresholdSeconds}s: ${o.baselineTailCount} -> ${o.postTailCount} (rate ratio ${s.rateRatio}, dispersion ${s.dispersion}), p=${pText}${adjText}`;
       break;
     default:
-      body = `crashes ${o.postCrashes} vs ${o.expectedPostCrashes} expected, p=${pText}`;
+      body =
+        cmp.test === 'sustained-target-down-rule'
+          ? `scrape target down ${o.targetDownSeconds}s after the grace period (rule: at least ${cmp.guards[0]?.threshold}s)`
+          : `crashes ${o.postCrashes} vs ${o.expectedPostCrashes} expected, p=${pText}`;
   }
   if (status === 'FIRING') return `${body} < alpha ${alpha}`;
   if (status === 'NEAR_MISS') return `${body}; blocked by ${blockedBy ?? 'significance'}`;
