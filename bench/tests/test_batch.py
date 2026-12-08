@@ -321,6 +321,34 @@ class FalseAlarmRate(unittest.TestCase):
         self.assertEqual(s["detection"]["decoy_pass"], 1)
 
 
+class SoakStartGuard(unittest.TestCase):
+    """The soak starts only after Prometheus reports the app target up on consecutive checks."""
+
+    @staticmethod
+    def _up(value: str):
+        return (200, {"data": {"result": [{"value": [0, value]}]}})
+
+    def test_returns_after_three_consecutive_up_checks(self):
+        responses = [self._up("1")] * 3
+        with patch.object(rbench, "_http_json", side_effect=responses) as http, \
+                patch.object(rbench.time, "sleep"):
+            rbench._wait_for_target_up("nest-demo", timeout_s=60.0)
+        self.assertEqual(http.call_count, 3)
+
+    def test_a_flap_restarts_the_count(self):
+        responses = [self._up("1"), self._up("1"), self._up("0"), self._up("1"), self._up("1"), self._up("1")]
+        with patch.object(rbench, "_http_json", side_effect=responses) as http, \
+                patch.object(rbench.time, "sleep"):
+            rbench._wait_for_target_up("nest-demo", timeout_s=60.0)
+        self.assertEqual(http.call_count, 6)
+
+    def test_raises_when_the_target_never_comes_up(self):
+        with patch.object(rbench, "_http_json", return_value=self._up("0")), \
+                patch.object(rbench.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                rbench._wait_for_target_up("nest-demo", timeout_s=0.0)
+
+
 class DryRun(unittest.TestCase):
     def test_dry_run_starts_nothing(self):
         root = Path(tempfile.mkdtemp())

@@ -868,6 +868,29 @@ def run_scenario(
     return result
 
 
+def _wait_for_target_up(job: str, timeout_s: float = 120.0, required_consecutive: int = 3) -> None:
+    """Block until Prometheus reports up == 1 for the job on several checks in a row.
+
+    The soak must not start while the app has no running container: an absent or
+    unreachable target reads as down and is counted as an outage.
+    """
+    query = urllib.parse.urlencode({"query": f'up{{job="{job}"}}'})
+    deadline = time.monotonic() + timeout_s
+    streak = 0
+    while time.monotonic() < deadline:
+        try:
+            _, body = _http_json("GET", f"{PROMETHEUS_URL}/api/v1/query?{query}", timeout=10.0)
+            results = (body.get("data") or {}).get("result") or []
+            ok = bool(results) and all(float(r["value"][1]) == 1.0 for r in results)
+        except Exception:
+            ok = False
+        streak = streak + 1 if ok else 0
+        if streak >= required_consecutive:
+            return
+        time.sleep(5.0)  # one scrape interval apart
+    raise RuntimeError(f"Prometheus target {job} was not up within {timeout_s:.0f}s")
+
+
 def _run_clean_soak(
     app: Dict[str, Any],
     project_id: str,
@@ -906,6 +929,11 @@ def _run_clean_soak(
     })
     _wait_http(f"{app_url}/health", timeout_s=60.0)
     time.sleep(3.0)
+    # Start the clock only when the target is scraped as up and serving traffic.
+    _wait_for_target_up(app["prometheus_job"], timeout_s=120.0)
+    _wait_for_flowing(app_url)
+    warm_up = run_traffic(app_url, rps=rps, duration_s=15.0, seed=seed)
+    _require_traffic(warm_up, "soak warm-up")
     deploy_at = _send_release_webhooks(
         app,
         history["commits"][-3:],
