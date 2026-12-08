@@ -204,10 +204,17 @@ export type DeepPartial<T> = {
  *  {{noise}}        `!~` line filters generated from the ignore list
  * An empty template disables that query.
  */
+/**
+ * RE2 source for "this log line is an error". JSON loggers differ in spacing:
+ * Pino writes `"level":50`, Python's json.dumps writes `"level": "error"`. Both
+ * forms are accepted, so error lines from either stack reach the error count.
+ */
+export const ERROR_LINE_PATTERN =
+  '^\\s*\\{.*("level(?:name)?"\\s*:\\s*("(error|fatal|ERROR|FATAL|CRITICAL|critical)"|50|60)|"statusCode"\\s*:\\s*5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)';
+
 export const DEFAULT_QUERIES: QueryTemplates = {
   errorLogs: {
-    errorFilter:
-      '|~ `^\\s*\\{.*("level(?:name)?":("(error|fatal|ERROR|FATAL|CRITICAL|critical)"|50|60)|"statusCode":5\\d\\d)|^\\s*[^{\\s].*(?i:\\b(error|exception|fatal|traceback)\\b)`',
+    errorFilter: `|~ \`${ERROR_LINE_PATTERN}\``,
     count:
       'sum(count_over_time({{selector}} {{errorFilter}} {{noise}} [{{step}}]))',
     lines: '{{selector}} {{errorFilter}} {{noise}}',
