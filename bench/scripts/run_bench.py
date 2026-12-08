@@ -378,6 +378,7 @@ def _wait_for_flowing(app_url: str, timeout_s: float = 60.0) -> datetime.datetim
 
 
 PRE_DEPLOY_MIN_REQUESTS = 100  # successful baseline requests needed before the fault deploy
+SOAK_DEPLOY_EVERY_S = 300.0  # clean redeploy interval during the clean-traffic soak
 
 
 def _check_pre_deploy_traffic(
@@ -912,9 +913,27 @@ def _run_clean_soak(
         deploy_id=int(time.time() * 10) % 1_000_000_000,
     )
     soak_started_at = datetime.datetime.now(datetime.timezone.utc)
-    traffic = run_traffic(app_url, rps=rps, duration_s=duration_s, seed=seed)
+    # Clean traffic in chunks, with an ordinary clean redeploy between chunks, so the
+    # detector also sees releases during the soak. No fault is ever deployed here.
+    deploy_times = [deploy_at.isoformat()]
+    traffic_parts: List[Dict[str, Any]] = []
+    remaining = duration_s
+    while remaining > 0:
+        chunk = min(SOAK_DEPLOY_EVERY_S, remaining)
+        part = run_traffic(app_url, rps=rps, duration_s=chunk, seed=seed + len(traffic_parts))
+        traffic_parts.append(part)
+        remaining -= chunk
+        if remaining > 0:
+            deploy_times.append(
+                _send_release_webhooks(
+                    app, [], history["head_sha"],
+                    deploy_id=(int(time.time() * 10) + len(deploy_times)) % 1_000_000_000,
+                ).isoformat()
+            )
+    traffic = {k: sum(p.get(k, 0) for p in traffic_parts) for k in traffic_parts[0]}
     traffic_ended_at = datetime.datetime.now(datetime.timezone.utc)
-    print(f"  Clean soak traffic: {traffic}")
+    print(f"  Clean soak traffic: {traffic}; clean deploys: {len(deploy_times)}")
+    _require_traffic(traffic, "soak")
     time.sleep(wait_check_s)
 
     auth_headers = {"Cookie": f"access_token={token}"}
@@ -932,10 +951,12 @@ def _run_clean_soak(
         "scenario_id": "clean-soak",
         "app": app_id,
         "duration_seconds": duration_s,
+        "exposure_seconds": (traffic_ended_at - soak_started_at).total_seconds(),
         "traffic": traffic,
         "false_alarm_count": len(incidents),
         "false_alarm_incidents": incidents,
         "deploy_at": deploy_at.isoformat(),
+        "clean_deploys": deploy_times,
         "timestamps": {
             "started_at": started_at.isoformat(),
             "traffic_started_at": soak_started_at.isoformat(),
@@ -971,7 +992,7 @@ def main() -> int:
     selection.add_argument("--all", action="store_true", help="Run all scenarios")
     selection.add_argument("--soak", action="store_true", help="Run clean traffic and count false alarms")
     parser.add_argument("--benchmark-mode", action="store_true", help="Use shortened detector windows (default: normal 3m/15m windows)")
-    parser.add_argument("--soak-seconds", type=float, default=900.0, help="Clean traffic duration for --soak (default: 900)")
+    parser.add_argument("--soak-seconds", type=float, default=1800.0, help="Clean traffic duration for --soak (default: 1800 = 30 min)")
     parser.add_argument("--soak-app", choices=("nest-demo", "fastapi-demo"), default="nest-demo")
     parser.add_argument("--baseline-seconds", type=float, default=None)
     parser.add_argument("--detect-seconds", type=float, default=None)

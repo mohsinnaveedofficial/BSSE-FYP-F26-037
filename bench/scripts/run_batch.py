@@ -253,6 +253,7 @@ def build_report(
     manifest: Dict[str, Any],
     identity: Dict[str, Any],
     batch_id: str,
+    soak: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     rows = []
     for sc in scenarios:
@@ -280,7 +281,26 @@ def build_report(
         "rows": rows,
         "by_app": _slice(rows, "app"),
         "by_fault_type": _slice(rows, "fault_type"),
-        "gate": _gate(scenarios, latest, manifest, identity),
+        "gate": _gate(scenarios, latest, manifest, identity, soak),
+        "soak": _soak_line(soak),
+    }
+
+
+def _soak_line(soak: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Single soak summary: alarms per hour of clean traffic, with exposure and raw counts."""
+    if not soak:
+        return None
+    exposure = float(soak.get("exposure_seconds") or 0.0)
+    alarms = int(soak.get("false_alarm_count", 0))
+    traffic = soak.get("traffic") or {}
+    return {
+        "alarms": alarms,
+        "exposure_seconds": round(exposure, 1),
+        "clean_deploys": len(soak.get("clean_deploys") or []),
+        "requests_sent": traffic.get("sent"),
+        "requests_ok": traffic.get("ok"),
+        "alarms_per_hour": round(alarms / (exposure / 3600.0), 4) if exposure > 0 else None,
+        "incidents": [i.get("id") for i in (soak.get("false_alarm_incidents") or [])],
     }
 
 
@@ -313,9 +333,10 @@ def _gate(
     latest: Dict[str, Dict[str, Any]],
     manifest: Dict[str, Any],
     identity: Dict[str, Any],
+    soak: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     results = [latest[sc["id"]]["result"] for sc in scenarios if sc["id"] in latest]
-    summary = summarize_results(results, manifest, "latest-valid-per-scenario", identity["commit"])
+    summary = summarize_results(results, manifest, "latest-valid-per-scenario", identity["commit"], soak=soak)
     return {
         "valid_scenarios": len(results),
         "indicative_only": len(results) < INDICATIVE_BELOW,
@@ -349,6 +370,15 @@ def format_report(report: Dict[str, Any]) -> str:
               f"{'Metric':<32} {'Actual':<14} {'Target':<18} Status"]
     for name, actual, target, status in gate["rows"]:
         lines.append(f"{name:<32} {actual:<14} {target:<18} {status}")
+    soak = report.get("soak")
+    if soak:
+        lines += ["", (
+            f"Clean soak: {soak['alarms']} alarm(s) in {soak['exposure_seconds'] / 3600:.2f} h of clean traffic "
+            f"({soak['clean_deploys']} clean deploys; {soak['requests_ok']} of {soak['requests_sent']} requests ok) "
+            f"= {soak['alarms_per_hour']} alarms per hour  [one run; indicative]"
+        )]
+    else:
+        lines += ["", "Clean soak: not run or not completed"]
     return "\n".join(lines)
 
 
@@ -442,6 +472,42 @@ def stale_error(run_dir: Path, sid: str) -> bool:
 # main
 # --------------------------------------------------------------------------- #
 
+SOAK_MINUTES_DEFAULT = 30.0
+
+
+def run_soak(batch_id: str, minutes: float, backend_image: str, log_path: Path) -> Dict[str, Any]:
+    """Clean-traffic soak after the scenarios: ordinary clean deploys, no fault.
+
+    Runs in its own process with the stack torn down before and after, so it
+    starts from empty volumes like every scenario. Returns the state record.
+    """
+    run_id = f"{batch_id}-soak"
+    cmd = [sys.executable, str(BENCH_ROOT / "scripts" / "run_bench.py"), "--soak",
+           "--soak-seconds", str(int(round(minutes * 60))), "--benchmark-mode",
+           "--run-id", run_id, "--seed", "101"]
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    teardown()
+    with open(log_path, "a", encoding="utf-8") as fh:
+        fh.write(f"\n=== soak {run_id}: {minutes:g} min ===\n")
+        fh.flush()
+        env = {**os.environ, "BENCH_EXPECT_BACKEND_IMAGE": backend_image}
+        rc = subprocess.run(cmd, cwd=str(BENCH_ROOT.parent), env=env, stdout=fh,
+                            stderr=subprocess.STDOUT, check=False).returncode
+    teardown()
+    run_dir = RESULTS_DIR / run_id
+    meta = _read_json(run_dir / "soak" / "run_metadata.json") or {}
+    if rc == 0 and meta.get("status") == "completed" and (run_dir / "soak_result.json").exists():
+        return {"status": "completed", "run_id": run_id, "minutes": minutes}
+    error = (_read_json(run_dir / "failure.json") or {}).get("error", {}).get("message") or f"soak exit code {rc}"
+    return {"status": "failed", "run_id": run_id, "minutes": minutes, "last_error": error}
+
+
+def load_soak_result(state_soak: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if not state_soak or state_soak.get("status") != "completed":
+        return None
+    return _read_json(RESULTS_DIR / state_soak["run_id"] / "soak_result.json")
+
+
 def main(argv: Optional[List[str]] = None, results_root: Path = RESULTS_DIR) -> int:
     parser = argparse.ArgumentParser(description="Run benchmark scenarios unattended, one after another")
     parser.add_argument("--tag", help="only scenarios with this tag")
@@ -453,6 +519,9 @@ def main(argv: Optional[List[str]] = None, results_root: Path = RESULTS_DIR) -> 
     parser.add_argument("--skip-build", action="store_true", help="do not rebuild the backend before the batch")
     parser.add_argument("--allow-dirty", action="store_true", help="run with uncommitted code (results not valid)")
     parser.add_argument("--seed", type=int, default=101)
+    parser.add_argument("--soak-minutes", type=float, default=SOAK_MINUTES_DEFAULT,
+                        help="clean-traffic soak after the scenarios (default: 30)")
+    parser.add_argument("--no-soak", action="store_true", help="skip the clean-traffic soak")
     args = parser.parse_args(argv)
 
     manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -559,8 +628,16 @@ def main(argv: Optional[List[str]] = None, results_root: Path = RESULTS_DIR) -> 
     finally:
         save_state(state_path, state)
 
+    soak_state = state.get("soak")
+    if not args.no_soak and not (soak_state and soak_state.get("status") == "completed"):
+        print(f"\n=== clean-traffic soak: {args.soak_minutes:g} min ===")
+        soak_state = run_soak(batch_id, args.soak_minutes, backend_image, batch_dir / "soak.log")
+        state["soak"] = soak_state
+        save_state(state_path, state)
+        print(f"soak {soak_state['status']}: {soak_state.get('run_id')}")
+    soak_result = load_soak_result(soak_state)
     report = build_report(scenarios, find_latest_valid(results_root, scenario_ids, identities, dataset_version)[0],
-                          manifest, identity, batch_id)
+                          manifest, identity, batch_id, soak=soak_result)
     text = format_report(report)
     print("\n" + text)
     batch_dir.mkdir(parents=True, exist_ok=True)

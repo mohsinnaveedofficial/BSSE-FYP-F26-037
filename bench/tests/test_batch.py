@@ -303,6 +303,16 @@ class FalseAlarmRate(unittest.TestCase):
         self.assertEqual(s["detection"]["decoy_pass"], 1)
         self.assertEqual(s["detection"]["decoy_total"], 2)
 
+    def test_soak_line_gives_alarms_per_hour_with_exposure_and_counts(self):
+        soak = {"exposure_seconds": 7200.0, "false_alarm_count": 2, "clean_deploys": ["a", "b", "c"],
+                "traffic": {"sent": 100, "ok": 99}, "false_alarm_incidents": [{"id": "x1"}, {"id": "x2"}]}
+        line = rb._soak_line(soak)
+        self.assertEqual(line["alarms_per_hour"], 1.0)
+        self.assertEqual(line["exposure_seconds"], 7200.0)
+        self.assertEqual(line["clean_deploys"], 3)
+        self.assertEqual(line["requests_ok"], 99)
+        self.assertIsNone(rb._soak_line(None))
+
     def test_no_soak_means_no_rate(self):
         from scripts.eval_results import summarize_results
         s = summarize_results([self._result("d1", False, False)], {"dataset_version": DATASET}, "t", "c")

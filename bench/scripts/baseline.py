@@ -19,7 +19,8 @@ RESULTS_DIR = BENCH_ROOT / "results"
 TARGETS = {
     "crash_fault_recall": 0.90,
     "latency_or_rate_recall": 0.70,
-    "false_alarms_per_service_day": 1.0,
+    # Clean-traffic soak rate. 1 alarm per service per day = 1/24 per hour.
+    "false_alarms_per_hour": 1.0 / 24.0,
     "median_latency_seconds": 120.0,
 }
 
@@ -38,7 +39,7 @@ def evaluate_targets(summary: Dict[str, Any]) -> List[Tuple[str, str, str, str]]
     det = summary["detection"]
     crash_r = det.get("crash_fault_recall")
     lat_r = det.get("latency_or_rate_recall")
-    fa_day = det.get("false_alarms_per_service_day")
+    fa_hour = det.get("false_alarms_per_hour")
     med_lat = (det.get("latency_seconds") or {}).get("median")
     return [
         (
@@ -54,10 +55,10 @@ def evaluate_targets(summary: Dict[str, Any]) -> List[Tuple[str, str, str, str]]
             "PASS" if (lat_r is not None and lat_r >= TARGETS["latency_or_rate_recall"]) else ("NO_DATA" if lat_r is None else "FAIL"),
         ),
         (
-            "False alarms / service / day",
-            f"{fa_day:.2f}" if fa_day is not None else "N/A",
-            "<= 1.00",
-            "PASS" if (fa_day is not None and fa_day <= TARGETS["false_alarms_per_service_day"]) else ("NO_DATA" if fa_day is None else "FAIL"),
+            "False alarms / hour (clean soak)",
+            f"{fa_hour:.4f}" if fa_hour is not None else "N/A",
+            "<= 0.0417 (1/day)",
+            "PASS" if (fa_hour is not None and fa_hour <= TARGETS["false_alarms_per_hour"]) else ("NO_DATA" if fa_hour is None else "FAIL"),
         ),
         (
             "Median detection latency",
