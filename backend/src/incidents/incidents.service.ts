@@ -34,6 +34,7 @@ import { IncidentState } from './enums/incident-state.enum';
 import { NaiveSuspectRankingService } from './analyzer/suspect-ranking.service';
 import { mergePathMapping } from './stack-trace/frame-resolver';
 import { assertValidTransition } from './state-machine/incident-state-machine';
+import { firingSignalNames, IncidentAction, planIncidentAction } from './incident-dedup';
 import {
   DetectionOrchestratorService,
   DetectionOutcome,
@@ -339,44 +340,27 @@ export class IncidentsService implements OnModuleInit {
       'DETECTOR_COOLDOWN_MINUTES',
       DEFAULT_COOLDOWN_MINUTES,
     );
-    const cooldownTime = new Date(Date.now() - cooldownMinutes * 60 * 1000);
 
-    const existingIncident = await this.incidentsRepository.findOne({
-      where: {
-        projectId: project.id,
-        state: Not(In([IncidentState.RESOLVED, IncidentState.DISMISSED])),
-      },
-      order: { detectedAt: 'DESC' },
-    });
-
-    if (existingIncident) {
-      // If an active incident already exists for this release, do not duplicate
-      if (existingIncident.releaseId === release.id) {
-        check.status = 'SUCCESS';
-        check.incidentCreated = false;
-        check.incidentId = existingIncident.id;
-        await this.checksRepository.save(check);
-        return {
-          status: 'SUCCESS',
-          incidentCreated: false,
-          incidentId: existingIncident.id,
-          reason: 'Active incident already exists for this release',
-        };
-      }
-
-      // If created within cooldown period on the same project
-      if (existingIncident.detectedAt > cooldownTime) {
-        check.status = 'SUCCESS';
-        check.incidentCreated = false;
-        check.incidentId = existingIncident.id;
-        await this.checksRepository.save(check);
-        return {
-          status: 'SUCCESS',
-          incidentCreated: false,
-          incidentId: existingIncident.id,
-          reason: `Cooldown active: previous incident detected within last ${cooldownMinutes} minutes`,
-        };
-      }
+    const plan = await this.planIncident(
+      project.id,
+      firingSignalNames(decision.signals),
+      now,
+      cooldownMinutes,
+    );
+    if (plan.kind !== 'CREATE') {
+      const incident = await this.reuseIncident(plan);
+      check.status = 'SUCCESS';
+      check.incidentCreated = false;
+      check.incidentId = incident.id;
+      await this.checksRepository.save(check);
+      return {
+        status: 'SUCCESS',
+        incidentCreated: false,
+        incidentId: incident.id,
+        reason: plan.kind === 'REOPEN'
+          ? 'Same problem recurred within the cooldown: reopened the resolved incident'
+          : 'Same problem is still open: updated the existing incident',
+      };
     }
 
     const saved = await this.createIncident(project, release, outcome, now);
@@ -560,25 +544,24 @@ export class IncidentsService implements OnModuleInit {
       'DETECTOR_COOLDOWN_MINUTES',
       DEFAULT_COOLDOWN_MINUTES,
     );
-    const existing = await this.incidentsRepository.findOne({
-      where: {
-        projectId,
-        state: Not(In([IncidentState.RESOLVED, IncidentState.DISMISSED])),
-      },
-      order: { detectedAt: 'DESC' },
-    });
-    if (
-      existing &&
-      (existing.releaseId === anchor.id ||
-        existing.detectedAt > new Date(now.getTime() - cooldownMinutes * 60 * 1000))
-    ) {
-      row.incidentId = existing.id;
+    const plan = await this.planIncident(
+      projectId,
+      firingSignalNames(decision.signals),
+      now,
+      cooldownMinutes,
+    );
+    if (plan.kind !== 'CREATE') {
+      const incident = await this.reuseIncident(plan);
+      row.incidentCreated = false;
+      row.incidentId = incident.id;
       await this.checksRepository.save(row);
       return {
         status: 'SUCCESS',
         incidentCreated: false,
-        incidentId: existing.id,
-        reason: 'An active or recent incident already covers this project',
+        incidentId: incident.id,
+        reason: plan.kind === 'REOPEN'
+          ? 'Same problem recurred within the cooldown: reopened the resolved incident'
+          : 'Same problem is still open: updated the existing incident',
       };
     }
 
@@ -723,6 +706,7 @@ export class IncidentsService implements OnModuleInit {
     const num = (v: unknown): number => (typeof v === 'number' ? v : 0);
 
     const evidence: IncidentEvidence = {
+      firingSignals: firingSignalNames(decision.signals),
       signals: {
         errorLogs: {
           baselineCount: outcome.legacy.baselineErrorLogs,
@@ -829,7 +813,68 @@ export class IncidentsService implements OnModuleInit {
   }
 
   /**
+   * What a firing check does with the project's incidents (see incident-dedup.ts).
+   */
+  private async planIncident(
+    projectId: string,
+    firingSignals: string[],
+    now: Date,
+    cooldownMinutes: number,
+  ): Promise<IncidentAction> {
+    const open = await this.incidentsRepository.findOne({
+      where: {
+        projectId,
+        state: Not(In([IncidentState.RESOLVED, IncidentState.DISMISSED])),
+      },
+      order: { detectedAt: 'DESC' },
+    });
+    const last = await this.incidentsRepository.findOne({
+      where: { projectId, state: In([IncidentState.RESOLVED]) },
+      order: { resolvedAt: 'DESC' },
+    });
+    const ref = (i: Incident | null) =>
+      i
+        ? {
+          id: i.id,
+          firingSignals: i.evidence?.firingSignals ?? [],
+          resolvedAt: i.resolvedAt ?? null,
+        }
+        : null;
+    return planIncidentAction({
+      open: ref(open),
+      lastResolved: ref(last),
+      firingSignals,
+      now,
+      cooldownMs: cooldownMinutes * 60 * 1000,
+    });
+  }
+
+  /** Apply an UPDATE or REOPEN plan and return the incident the check belongs to. */
+  private async reuseIncident(plan: IncidentAction): Promise<Incident> {
+    if (plan.kind === 'CREATE') {
+      throw new Error('reuseIncident is only for UPDATE or REOPEN');
+    }
+    const incident = await this.incidentsRepository.findOne({ where: { id: plan.incidentId } });
+    if (!incident) {
+      throw new Error(`incident ${plan.incidentId} disappeared before it could be reused`);
+    }
+    if (plan.kind === 'REOPEN') {
+      await this.transitionState(
+        incident,
+        IncidentState.DETECTED,
+        'Reopened: the same problem recurred within the cooldown',
+        'system',
+      );
+      incident.resolvedAt = null;
+      await this.incidentsRepository.save(incident);
+    }
+    return incident;
+  }
+
+  /**
    * Auto-resolve active incidents if metrics recovered or a newer release deployed.
+   * A newer release does not close an incident while the current check is still
+   * degraded: the problem is ongoing, so the open incident keeps it.
    */
   private async checkAutoResolve(
     projectId: string,
@@ -861,7 +906,7 @@ export class IncidentsService implements OnModuleInit {
           'Auto-resolved: telemetry metrics returned to normal baseline',
           'system',
         );
-      } else if (incident.releaseId !== currentReleaseId) {
+      } else if (incident.releaseId !== currentReleaseId && !isCurrentDegraded) {
         // Condition 2: Superseded by a newer successful release
         await this.transitionState(
           incident,

@@ -58,6 +58,8 @@ export interface RankedSuspect {
 }
 
 export interface IncidentEvidence {
+  /** Signals firing when the incident was created; used to match a recurring problem. */
+  firingSignals?: string[];
   signals: {
     errorLogs: {
       baselineCount: number;

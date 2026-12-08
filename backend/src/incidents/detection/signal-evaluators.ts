@@ -201,6 +201,41 @@ export function evaluateHttp5xx(
   return pickConservative('http5xx', comparisons);
 }
 
+/**
+ * Rule, not a statistical test: the target was down for at least
+ * `minDownSeconds` after the grace period. p is reported as 0 so that the
+ * crash alpha check passes; the observed downtime is in `observed`.
+ */
+function sustainedDownEvaluation(downSeconds: number, cfg: DetectorConfig): SignalEvaluation {
+  const min = cfg.guards.crash.minDownSeconds;
+  const guards: GuardResult[] = [
+    guard(
+      'minDownSeconds',
+      downSeconds >= min,
+      round(downSeconds, 1),
+      min,
+      'seconds the scrape target was down after the grace period',
+    ),
+  ];
+  const comparison: SignalComparison = {
+    baseline: 'target-up-rule',
+    valid: true,
+    test: 'sustained-target-down-rule',
+    observed: {
+      postCrashes: 0,
+      expectedPostCrashes: 0,
+      targetDownSeconds: round(downSeconds, 1),
+      exposureUnit: 'seconds',
+    },
+    statistic: { pValue: 0 },
+    guards,
+    guardsPassed: guards.every((x) => x.passed),
+    pValue: 0,
+    ratio: null,
+  };
+  return { signal: 'crashes', comparison, comparisons: [comparison] };
+}
+
 function compare5xx(
   post: WindowData,
   base: WindowData,
@@ -481,9 +516,9 @@ function histogramProfile(series: HistogramBucketSeries[]): HistogramProfile | n
   });
   return source
     ? {
-        buckets,
-        totalByStep: source.counts.map((count) => Math.max(0, count)),
-      }
+      buckets,
+      totalByStep: source.counts.map((count) => Math.max(0, count)),
+    }
     : null;
 }
 
@@ -539,6 +574,12 @@ export function evaluateCrashes(
   reference: CrashReference | null,
   cfg: DetectorConfig,
 ): SignalEvaluation {
+  // A scrape target that stays down past the grace period is a crash on its own.
+  // It needs no reference rate and no HTTP data (a dead target has none).
+  const downSeconds = post.targetDownSeconds ?? null;
+  if (downSeconds !== null && downSeconds >= cfg.guards.crash.minDownSeconds) {
+    return sustainedDownEvaluation(downSeconds, cfg);
+  }
   if (post.crashes === null) {
     return unavailable('crashes', 'crash/restart queries unavailable');
   }

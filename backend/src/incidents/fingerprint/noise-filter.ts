@@ -44,6 +44,7 @@ export const DEFAULT_RULE_IDS = [
   'health-check',
   'client-disconnect',
   'third-party-timeout',
+  'handled-client-error',
 ] as const;
 
 function defaultRules(hosts: string[]): IgnoreRule[] {
@@ -63,6 +64,12 @@ function defaultRules(hosts: string[]): IgnoreRule[] {
         'request aborted|client (?:has )?(?:disconnected|closed (?:the )?(?:connection|request))' +
         '|ClientDisconnect|BrokenPipeError|ConnectionResetError|write EPIPE' +
         '|"message"\\s*:\\s*"aborted"',
+    },
+    {
+      id: 'handled-client-error',
+      description:
+        'Handled 4xx responses logged as exceptions (for example 404 not found). The caller sent a request the server rejected on purpose; the server did not fail. 5xx exceptions still count.',
+      logPattern: '"statusCode"\\s*:\\s*4[0-9]{2}\\s*,\\s*"message"',
     },
   ];
   const escaped = hosts

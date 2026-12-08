@@ -56,7 +56,15 @@ export interface ReplayScenario {
     upperBound: string;
     samples: Array<{ ms: number; value: number }>;
   }>;
+  /**
+   * Scrape liveness (`up`) samples, one per scrape. Absent in snapshots taken
+   * before `up` was recorded, in which case no target-down evidence exists.
+   */
+  upSamples?: Array<{ ms: number; value: number }> | null;
 }
+
+/** Snapshot step used by run_bench.py for the Prometheus range queries. */
+const SNAPSHOT_STEP_SECONDS = 5;
 
 const CRASH_LINE =
   /uncaughtException|unhandledRejection|FATAL ERROR|heap out of memory|OOMKilled|Segmentation fault|SIGSEGV|SIGKILL|exited with code [1-9]|exit code [1-9]|process exited|worker died|Killed process/i;
@@ -150,6 +158,15 @@ export function loadScenario(dir: string): ReplayScenario | null {
     });
   }
 
+  const upSeries = prom.up?.data?.result ?? [];
+  const upSamples: Array<{ ms: number; value: number }> | null = upSeries.length
+    ? upSeries.flatMap((series) =>
+      (series.values ?? [])
+        .map(([t, raw]) => ({ ms: t * 1000, value: parseFloat(raw) }))
+        .filter((sample) => Number.isFinite(sample.value)),
+    )
+    : null;
+
   const times = [
     ...lines.map((l) => l.ms),
     ...requestDeltas.map((r) => r.ms),
@@ -172,6 +189,7 @@ export function loadScenario(dir: string): ReplayScenario | null {
     counterResets: counterResets.sort((a, b) => a - b),
     latency,
     latencyBuckets,
+    upSamples,
   };
 }
 
@@ -233,6 +251,7 @@ export function buildWindow(
 
   let crashes: number | null = null;
   let crashSeconds = (endMs - startMs) / 1000;
+  let targetDownSeconds: number | null = null;
   if (options.includeCrashes) {
     const crashStart = startMs + cfg.windows.crashGraceSeconds * 1000;
     crashSeconds = Math.max(0, (endMs - crashStart) / 1000);
@@ -243,6 +262,12 @@ export function buildWindow(
       (t) => t > crashStart && t <= endMs,
     ).length;
     crashes = Math.max(fromLogs, resets);
+    if (scenario.upSamples) {
+      const downScrapes = scenario.upSamples.filter(
+        (s) => s.ms > crashStart && s.ms <= endMs && s.value === 0,
+      ).length;
+      targetDownSeconds = downScrapes * SNAPSHOT_STEP_SECONDS;
+    }
   }
 
   return {
@@ -256,6 +281,7 @@ export function buildWindow(
     latencyBuckets: latencyBuckets.length ? latencyBuckets : null,
     crashes,
     crashSeconds,
+    targetDownSeconds,
   };
 }
 

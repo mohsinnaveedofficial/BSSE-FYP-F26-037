@@ -93,7 +93,7 @@
           "file": "src/users/users.controller.ts",
           "op": "replace",
           "target": "    return { data: USERS, total: USERS.length };",
-          "replacement": "    const { v7 } = require('uuid') as { v7?: () => string };\n    if (typeof v7 !== 'function') throw new TypeError('uuid.v7 is not a function after dependency bump');\n    return { data: USERS, total: USERS.length };"
+          "replacement": "    const { v8 } = require('uuid') as { v8?: () => string };\n    if (typeof v8 !== 'function') throw new TypeError('uuid.v8 is not a function after dependency bump');\n    return { data: USERS, total: USERS.length };"
         }
       ]
     },

@@ -61,7 +61,7 @@ export interface DetectionOutcome {
 }
 
 /** A required telemetry query failed; the check cannot say anything. */
-export class TelemetryUnavailableError extends Error {}
+export class TelemetryUnavailableError extends Error { }
 
 const sum = (v: number[] | null): number => (v ? v.reduce((s, x) => s + x, 0) : 0);
 
@@ -93,7 +93,7 @@ export class DetectionOrchestratorService {
     private readonly prometheus: PrometheusClientService,
     private readonly grouping: ErrorGroupingService,
     private readonly configs: DetectorConfigService,
-  ) {}
+  ) { }
 
   async run(req: DetectionRequest): Promise<DetectionOutcome> {
     const { config: cfg, warnings } = this.configs.forProject(req.project);
@@ -334,27 +334,30 @@ export class DetectionOrchestratorService {
     };
 
     const latencyQuery = render('latency.p95');
-    const [errorLogs, requests, errors5xx, latencySeries, crashes] = await Promise.all([
+    const [errorLogs, requests, errors5xx, latencySeries, crashes, targetDownSteps] = await Promise.all([
       lokiBuckets('errorLogs.count', 'errorLogs.count', required),
       promBuckets('http.requests', 'http.requests'),
       promBuckets('http.errors5xx', 'http.errors5xx'),
       latencyQuery && seconds >= step
         ? this.tracked<MatrixSeries[]>(
-            queries,
-            {
-              name: 'latency.histogramBuckets',
-              source: 'prometheus',
-              window: label,
-              query: latencyQuery,
-              start: bucketStart,
-              end,
-            },
-            false,
-            () => this.prometheus.queryRange(latencyQuery, bucketStart, end, step),
-          )
+          queries,
+          {
+            name: 'latency.histogramBuckets',
+            source: 'prometheus',
+            window: label,
+            query: latencyQuery,
+            start: bucketStart,
+            end,
+          },
+          false,
+          () => this.prometheus.queryRange(latencyQuery, bucketStart, end, step),
+        )
         : Promise.resolve(null),
       label === 'post-deploy'
         ? this.countCrashes(queries, cfg, req, noise, label, crashStart, end, crashSeconds)
+        : Promise.resolve(null),
+      label === 'post-deploy' && crashSeconds > 0
+        ? this.crashCount(queries, cfg, req, noise, 'crashes.targetDown', 'prometheus', label, crashStart, end, crashSeconds)
         : Promise.resolve(null),
     ]);
 
@@ -371,6 +374,7 @@ export class DetectionOrchestratorService {
         : null,
       crashes,
       crashSeconds,
+      targetDownSeconds: targetDownSteps === null ? null : targetDownSteps * step,
     };
   }
 
@@ -548,8 +552,8 @@ export class DetectionOrchestratorService {
     const release = req.release;
     const hints = release
       ? [release.sha, release.sha.slice(0, 7), release.ref ?? '', release.description ?? '']
-          .map((h) => h.trim())
-          .filter((h) => h.length >= 4)
+        .map((h) => h.trim())
+        .filter((h) => h.length >= 4)
       : [];
 
     const postRoutes = byLabel(routePost, 'route');

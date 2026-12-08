@@ -46,7 +46,13 @@ LOKI_URL = os.getenv("BENCH_LOKI_URL", "http://localhost:3100")
 PROMETHEUS_URL = os.getenv("BENCH_PROMETHEUS_URL", "http://localhost:9090")
 WEBHOOK_SECRET = os.getenv("BENCH_WEBHOOK_SECRET", "opsintel_bench_webhook_secret")
 COMPOSE_ENV: Dict[str, str] = {}
+# Image ID of the backend container this run uses; recorded in every result.
+BACKEND_IMAGE_ID: Optional[str] = None
 ACTIVE_LOG_PATH: Optional[Path] = None
+
+
+class StaleBackendError(RuntimeError):
+    """The running backend is not the image the batch built. Not retried; the batch stops."""
 
 
 def _log(message: str) -> None:
@@ -74,6 +80,15 @@ class _Tee:
         return self.stream.isatty()
 
 
+# Paths that define the code under test. Benchmark output and work copies are
+# excluded, so writing results does not make the code look dirty.
+CODE_PATHSPEC = [
+    ".",
+    ":(exclude)bench/results",
+    ":(exclude)bench/.work",
+]
+
+
 def _git_metadata() -> Dict[str, Any]:
     def git(*args: str) -> str:
         result = subprocess.run(
@@ -86,16 +101,75 @@ def _git_metadata() -> Dict[str, Any]:
         return result.stdout.strip() if result.returncode == 0 else "unknown"
 
     diff = subprocess.run(
-        ["git", "diff", "--binary", "HEAD"],
+        ["git", "diff", "--binary", "HEAD", "--", *CODE_PATHSPEC],
         cwd=str(REPO_ROOT),
         capture_output=True,
         check=False,
     )
-    status = git("status", "--porcelain")
+    status = git("status", "--porcelain", "--", *CODE_PATHSPEC)
     return {
         "commit": git("rev-parse", "HEAD"),
         "dirty": bool(status),
         "tracked_diff_sha256": hashlib.sha256(diff.stdout).hexdigest(),
+    }
+
+
+# Inputs that affect one scenario's saved result. A change elsewhere in the repo
+# (another recipe, docs, other apps) leaves the scenario's saved results valid.
+IDENTITY_DETECTOR_DIRS = ["backend/src/incidents"]
+IDENTITY_RUNNER_PATHS = [
+    "bench/scripts/run_bench.py",
+    "bench/scripts/traffic_gen.py",
+    "bench/scripts/generate_history.py",
+    "bench/injectors/inject_fault.py",
+    "bench/injectors/commit_messages.py",
+    "bench/docker-compose.bench.yml",
+    "bench/infra",
+]
+
+
+def _tracked_files(paths: List[str]) -> List[str]:
+    out = subprocess.run(
+        ["git", "ls-files", "--", *paths],
+        cwd=str(REPO_ROOT), capture_output=True, text=True, check=True,
+    ).stdout
+    return sorted(line for line in out.splitlines() if line)
+
+
+def scenario_identity(scenario: Dict[str, Any]) -> Dict[str, Any]:
+    """Code and data identity for one scenario.
+
+    Covers the scenario's manifest entry, its recipe, its app source, the
+    detector code and the runner code. `dirty` is true when any of those inputs
+    has uncommitted changes.
+    """
+    recipes = json.loads((REPO_ROOT / "bench" / "injectors" / "recipes.json").read_text(encoding="utf-8"))["recipes"]
+    recipe_id = scenario.get("recipe_id")
+    recipe = recipes.get(recipe_id) if recipe_id else None
+    app_paths = [f"bench/demo-apps/{scenario['app']}"]
+    tracked = _tracked_files([*app_paths, *IDENTITY_DETECTOR_DIRS, *IDENTITY_RUNNER_PATHS])
+
+    digest = hashlib.sha256()
+    digest.update(b"manifest\0" + json.dumps(scenario, sort_keys=True).encode("utf-8") + b"\0")
+    digest.update(b"recipe\0" + json.dumps(recipe, sort_keys=True).encode("utf-8") + b"\0")
+    for rel in tracked:
+        digest.update(rel.encode("utf-8") + b"\0")
+        digest.update(hashlib.sha256((REPO_ROOT / rel).read_bytes()).digest())
+
+    scope = ["bench/manifest.json", "bench/injectors/recipes.json", *app_paths,
+             *IDENTITY_DETECTOR_DIRS, *IDENTITY_RUNNER_PATHS]
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--", *scope],
+        cwd=str(REPO_ROOT), capture_output=True, text=True, check=False,
+    ).stdout.strip()
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT), capture_output=True, text=True, check=False,
+    ).stdout.strip() or "unknown"
+    return {
+        "commit": head,
+        "dirty": bool(status),
+        "scenario_identity_sha256": digest.hexdigest(),
+        "scope_files": tracked,
     }
 
 
@@ -262,6 +336,85 @@ def _wait_http(url: str, timeout_s: float = 90.0) -> None:
             last_err = exc
         time.sleep(2.0)
     raise RuntimeError(f"Timed out waiting for {url}: {last_err}")
+
+
+def _verify_backend_image() -> str:
+    """Return the image ID of the running backend container.
+
+    If BENCH_EXPECT_BACKEND_IMAGE is set (the batch sets it after building the
+    backend), refuse to continue when the container runs any other image: that
+    container would be testing older code.
+    """
+    cid = _compose(["ps", "-q", "backend"]).stdout.strip()
+    if not cid:
+        raise RuntimeError("backend container is not running")
+    inspected = subprocess.run(
+        ["docker", "inspect", "-f", "{{.Image}}", cid],
+        capture_output=True, text=True, check=True,
+    )
+    image_id = inspected.stdout.strip()
+    expected = os.getenv("BENCH_EXPECT_BACKEND_IMAGE", "").strip()
+    if expected and not image_id.startswith(expected):
+        raise StaleBackendError(
+            f"backend container runs image {image_id[:19]}, but the batch built {expected}; refusing to test stale code"
+        )
+    return image_id
+
+
+def _wait_for_flowing(app_url: str, timeout_s: float = 60.0) -> datetime.datetime:
+    """Return once the app answers three health probes in a row (traffic can flow)."""
+    deadline = time.monotonic() + timeout_s
+    streak = 0
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(f"{app_url}/health", timeout=3.0) as resp:
+                streak = streak + 1 if resp.status == 200 else 0
+        except Exception:
+            streak = 0
+        if streak >= 3:
+            return datetime.datetime.now(datetime.timezone.utc)
+        time.sleep(1.0)
+    raise RuntimeError(f"app at {app_url} did not answer three health probes within {timeout_s:.0f}s")
+
+
+PRE_DEPLOY_MIN_REQUESTS = 100  # successful baseline requests needed before the fault deploy
+SOAK_DEPLOY_EVERY_S = 300.0  # clean redeploy interval during the clean-traffic soak
+
+
+def _check_pre_deploy_traffic(
+    stats: Dict[str, Any],
+    started: datetime.datetime,
+    ended: datetime.datetime,
+    window_s: float,
+) -> Dict[str, Any]:
+    """Refuse to deploy the fault unless baseline traffic filled the pre-deploy window.
+
+    The detector compares post-deploy traffic with the window just before the
+    deploy. When that window holds almost no requests, its rates are meaningless.
+    """
+    deploy_at = datetime.datetime.now(datetime.timezone.utc)
+    window_start = deploy_at - datetime.timedelta(seconds=window_s)
+    overlap_s = max(0.0, (min(ended, deploy_at) - max(started, window_start)).total_seconds())
+    ok_requests = int(stats.get("ok", 0))
+    record = {
+        "window_s": window_s,
+        "checked_at": deploy_at.isoformat(),
+        "baseline_ok_requests": ok_requests,
+        "baseline_traffic_overlap_s": round(overlap_s, 1),
+        "min_ok_requests": PRE_DEPLOY_MIN_REQUESTS,
+    }
+    if ok_requests < PRE_DEPLOY_MIN_REQUESTS or overlap_s < 0.4 * window_s:
+        raise RuntimeError(
+            f"pre-deploy window too quiet: {ok_requests} baseline requests succeeded and "
+            f"{overlap_s:.0f}s of baseline traffic fell in the last {window_s:.0f}s; refusing to deploy the fault"
+        )
+    return record
+
+
+def _require_traffic(stats: Dict[str, Any], label: str) -> None:
+    """A window with requests sent but none answered is a failed run, not a result."""
+    if int(stats.get("sent", 0)) > 0 and int(stats.get("ok", 0)) == 0:
+        raise RuntimeError(f"{label} traffic not flowing: 0 of {stats['sent']} requests answered")
 
 
 def _psql(sql: str) -> str:
@@ -440,6 +593,11 @@ def _save_telemetry_snapshots(
         "http_5xx_rate": f'sum(rate(http_requests_total{{job="{job}",status_code=~"5.."}}[1m])) or vector(0)',
         "http_p95_latency": f'histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{{job="{job}"}}[1m])) by (le))',
         "http_latency_buckets": f'sum by (le) (increase(http_request_duration_seconds_bucket{{job="{job}"}}[1m]))',
+        # Target liveness and process state, for judging kill, restart and memory scenarios offline.
+        "up": f'up{{job="{job}"}}',
+        "process_start_time_seconds": f'process_start_time_seconds{{job="{job}"}}',
+        "process_resident_memory_bytes": f'process_resident_memory_bytes{{job="{job}"}}',
+        "nodejs_heap_size_used_bytes": f'nodejs_heap_size_used_bytes{{job="{job}"}}',
     }
     prom_snap: Dict[str, Any] = {}
     for key, q in prom_queries.items():
@@ -461,6 +619,7 @@ def run_scenario(
     token: str,
     run_dir: Path,
     baseline_s: float,
+    pre_deploy_window_s: float,
     detect_s: float,
     rps: float,
     wait_check_s: float,
@@ -516,16 +675,45 @@ def run_scenario(
 
     baseline_seed = seed
     post_seed = seed + 1
+    # Build the fault image before the baseline traffic. The clean baseline container
+    # keeps serving during the build, so the pre-deploy window is not left empty.
+    # The fault container is recreated later without a rebuild.
+    injection: Optional[Dict[str, Any]] = None
+    fault_env: Dict[str, str] = {}
+    if scenario["scenario_type"] != "infrastructure":
+        injection = inject_fault(
+            repo_dir=repo_dir,
+            base_ref="main",
+            recipe_id=scenario.get("recipe_id"),
+            branch_name=f"bench/{sid}",
+            params=scenario.get("params") or {},
+            extra_commits=scenario.get("extra_commits", 0),
+            near_miss_files=scenario.get("near_miss_files") or [],
+            scenario_id=sid,
+        )
+        fault_env = {
+            context_env_key: str(repo_dir),
+            "APP_VERSION": "1.1.0",
+            "GIT_SHA": injection["head_sha"][:7],
+            "BUG_ENABLED": "false",
+        }
+        _compose(["build", app_id], env=fault_env)
+
+    traffic_flowing_at = _wait_for_flowing(app_url)
     baseline_traffic_started = datetime.datetime.now(datetime.timezone.utc)
     baseline_traffic = run_traffic(app_url, rps=rps, duration_s=baseline_s, seed=baseline_seed)
     baseline_traffic_ended = datetime.datetime.now(datetime.timezone.utc)
     print(f"  Baseline traffic: {baseline_traffic}")
+    _require_traffic(baseline_traffic, "baseline")
 
     # 2. Deploy fault / decoy / infra change
+    pre_deploy_check = _check_pre_deploy_traffic(
+        baseline_traffic, baseline_traffic_started, baseline_traffic_ended, pre_deploy_window_s,
+    )
+    print(f"  Pre-deploy traffic check: {pre_deploy_check}")
     culprit_sha: Optional[str] = None
     release_commits: List[Dict[str, Any]] = []
     head_sha = base_sha
-    injection: Optional[Dict[str, Any]] = None
 
     if scenario["scenario_type"] == "infrastructure":
         infra_fault = scenario.get("infra_fault")
@@ -543,29 +731,12 @@ def run_scenario(
                 subprocess.run(["docker", "update", "--cpus=0.05", cid], check=True, capture_output=True)
         deploy_dt = _send_release_webhooks(app, [], head_sha, deploy_id=fault_deploy_id)
     else:
-        injection = inject_fault(
-            repo_dir=repo_dir,
-            base_ref="main",
-            recipe_id=scenario.get("recipe_id"),
-            branch_name=f"bench/{sid}",
-            params=scenario.get("params") or {},
-            extra_commits=scenario.get("extra_commits", 0),
-            near_miss_files=scenario.get("near_miss_files") or [],
-            scenario_id=sid,
-        )
         culprit_sha = injection["culprit_commit_sha"]
         head_sha = injection["head_sha"]
         release_commits = injection["release_commits"]
 
-        _compose(
-            ["up", "-d", "--build", "--force-recreate", app_id],
-            env={
-                context_env_key: str(repo_dir),
-                "APP_VERSION": "1.1.0",
-                "GIT_SHA": head_sha[:7],
-                "BUG_ENABLED": "false",
-            },
-        )
+        # The image was built before the baseline traffic, so this only recreates the container.
+        _compose(["up", "-d", "--force-recreate", app_id], env=fault_env)
         _wait_http(f"{app_url}/health", timeout_s=60.0)
         time.sleep(3.0)
         deploy_dt = _send_release_webhooks(app, release_commits, head_sha, deploy_id=fault_deploy_id)
@@ -653,11 +824,13 @@ def run_scenario(
         "incident_checks_file": "incident_checks.json",
         "incident_checks_count": len(incident_checks),
         "baseline_traffic": baseline_traffic,
+        "pre_deploy_check": pre_deploy_check,
         "post_traffic": post_traffic,
         "deploy_at": deploy_dt.isoformat(),
         "timestamps": {
             "scenario_started_at": started_at.isoformat(),
             "baseline_deploy_in_progress_at": baseline_deploy_at.isoformat(),
+            "traffic_flowing_at": traffic_flowing_at.isoformat(),
             "baseline_traffic_started_at": baseline_traffic_started.isoformat(),
             "baseline_traffic_ended_at": baseline_traffic_ended.isoformat(),
             "fault_deploy_success_at": deploy_dt.isoformat(),
@@ -678,6 +851,7 @@ def run_scenario(
     result["metadata"] = {
         "code_version": code_version,
         "dataset_version": dataset_version,
+        "backend_image": BACKEND_IMAGE_ID,
     }
     _write_json(scenario_dir / "result.json", result)
     _write_json(scenario_dir / "run_metadata.json", {
@@ -692,6 +866,29 @@ def run_scenario(
     })
     print(f"  Result: detected={result['detected']} expected={result['expected_detection']} latency_s={detection_latency_s}")
     return result
+
+
+def _wait_for_target_up(job: str, timeout_s: float = 120.0, required_consecutive: int = 3) -> None:
+    """Block until Prometheus reports up == 1 for the job on several checks in a row.
+
+    The soak must not start while the app has no running container: an absent or
+    unreachable target reads as down and is counted as an outage.
+    """
+    query = urllib.parse.urlencode({"query": f'up{{job="{job}"}}'})
+    deadline = time.monotonic() + timeout_s
+    streak = 0
+    while time.monotonic() < deadline:
+        try:
+            _, body = _http_json("GET", f"{PROMETHEUS_URL}/api/v1/query?{query}", timeout=10.0)
+            results = (body.get("data") or {}).get("result") or []
+            ok = bool(results) and all(float(r["value"][1]) == 1.0 for r in results)
+        except Exception:
+            ok = False
+        streak = streak + 1 if ok else 0
+        if streak >= required_consecutive:
+            return
+        time.sleep(5.0)  # one scrape interval apart
+    raise RuntimeError(f"Prometheus target {job} was not up within {timeout_s:.0f}s")
 
 
 def _run_clean_soak(
@@ -732,6 +929,11 @@ def _run_clean_soak(
     })
     _wait_http(f"{app_url}/health", timeout_s=60.0)
     time.sleep(3.0)
+    # Start the clock only when the target is scraped as up and serving traffic.
+    _wait_for_target_up(app["prometheus_job"], timeout_s=120.0)
+    _wait_for_flowing(app_url)
+    warm_up = run_traffic(app_url, rps=rps, duration_s=15.0, seed=seed)
+    _require_traffic(warm_up, "soak warm-up")
     deploy_at = _send_release_webhooks(
         app,
         history["commits"][-3:],
@@ -739,9 +941,27 @@ def _run_clean_soak(
         deploy_id=int(time.time() * 10) % 1_000_000_000,
     )
     soak_started_at = datetime.datetime.now(datetime.timezone.utc)
-    traffic = run_traffic(app_url, rps=rps, duration_s=duration_s, seed=seed)
+    # Clean traffic in chunks, with an ordinary clean redeploy between chunks, so the
+    # detector also sees releases during the soak. No fault is ever deployed here.
+    deploy_times = [deploy_at.isoformat()]
+    traffic_parts: List[Dict[str, Any]] = []
+    remaining = duration_s
+    while remaining > 0:
+        chunk = min(SOAK_DEPLOY_EVERY_S, remaining)
+        part = run_traffic(app_url, rps=rps, duration_s=chunk, seed=seed + len(traffic_parts))
+        traffic_parts.append(part)
+        remaining -= chunk
+        if remaining > 0:
+            deploy_times.append(
+                _send_release_webhooks(
+                    app, [], history["head_sha"],
+                    deploy_id=(int(time.time() * 10) + len(deploy_times)) % 1_000_000_000,
+                ).isoformat()
+            )
+    traffic = {k: sum(p.get(k, 0) for p in traffic_parts) for k in traffic_parts[0]}
     traffic_ended_at = datetime.datetime.now(datetime.timezone.utc)
-    print(f"  Clean soak traffic: {traffic}")
+    print(f"  Clean soak traffic: {traffic}; clean deploys: {len(deploy_times)}")
+    _require_traffic(traffic, "soak")
     time.sleep(wait_check_s)
 
     auth_headers = {"Cookie": f"access_token={token}"}
@@ -759,10 +979,12 @@ def _run_clean_soak(
         "scenario_id": "clean-soak",
         "app": app_id,
         "duration_seconds": duration_s,
+        "exposure_seconds": (traffic_ended_at - soak_started_at).total_seconds(),
         "traffic": traffic,
         "false_alarm_count": len(incidents),
         "false_alarm_incidents": incidents,
         "deploy_at": deploy_at.isoformat(),
+        "clean_deploys": deploy_times,
         "timestamps": {
             "started_at": started_at.isoformat(),
             "traffic_started_at": soak_started_at.isoformat(),
@@ -789,7 +1011,7 @@ def _run_clean_soak(
 
 
 def main() -> int:
-    global ACTIVE_LOG_PATH, COMPOSE_ENV
+    global ACTIVE_LOG_PATH, COMPOSE_ENV, BACKEND_IMAGE_ID
 
     parser = argparse.ArgumentParser(description="Run OpsIntel-Bench scenarios or a clean soak")
     selection = parser.add_mutually_exclusive_group(required=True)
@@ -798,7 +1020,7 @@ def main() -> int:
     selection.add_argument("--all", action="store_true", help="Run all scenarios")
     selection.add_argument("--soak", action="store_true", help="Run clean traffic and count false alarms")
     parser.add_argument("--benchmark-mode", action="store_true", help="Use shortened detector windows (default: normal 3m/15m windows)")
-    parser.add_argument("--soak-seconds", type=float, default=900.0, help="Clean traffic duration for --soak (default: 900)")
+    parser.add_argument("--soak-seconds", type=float, default=1800.0, help="Clean traffic duration for --soak (default: 1800 = 30 min)")
     parser.add_argument("--soak-app", choices=("nest-demo", "fastapi-demo"), default="nest-demo")
     parser.add_argument("--baseline-seconds", type=float, default=None)
     parser.add_argument("--detect-seconds", type=float, default=None)
@@ -846,7 +1068,10 @@ def main() -> int:
     ACTIVE_LOG_PATH = run_dir / "runner.log"
     old_stdout, old_stderr = sys.stdout, sys.stderr
     sys.stdout, sys.stderr = _Tee(old_stdout, ACTIVE_LOG_PATH), _Tee(old_stderr, ACTIVE_LOG_PATH)
-    code_version = _git_metadata()
+    if len(selected) == 1 and not args.soak:
+        code_version = scenario_identity(selected[0])
+    else:
+        code_version = _git_metadata()
     metadata = {
         "run_id": args.run_id,
         "status": "running",
@@ -882,6 +1107,8 @@ def main() -> int:
         print(f"Starting OpsIntel-Bench core stack (backend={BACKEND_URL})...")
         _compose(["up", "-d", "postgres", "redis", "loki", "promtail", "prometheus", "backend"])
         _wait_http(f"{BACKEND_URL}/", timeout_s=120.0)
+        BACKEND_IMAGE_ID = _verify_backend_image()
+        print(f"Backend container image: {BACKEND_IMAGE_ID}")
         _wait_http(f"{LOKI_URL}/ready", timeout_s=60.0)
         _wait_http(f"{PROMETHEUS_URL}/-/ready", timeout_s=60.0)
         token, project_ids = _ensure_bench_auth_and_projects(manifest)
@@ -916,6 +1143,7 @@ def main() -> int:
                         token=token,
                         run_dir=run_dir,
                         baseline_s=baseline_s,
+        pre_deploy_window_s=120.0 if benchmark_defaults else 180.0,
                         detect_s=detect_s,
                         rps=args.rps,
                         wait_check_s=wait_check_s,

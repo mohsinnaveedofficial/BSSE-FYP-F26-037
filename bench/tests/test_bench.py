@@ -137,7 +137,8 @@ class TestOpsIntelBench(unittest.TestCase):
             summary = evaluate_run(run_dir)
             self.assertEqual(summary["detection"]["crash_fault_recall"], 1.0)
             self.assertEqual(summary["detection"]["decoy_false_alarm_rate"], 0.0)
-            self.assertEqual(summary["detection"]["false_alarms_per_service_day"], 0.0)
+            # False alarm rates come only from a soak run; decoys alone give none.
+            self.assertIsNone(summary["detection"]["false_alarms_per_service_day"])
             self.assertEqual(summary["attribution"]["status"], "STUB_STAGE_2")
             self.assertTrue((run_dir / "summary.md").exists())
 

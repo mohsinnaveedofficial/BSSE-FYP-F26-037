@@ -14,6 +14,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -77,6 +78,25 @@ def _apply_patch(repo_dir: Path, patch: Dict[str, Any], params: Dict[str, Any]) 
         raise ValueError(f"Unsupported patch op: {op}")
 
     file_path.write_text(updated, encoding="utf-8", newline="\n")
+
+
+def _refresh_lockfile(repo_dir: Path, patched_files: List[str]) -> None:
+    """Rewrite package-lock.json when a recipe changed package.json.
+
+    Without this, `npm ci` refuses to install the bumped dependency, and the
+    benchmark fails at image build instead of at the injected fault.
+    """
+    if "package.json" not in patched_files or not (repo_dir / "package-lock.json").exists():
+        return
+    npm = shutil.which("npm")
+    if npm is None:
+        raise RuntimeError("npm is required on the host to update package-lock.json for this recipe")
+    res = subprocess.run(
+        [npm, "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
+        cwd=str(repo_dir), capture_output=True, text=True, check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(f"npm could not update package-lock.json: {res.stderr.strip()[-500:]}")
 
 
 def _extract_changed_lines(repo_dir: Path, sha: str) -> Dict[str, List[int]]:
@@ -154,6 +174,7 @@ def inject_fault(
             _apply_patch(repo_dir, patch, merged_params)
 
         patched = recipe_files(recipe)
+        _refresh_lockfile(repo_dir, patched)
         msg = commit_message(release_key(seed, position), patched)
         culprit_sha = _commit_with_timestamp(repo_dir, msg, ts_cursor, patched)
         lines_changed = _extract_changed_lines(repo_dir, culprit_sha)
