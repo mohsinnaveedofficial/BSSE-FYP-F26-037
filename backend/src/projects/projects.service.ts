@@ -1,8 +1,12 @@
 import {
+  BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isValidPrometheusJob, validLokiLabels } from '../incidents/telemetry/telemetry-scope';
+import { Role } from '../users/enums/role.enum';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, In, QueryFailedError, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
@@ -12,6 +16,23 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { Project } from './entities/project.entity';
 import { ProjectMember } from './entities/project-member.entity';
 import { ProjectStack } from './enums/project-stack.enum';
+
+/** Admins and super admins: the roles that may change a project's telemetry scope. */
+function isAdminRole(role: Role | undefined): boolean {
+  return role === Role.ADMIN || role === Role.SUPER_ADMIN;
+}
+
+/** True when two label sets hold the same names and values, in any key order. */
+function sameLabels(
+  a: Record<string, string> | null,
+  b: Record<string, string> | null,
+): boolean {
+  const normal = (labels: Record<string, string> | null) =>
+    labels && Object.keys(labels).length > 0
+      ? JSON.stringify(Object.entries(labels).sort(([x], [y]) => x.localeCompare(y)))
+      : 'null';
+  return normal(a) === normal(b);
+}
 
 @Injectable()
 export class ProjectsService {
@@ -94,23 +115,53 @@ export class ProjectsService {
     return this.findAccessibleOrFail(id, userId);
   }
 
+  /**
+   * Updates a project. The telemetry scope (Prometheus job and Loki labels)
+   * can be changed by admins and super admins only. Any other member may still
+   * save the other settings, as long as the telemetry values are unchanged.
+   */
   async update(
     id: string,
     userId: string,
     dto: UpdateProjectDto,
+    actorRole?: Role,
   ): Promise<Project> {
     const project = await this.findAccessibleOrFail(id, userId);
+
+    // An empty job or an empty labels object means "not set".
+    const prometheusJob = dto.prometheusJob === '' ? null : dto.prometheusJob;
+    const lokiLabels =
+      dto.lokiLabels && Object.keys(dto.lokiLabels).length === 0 ? null : dto.lokiLabels;
+
+    if (prometheusJob !== undefined && prometheusJob !== null && !isValidPrometheusJob(prometheusJob)) {
+      throw new BadRequestException(
+        'prometheusJob must be 1 to 128 letters, digits, dots, colons, slashes, dashes or underscores',
+      );
+    }
+    if (lokiLabels !== undefined && lokiLabels !== null && !validLokiLabels(lokiLabels)) {
+      throw new BadRequestException(
+        'lokiLabels must have up to 8 names (letters, digits, underscores) and values of 1 to 200 characters without control characters',
+      );
+    }
+
+    const scopeChanged =
+      (prometheusJob !== undefined && prometheusJob !== project.prometheusJob) ||
+      (lokiLabels !== undefined && !sameLabels(lokiLabels, project.lokiLabels));
+    if (scopeChanged && !isAdminRole(actorRole)) {
+      throw new ForbiddenException('Only admins can change the Prometheus job or Loki labels');
+    }
+
     if (dto.name !== undefined) {
       project.name = dto.name;
     }
     if (dto.stack !== undefined) {
       project.stack = dto.stack;
     }
-    if (dto.lokiLabels !== undefined) {
-      project.lokiLabels = dto.lokiLabels;
+    if (lokiLabels !== undefined) {
+      project.lokiLabels = lokiLabels;
     }
-    if (dto.prometheusJob !== undefined) {
-      project.prometheusJob = dto.prometheusJob;
+    if (prometheusJob !== undefined) {
+      project.prometheusJob = prometheusJob;
     }
     if (dto.deployTargetType !== undefined) {
       project.deployTargetType = dto.deployTargetType;

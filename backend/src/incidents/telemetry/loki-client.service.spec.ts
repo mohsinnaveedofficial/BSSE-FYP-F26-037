@@ -33,9 +33,12 @@ describe('LokiClientService', () => {
       expect(q).toBe('{app="nest-demo"}');
     });
 
-    it('falls back to app="nest-demo" when labels are null', () => {
-      const q = service.buildLogQuery(null, false);
-      expect(q).toBe('{app="nest-demo"}');
+    it('refuses to build a query without labels: no fallback app label', () => {
+      expect(() => service.buildLogQuery(null, false)).toThrow(
+        'Loki labels are not configured for this project',
+      );
+      expect(() => service.buildLogQuery({}, true)).toThrow('not configured');
+      expect(() => service.buildLogQuery({ 'bad-name': 'x' }, false)).toThrow('not configured');
     });
   });
 

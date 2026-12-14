@@ -28,6 +28,7 @@ import {
   pullRequestTitle,
   sanitizeAppName,
 } from './generation/onboarding-plan';
+import { applyOnboardingTelemetry } from './generation/telemetry-scope';
 import { OnboardingValidationService } from './onboarding-validation.service';
 import { RepoSnapshot, StackDetection } from './onboarding.types';
 
@@ -142,6 +143,9 @@ export class OnboardingService {
       }),
     );
 
+    // The generated code emits these labels, so the project can be monitored
+    // as soon as the PR is open. Values an admin already set are kept.
+    applyOnboardingTelemetry(project);
     project.onboardingState = OnboardingState.PR_OPENED;
     project.onboardingBranch = branch;
     project.onboardingPrNumber = pullRequest.number;

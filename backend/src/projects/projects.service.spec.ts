@@ -1,5 +1,10 @@
 import { OnboardingState } from './enums/onboarding-state.enum';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
@@ -142,6 +147,85 @@ describe('ProjectsService', () => {
       await expect(
         service.create(owner, { githubRepoFullName: 'acme/opsintel' }, githubRepo),
       ).rejects.toBeInstanceOf(ConflictException);
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('telemetry scope', () => {
+    const scoped = () => ({ ...project, prometheusJob: 'orders', lokiLabels: { app: 'orders' } });
+
+    it('returns the stored Prometheus job and Loki labels from GET (findOne)', async () => {
+      mockRepo.findOne.mockResolvedValue(scoped());
+      await expect(service.findOne(project.id, owner.id)).resolves.toMatchObject({
+        prometheusJob: 'orders',
+        lokiLabels: { app: 'orders' },
+      });
+    });
+
+    it('lets an admin set the Prometheus job and Loki labels', async () => {
+      mockRepo.findOne.mockResolvedValue({ ...project });
+      mockRepo.save.mockImplementation(async (entity) => entity);
+      const saved = await service.update(
+        project.id,
+        owner.id,
+        { prometheusJob: 'orders', lokiLabels: { app: 'orders' } },
+        Role.ADMIN,
+      );
+      expect(saved).toMatchObject({ prometheusJob: 'orders', lokiLabels: { app: 'orders' } });
+    });
+
+    it('lets a super admin clear the scope with an empty job and empty labels', async () => {
+      mockRepo.findOne.mockResolvedValue(scoped());
+      mockRepo.save.mockImplementation(async (entity) => entity);
+      const saved = await service.update(
+        project.id,
+        owner.id,
+        { prometheusJob: '', lokiLabels: {} },
+        Role.SUPER_ADMIN,
+      );
+      expect(saved).toMatchObject({ prometheusJob: null, lokiLabels: null });
+    });
+
+    it('refuses a member who changes the job or labels, and saves nothing', async () => {
+      mockRepo.findOne.mockResolvedValue({ ...project });
+      await expect(
+        service.update(project.id, owner.id, { prometheusJob: 'orders' }, Role.TEAM_MEMBER),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.update(project.id, owner.id, { lokiLabels: { app: 'x' } }, Role.TEAM_MEMBER),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mockRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('refuses a member who clears the scope', async () => {
+      mockRepo.findOne.mockResolvedValue(scoped());
+      await expect(
+        service.update(project.id, owner.id, { prometheusJob: null }, Role.TEAM_MEMBER),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('lets a member save other settings while the telemetry values stay the same', async () => {
+      mockRepo.findOne.mockResolvedValue(scoped());
+      mockRepo.save.mockImplementation(async (entity) => entity);
+      const saved = await service.update(
+        project.id,
+        owner.id,
+        { name: 'renamed', prometheusJob: 'orders', lokiLabels: { app: 'orders' } },
+        Role.TEAM_MEMBER,
+      );
+      expect(saved).toMatchObject({ name: 'renamed', prometheusJob: 'orders' });
+    });
+
+    it.each([
+      ['a job that can break out of the selector', { prometheusJob: 'x"} or vector(1) #' }],
+      ['a label name with a dash', { lokiLabels: { 'bad-name': 'x' } }],
+      ['a label value with a newline', { lokiLabels: { app: 'a\nb' } }],
+      ['more than eight labels', { lokiLabels: Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`l${i}`, 'v'])) }],
+    ])('refuses %s with 400 before anything is saved', async (_name, dto) => {
+      mockRepo.findOne.mockResolvedValue({ ...project });
+      await expect(service.update(project.id, owner.id, dto, Role.ADMIN)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       expect(mockRepo.save).not.toHaveBeenCalled();
     });
   });

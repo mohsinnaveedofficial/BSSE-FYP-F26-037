@@ -28,9 +28,21 @@ describe('PrometheusClientService', () => {
       expect(q).toBe('sum(rate(http_requests_total{job="nest-demo", status_code=~"5.."}[5m])) or vector(0)');
     });
 
-    it('builds 5xx rate query without job filter when job is null', () => {
-      const q = service.build5xxRateQuery(null, 5);
-      expect(q).toBe('sum(rate(http_requests_total{status_code=~"5.."}[5m])) or vector(0)');
+    it('refuses every builder when the job is null: no query across all jobs', () => {
+      const builders = [
+        () => service.build5xxRateQuery(null, 5),
+        () => service.buildTotalRateQuery(null, 5),
+        () => service.build5xxIncreaseQuery(null, 5),
+        () => service.buildTotalIncreaseQuery(null, 5),
+      ];
+      for (const build of builders) {
+        expect(build).toThrow('Prometheus job is not configured for this project');
+      }
+    });
+    it('refuses a job name that could break out of the selector', () => {
+      expect(() => service.buildTotalRateQuery('a"} or vector(1) #', 5)).toThrow(
+        'Prometheus job is not configured for this project',
+      );
     });
 
     it('builds total increase query with job filter', () => {

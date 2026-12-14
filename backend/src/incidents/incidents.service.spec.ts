@@ -703,6 +703,80 @@ describe('IncidentsService', () => {
     });
   });
 
+  describe('telemetry scope', () => {
+    const NOW = new Date('2026-01-01T15:00:00Z');
+    const unconfigured = { ...fakeProject, lokiLabels: null, prometheusJob: null };
+    const expectNoQueries = () => {
+      expect(mockLokiClient.queryRange).not.toHaveBeenCalled();
+      expect(mockLokiClient.queryMetricRange).not.toHaveBeenCalled();
+      expect(mockPrometheusClient.queryRange).not.toHaveBeenCalled();
+      expect(mockPrometheusClient.queryScalar).not.toHaveBeenCalled();
+    };
+
+    it('skips a release check for a project with neither field set: no query, no incident', async () => {
+      mockReleasesRepo.findOne.mockResolvedValue({ ...fakeRelease, project: unconfigured });
+      const runSpy = jest.spyOn(orchestrator, 'run');
+
+      const r = await service.runDetectionCheck('rel-1', 3);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', incidentCreated: false, skipReason: 'NOT_CONFIGURED' });
+      expect(runSpy).not.toHaveBeenCalled();
+      expectNoQueries();
+      expect(mockIncidentsRepo.save).not.toHaveBeenCalled();
+      expect(mockIncidentsRepo.create).not.toHaveBeenCalled();
+      const saved = mockChecksRepo.save.mock.calls.at(-1)[0];
+      expect(saved).toMatchObject({ status: 'SKIPPED', incidentCreated: false, incidentId: null });
+      expect(saved.summary).toEqual({
+        skipReason: 'NOT_CONFIGURED',
+        missing: ['prometheusJob', 'lokiLabels'],
+      });
+    });
+
+    it('skips when only the Loki labels are missing: the job alone never scopes a query', async () => {
+      mockReleasesRepo.findOne.mockResolvedValue({
+        ...fakeRelease,
+        project: { ...fakeProject, lokiLabels: null },
+      });
+
+      const r = await service.runDetectionCheck('rel-1', 3);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' });
+      expectNoQueries();
+      expect(mockChecksRepo.save.mock.calls.at(-1)[0].summary).toEqual({
+        skipReason: 'NOT_CONFIGURED',
+        missing: ['lokiLabels'],
+      });
+    });
+
+    it('skips with INVALID_CONFIGURATION when a stored job cannot be used in a query', async () => {
+      mockReleasesRepo.findOne.mockResolvedValue({
+        ...fakeRelease,
+        project: { ...fakeProject, prometheusJob: 'x"} or vector(1) #' },
+      });
+
+      const r = await service.runDetectionCheck('rel-1', 3);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', skipReason: 'INVALID_CONFIGURATION' });
+      expectNoQueries();
+      expect(mockIncidentsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('skips a monitor tick for an unconfigured project and creates no incident', async () => {
+      configValues.DETECTOR_MONITOR_ENABLED = 'true';
+      mockProjectsRepo.findOne.mockResolvedValue(unconfigured);
+      const runSpy = jest.spyOn(orchestrator, 'run');
+
+      const r = await service.runMonitorCheck('proj-1', false, NOW);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', incidentCreated: false, skipReason: 'NOT_CONFIGURED' });
+      expect(runSpy).not.toHaveBeenCalled();
+      expectNoQueries();
+      expect(mockIncidentsRepo.save).not.toHaveBeenCalled();
+      const saved = mockChecksRepo.save.mock.calls.at(-1)[0];
+      expect(saved).toMatchObject({ status: 'SKIPPED', releaseId: 'rel-1', incidentCreated: false });
+    });
+  });
+
   describe('ongoing monitoring', () => {
     // three hours after the anchor release: well outside the correlation look-back
     const NOW = new Date('2026-01-01T15:00:00Z');
@@ -867,16 +941,28 @@ describe('IncidentsService', () => {
       expect(r.status).toBe('SKIPPED');
     });
 
-    it('sweeps all projects that have telemetry configured', async () => {
+    it('sweeps configured projects and records unconfigured ones as skipped', async () => {
       monitorOn();
-      mockProjectsRepo.find.mockResolvedValue([
-        fakeProject,
-        { ...fakeProject, id: 'proj-2', lokiLabels: null, prometheusJob: null },
-      ]);
+      const unconfigured = { ...fakeProject, id: 'proj-2', lokiLabels: null, prometheusJob: null };
+      mockProjectsRepo.find.mockResolvedValue([fakeProject, unconfigured]);
+      mockProjectsRepo.findOne.mockImplementation(async ({ where }: { where: { id: string } }) =>
+        where.id === 'proj-2' ? unconfigured : fakeProject,
+      );
+      mockReleasesRepo.findOne.mockImplementation(
+        async ({ where }: { where: { projectId?: string } }) =>
+          where.projectId === 'proj-2' ? { ...fakeRelease, id: 'rel-2', projectId: 'proj-2' } : fakeRelease,
+      );
       monitorTelemetry({});
+      const runSpy = jest.spyOn(orchestrator, 'run');
       const r = await service.runMonitorSweep(NOW);
       expect(r).toEqual({ checked: 1, incidents: 0, errors: 0 });
-      expect(mockProjectsRepo.findOne).toHaveBeenCalledTimes(1);
+      expect(mockProjectsRepo.findOne).toHaveBeenCalledTimes(2);
+      expect(runSpy.mock.calls.map((call) => call[0].project.id)).not.toContain('proj-2');
+      const skipped = mockChecksRepo.save.mock.calls
+        .map((call: [{ releaseId: string }]) => call[0])
+        .find((row: { releaseId: string }) => row.releaseId === 'rel-2');
+      expect(skipped).toMatchObject({ status: 'SKIPPED', incidentCreated: false });
+      expect(skipped.summary).toMatchObject({ skipReason: 'NOT_CONFIGURED' });
     });
   });
 

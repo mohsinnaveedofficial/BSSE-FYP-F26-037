@@ -179,6 +179,7 @@ export function pullRequestBody(
   lines.push(
     '- Pushes to the default branch publish `ghcr.io/<owner>/<repo>:<commit SHA>` and record a GitHub Deployment.',
     '- To redeploy an existing image, run the "OpsIntel CI" workflow manually and set `image_tag` to its commit SHA.',
+    `- Telemetry: OpsIntel reads this app's metrics from the Prometheus job \`${appName}\` and its logs from the label \`app="${appName}"\`. Keep your Prometheus scrape job and your container labels in step with these values. OpsIntel stores the same values on the project.`,
   );
   return lines.join('\n');
 }
@@ -309,7 +310,7 @@ function planFastApi(ctx: Context): void {
     placeNewFile(ctx, `${observabilityDir}/${name}`, renderTemplate(`fastapi/observability/${name}.tmpl`, {
       APP_NAME: ctx.appName,
       APP_VERSION: settings.appVersion,
-    }), 'Prometheus /metrics (prometheus-fastapi-instrumentator), /health, and JSON request and error logs.');
+    }), 'Prometheus /metrics (prometheus_client), /health, and JSON request and error logs.');
   }
 
   const requirements = appendRequirements(requirementsSource!, FASTAPI_REQUIREMENTS);

@@ -1,4 +1,22 @@
 import type { MatrixSeries } from '../incidents/telemetry/series';
+import {
+  MAX_LOKI_LABELS,
+  MAX_LOKI_LABEL_VALUE_LENGTH,
+  escapeLabelValue,
+  hasControlCharacter,
+  isValidPrometheusJob,
+  lokiSelector,
+} from '../incidents/telemetry/telemetry-scope';
+
+// Shared with detection: one definition of a safe job and label scope.
+export {
+  MAX_LOKI_LABELS,
+  MAX_LOKI_LABEL_VALUE_LENGTH,
+  escapeLabelValue,
+  hasControlCharacter,
+  isValidPrometheusJob,
+  lokiSelector,
+};
 
 /**
  * Fixed query allow-list for the monitoring page. Every query is built here
@@ -87,31 +105,6 @@ export function timeAt(grid: TimeGrid, index: number): number {
   return grid.startSec + index * grid.stepSeconds;
 }
 
-const PROMETHEUS_JOB_PATTERN = /^[A-Za-z0-9_.:/-]{1,128}$/;
-const LOKI_LABEL_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-/** True when the string has an ASCII control character (code 0-31 or 127). */
-export function hasControlCharacter(value: string): boolean {
-  for (let i = 0; i < value.length; i += 1) {
-    const code = value.charCodeAt(i);
-    if (code < 32 || code === 127) return true;
-  }
-  return false;
-}
-export const MAX_LOKI_LABELS = 8;
-export const MAX_LOKI_LABEL_VALUE_LENGTH = 200;
-
-/** True when a stored Prometheus job name can be placed in a query without escaping. */
-export function isValidPrometheusJob(
-  job: string | null | undefined,
-): job is string {
-  return typeof job === 'string' && PROMETHEUS_JOB_PATTERN.test(job);
-}
-
-/** Escapes a label value for a double-quoted PromQL or LogQL string. */
-export function escapeLabelValue(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-}
-
 /**
  * Prometheus selectors for one job. Each query is a fixed template with one
  * window and one job. The share of 5xx responses is computed from the two
@@ -130,31 +123,6 @@ export function buildPrometheusQueries(job: string, windowSeconds: number) {
 export type PrometheusQueryName = keyof ReturnType<
   typeof buildPrometheusQueries
 >;
-
-/**
- * LogQL stream selector from the project's Loki labels. Returns null when the
- * labels are missing or invalid, so no query runs without a project scope.
- */
-export function lokiSelector(
-  labels: Record<string, unknown> | null | undefined,
-): string | null {
-  if (!labels || typeof labels !== 'object' || Array.isArray(labels))
-    return null;
-  const entries = Object.entries(labels);
-  if (entries.length === 0 || entries.length > MAX_LOKI_LABELS) return null;
-  const pairs: string[] = [];
-  for (const [name, value] of entries) {
-    if (!LOKI_LABEL_NAME_PATTERN.test(name)) return null;
-    if (typeof value !== 'string' || value.length === 0) return null;
-    if (
-      value.length > MAX_LOKI_LABEL_VALUE_LENGTH ||
-      hasControlCharacter(value)
-    )
-      return null;
-    pairs.push(`${name}="${escapeLabelValue(value)}"`);
-  }
-  return `{${pairs.join(', ')}}`;
-}
 
 /** Log lines at error level, for the error-log panel. */
 export function buildErrorLogQuery(selector: string): string {

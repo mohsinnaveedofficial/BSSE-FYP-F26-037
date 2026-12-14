@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { GithubAppService } from '../github/github-app.service';
 import { Project } from '../projects/entities/project.entity';
 import { OnboardingState } from '../projects/enums/onboarding-state.enum';
+import { applyOnboardingTelemetry } from './generation/telemetry-scope';
 import { redactSecrets, summarizeJobLog } from './failure-summary';
 import {
   DEFAULT_VALIDATION_TIMEOUT_MINUTES,
@@ -130,6 +131,9 @@ export class OnboardingValidationService {
 
     if (run.conclusion === 'success') {
       project.onboardingState = OnboardingState.VALIDATED;
+      // Set again once the generated code has built and tested. Keeps the scope
+      // in place if an earlier write was skipped or cleared.
+      applyOnboardingTelemetry(project);
       project.onboardingFailureReason = null;
     } else {
       project.onboardingState = OnboardingState.FAILED;

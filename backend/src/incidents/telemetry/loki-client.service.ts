@@ -11,6 +11,7 @@ import {
   parseMatrix,
   parseVector,
 } from './series';
+import { TelemetryScopeError, lokiSelector } from './telemetry-scope';
 
 export interface LokiLogEntry {
   timestamp: string;
@@ -172,15 +173,21 @@ export class LokiClientService {
     return (await response.json()) as T;
   }
 
+  /**
+   * Stream selector for a project's Loki labels. Throws when the labels are
+   * missing or unsafe. There is no fallback label, so the query can only
+   * select the project's own streams.
+   */
   buildLogQuery(
     lokiLabels: Record<string, string> | null,
     filterError = true,
   ): string {
-    const labelMatchers = Object.entries(lokiLabels ?? { app: 'nest-demo' })
-      .map(([k, v]) => `${k}="${v}"`)
-      .join(', ');
-
-    const selector = `{${labelMatchers}}`;
+    const selector = lokiSelector(lokiLabels);
+    if (!selector) {
+      throw new TelemetryScopeError(
+        'Loki labels are not configured for this project; the query was refused',
+      );
+    }
     if (filterError) {
       // Look for error level or 5xx in json or plain text
       return `${selector} | json | level="error" or statusCode >= 500`;

@@ -11,6 +11,24 @@ import {
   parseMatrix,
   parseVector,
 } from './series';
+import {
+  TelemetryScopeError,
+  isValidPrometheusJob,
+  escapeLabelValue,
+} from './telemetry-scope';
+
+/**
+ * `job="x", ` for the project's Prometheus job. Throws when the job is not set,
+ * so no query can run across every job on the server.
+ */
+function jobFilterFor(job: string | null): string {
+  if (!isValidPrometheusJob(job)) {
+    throw new TelemetryScopeError(
+      'Prometheus job is not configured for this project; the query was refused',
+    );
+  }
+  return `job="${escapeLabelValue(job)}", `;
+}
 
 export interface PrometheusMetricResult {
   metric: Record<string, string>;
@@ -87,17 +105,17 @@ export class PrometheusClientService {
   }
 
   build5xxRateQuery(job: string | null, windowMinutes: number): string {
-    const jobFilter = job ? `job="${job}", ` : '';
+    const jobFilter = jobFilterFor(job);
     return `sum(rate(http_requests_total{${jobFilter}status_code=~"5.."}[${windowMinutes}m])) or vector(0)`;
   }
 
   buildTotalRateQuery(job: string | null, windowMinutes: number): string {
-    const jobFilter = job ? `job="${job}", ` : '';
+    const jobFilter = jobFilterFor(job);
     return `sum(rate(http_requests_total{${jobFilter}}[${windowMinutes}m])) or vector(0)`;
   }
 
   build5xxIncreaseQuery(job: string | null, windowMinutes: number): string {
-    const jobFilter = job ? `job="${job}", ` : '';
+    const jobFilter = jobFilterFor(job);
     return `sum(increase(http_requests_total{${jobFilter}status_code=~"5.."}[${windowMinutes}m])) or vector(0)`;
   }
 
@@ -162,7 +180,7 @@ export class PrometheusClientService {
   }
 
   buildTotalIncreaseQuery(job: string | null, windowMinutes: number): string {
-    const jobFilter = job ? `job="${job}", ` : '';
+    const jobFilter = jobFilterFor(job);
     return `sum(increase(http_requests_total{${jobFilter}}[${windowMinutes}m])) or vector(0)`;
   }
 }

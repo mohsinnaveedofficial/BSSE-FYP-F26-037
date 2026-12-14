@@ -38,6 +38,11 @@ import {
 } from './incidents.constants';
 import { Incident, IncidentEvidence } from './entities/incident.entity';
 import { IncidentCheck } from './entities/incident-check.entity';
+import {
+  TelemetryScopeResult,
+  TelemetrySkipReason,
+  resolveTelemetryScope,
+} from './telemetry/telemetry-scope';
 import { IncidentTimelineEvent } from './entities/incident-timeline-event.entity';
 import { IncidentState } from './enums/incident-state.enum';
 import { NaiveSuspectRankingService } from './analyzer/suspect-ranking.service';
@@ -61,6 +66,8 @@ export interface DetectionCheckResult {
   incidentCreated: boolean;
   incidentId?: string | null;
   reason?: string;
+  /** Set when the check was skipped because the project's telemetry is not configured. */
+  skipReason?: TelemetrySkipReason;
 }
 
 /** Compact per-tick history kept on the monitor row for threshold tuning. */
@@ -206,6 +213,29 @@ export class IncidentsService implements OnModuleInit {
    * The post window is [deploy, deploy + windowMinutes], ending earlier if the
    * check runs early, so repeating a finished check evaluates identical data.
    */
+  /**
+   * Records a check that cannot run because the project has no valid telemetry
+   * scope. Nothing is queried and no incident is created. The row stays SKIPPED,
+   * so a later run after the settings are fixed can evaluate the release again.
+   */
+  private async skipNotConfigured(
+    check: IncidentCheck,
+    scope: Extract<TelemetryScopeResult, { ok: false }>,
+  ): Promise<DetectionCheckResult> {
+    check.status = 'SKIPPED';
+    check.incidentCreated = false;
+    check.incidentId = null;
+    check.errorMessage = scope.message;
+    check.summary = { skipReason: scope.reason, missing: scope.missing };
+    await this.checksRepository.save(check);
+    return {
+      status: 'SKIPPED',
+      incidentCreated: false,
+      reason: scope.message,
+      skipReason: scope.reason,
+    };
+  }
+
   async runDetectionCheck(
     releaseId: string,
     windowMinutes = DEFAULT_INITIAL_WINDOW_MINUTES,
@@ -271,6 +301,8 @@ export class IncidentsService implements OnModuleInit {
       };
     }
     const project = release.project;
+    const scope = resolveTelemetryScope(project);
+    if (!scope.ok) return this.skipNotConfigured(check, scope);
     const { config } = this.detectorConfig.forProject(project);
 
     // ── Windows ──────────────────────────────────────────────────────────────
@@ -460,6 +492,24 @@ export class IncidentsService implements OnModuleInit {
       };
     }
 
+    const scope = resolveTelemetryScope(project);
+    if (!scope.ok) {
+      const skipRow =
+        (await this.checksRepository.findOne({
+          where: { releaseId: anchor.id, windowMinutes: MONITOR_CHECK_WINDOW },
+        })) ??
+        this.checksRepository.create({
+          releaseId: anchor.id,
+          windowMinutes: MONITOR_CHECK_WINDOW,
+          status: 'PENDING',
+          incidentCreated: false,
+          incidentId: null,
+          errorMessage: null,
+          summary: null,
+        });
+      return this.skipNotConfigured(skipRow, scope);
+    }
+
     const intervalMs = Math.max(1, config.monitor.intervalMinutes) * 60 * 1000;
     const tick = Math.floor(now.getTime() / intervalMs);
 
@@ -623,7 +673,6 @@ export class IncidentsService implements OnModuleInit {
     let incidents = 0;
     let errors = 0;
     for (const project of projects) {
-      if (!project.lokiLabels && !project.prometheusJob) continue;
       try {
         const result = await this.runMonitorCheck(project.id, false, now);
         if (result.status === 'SKIPPED') continue;

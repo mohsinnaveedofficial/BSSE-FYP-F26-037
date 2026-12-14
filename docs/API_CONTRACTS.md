@@ -154,7 +154,7 @@ export interface ProjectDto {
 | `POST` | `/projects` | JWT | `{ githubRepoFullName: string }` (`owner/repo`) | `201 Created`: `ProjectDto` | Implemented |
 | `GET` | `/projects` | JWT | `?page=1&perPage=30&search=` | `200 OK`: `PaginatedResponse<ProjectDto>` | Implemented |
 | `GET` | `/projects/:id` | JWT | `id: UUID` | `200 OK`: `ProjectDto` | Implemented |
-| `PATCH` | `/projects/:id` | JWT | `id: UUID`, `{ name?, stack?, lokiLabels?, prometheusJob? }` | `200 OK`: `ProjectDto` | Implemented |
+| `PATCH` | `/projects/:id` | JWT | `id: UUID`, `{ name?, stack?, lokiLabels?, prometheusJob? }`. Changing `lokiLabels` or `prometheusJob` needs an admin (`403` otherwise). Unsafe values give `400`. Unchanged values are accepted from any member with access. | `200 OK`: `ProjectDto` | Implemented |
 | `DELETE` | `/projects/:id` | JWT | `id: UUID` | `204 No Content` | Implemented |
 | `GET` | `/projects/:id/commits` | JWT | `id: UUID`, `?page=1&perPage=30` | `200 OK`: `PaginatedResponse<CommitDto>` | Implemented |
 | `GET` | `/projects/:id/releases` | JWT | `id: UUID`, `?page=1&perPage=30` | `200 OK`: `PaginatedResponse<ReleaseDto>` | Implemented |

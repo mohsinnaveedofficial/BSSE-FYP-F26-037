@@ -89,7 +89,7 @@ export class ProjectsController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateProjectDto,
   ) {
-    return this.projectsService.update(id, user.id, dto);
+    return this.projectsService.update(id, user.id, dto, user.role);
   }
 
   @Delete(':id')

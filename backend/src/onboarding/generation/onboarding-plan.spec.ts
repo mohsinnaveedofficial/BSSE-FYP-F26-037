@@ -294,10 +294,10 @@ describe('buildOnboardingPlan (FastAPI)', () => {
     expect(dockerfile).toContain('LABEL app="ledger-api"');
   });
 
-  it('adds the instrumentator and app_info dependencies without duplicating fastapi', () => {
+  it('adds prometheus-client for the request metrics and app_info without duplicating fastapi', () => {
     const requirements = fileAt(result, 'requirements.txt').content;
-    expect(requirements).toContain('prometheus-fastapi-instrumentator==7.1.0');
     expect(requirements).toContain('prometheus-client==0.21.1');
+    expect(requirements).not.toContain('prometheus-fastapi-instrumentator');
     expect(requirements).toContain('fastapi==0.115.6');
     expect(requirements.match(/^uvicorn/gm)).toHaveLength(1);
     expect(requirements.match(/^fastapi/gm)).toHaveLength(1);

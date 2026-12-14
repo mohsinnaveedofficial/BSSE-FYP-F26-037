@@ -20,8 +20,9 @@ export const NEST_DEPENDENCIES: Record<string, string> = {
 
 /** Requirements the generated FastAPI module needs. Appended only when missing. */
 export const FASTAPI_REQUIREMENTS: Record<string, string> = {
+  // Same pin as the bench FastAPI demo. Requests are instrumented directly with
+  // prometheus_client so the status label is the full code, as the detector expects.
   'prometheus-client': '0.21.1',
-  'prometheus-fastapi-instrumentator': '7.1.0',
   uvicorn: '0.34.0',
 };
 
