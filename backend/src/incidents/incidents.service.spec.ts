@@ -22,6 +22,8 @@ import { Incident } from './entities/incident.entity';
 import { IncidentState } from './enums/incident-state.enum';
 import {
   INCIDENT_DETECTION_QUEUE,
+  INCIDENT_EXPLANATION_QUEUE,
+  INCIDENT_JOB_EXPLAIN,
   MONITOR_CHECK_WINDOW,
 } from './incidents.constants';
 import {
@@ -49,6 +51,7 @@ describe('IncidentsService', () => {
   let mockNotificationsQueue: any;
   let mockAudit: any;
   let mockRemediationQueue: any;
+  let mockExplanationQueue: any;
   let mockLokiClient: any;
   let mockPrometheusClient: any;
   let mockProjectsService: any;
@@ -200,6 +203,7 @@ describe('IncidentsService', () => {
     mockLokiClient = {};
     mockAudit = { record: jest.fn().mockResolvedValue({}) };
     mockRemediationQueue = { add: jest.fn().mockResolvedValue({}) };
+    mockExplanationQueue = { add: jest.fn().mockResolvedValue({}) };
     mockPrometheusClient = {};
     useTelemetry({ baseRequests: 100, postRequests: 100 });
 
@@ -212,6 +216,7 @@ describe('IncidentsService', () => {
         IncidentsService,
         { provide: AuditService, useValue: mockAudit },
         { provide: getQueueToken(REMEDIATION_QUEUE), useValue: mockRemediationQueue },
+        { provide: getQueueToken(INCIDENT_EXPLANATION_QUEUE), useValue: mockExplanationQueue },
         { provide: getRepositoryToken(Incident), useValue: mockIncidentsRepo },
         {
           provide: getRepositoryToken(IncidentTimelineEvent),
@@ -446,6 +451,12 @@ describe('IncidentsService', () => {
       expect(created.errorGroups[0]).toMatchObject({ count: 15, isNew: true });
       expect(created.suspects[0].matchedFiles).toContain('orders.controller.ts');
       expect(created.title).toContain('release sha-dep');
+      // SUSPECT_FOUND also queues the plain-language explanation, on its own queue
+      expect(mockExplanationQueue.add).toHaveBeenCalledWith(
+        INCIDENT_JOB_EXPLAIN,
+        { incidentId: 'inc-1' },
+        expect.objectContaining({ attempts: 2 }),
+      );
       // SUSPECT_FOUND queues rule-based recommendations
       expect(mockRemediationQueue.add).toHaveBeenCalledWith(
         REMEDIATION_JOB_RECOMMEND,
@@ -462,6 +473,28 @@ describe('IncidentsService', () => {
       expect(ev.signals.errorLogs.ratio).toBeGreaterThan(1);
       expect(ev.queries.loki).toContain('count_over_time');
       expect(ev.queries.prometheus).toContain('http_requests_total');
+    });
+
+    it('still creates the incident, with its state and recommendation, when the explanation queue is down', async () => {
+      mockExplanationQueue.add.mockRejectedValue(new Error('Redis connection lost'));
+      useTelemetry({ baseRequests: 600, postRequests: 600, post5xx: 90, postErrors: 3, postLines: errorLines(12) });
+
+      const result = await service.runDetectionCheck('rel-1', 3);
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.incidentCreated).toBe(true);
+      expect(mockExplanationQueue.add).toHaveBeenCalledTimes(1);
+      expect(mockRemediationQueue.add).toHaveBeenCalledWith(REMEDIATION_JOB_RECOMMEND, { incidentId: 'inc-1' }, expect.any(Object));
+      expect(mockNotificationsQueue.add).toHaveBeenCalledWith(NOTIFICATION_JOB_INCIDENT_DETECTED, { incidentId: 'inc-1' }, expect.any(Object));
+    });
+
+    it('does not queue an explanation when no suspect was found', async () => {
+      mockCommitsRepo.find.mockResolvedValue([]);
+      useTelemetry({ baseRequests: 600, postRequests: 600, post5xx: 90, postErrors: 3, postLines: errorLines(12) });
+
+      await service.runDetectionCheck('rel-1', 3);
+
+      expect(mockExplanationQueue.add).not.toHaveBeenCalled();
     });
 
     it('still creates incident when notification queue fails', async () => {

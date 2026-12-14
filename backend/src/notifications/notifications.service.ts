@@ -573,6 +573,7 @@ export class NotificationsService {
         failureReason: remediation.failureReason,
         safetyBlocks: remediation.safetyBlocks ?? [],
         confidence: remediation.confidence,
+        verification: remediation.verification ?? null,
         incident: { id: remediation.incident.id, title: remediation.incident.title },
         project: {
           name: remediation.project.name,

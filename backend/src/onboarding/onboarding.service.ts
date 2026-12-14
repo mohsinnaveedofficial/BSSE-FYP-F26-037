@@ -194,13 +194,16 @@ export class OnboardingService {
     repoFullName: string,
     ref: string,
   ): Promise<RepoSnapshot> {
-    const entries = await Promise.all(
-      SNAPSHOT_PATHS.map(async (path) => [
-        path,
-        await this.githubAppService.fetchRepoFile(installationId, repoFullName, path, ref),
-      ] as const),
-    );
-    return { files: Object.fromEntries(entries) };
+    const [entries, rootFiles] = await Promise.all([
+      Promise.all(
+        SNAPSHOT_PATHS.map(async (path) => [
+          path,
+          await this.githubAppService.fetchRepoFile(installationId, repoFullName, path, ref),
+        ] as const),
+      ),
+      this.githubAppService.fetchRepoRootFiles(installationId, repoFullName, ref),
+    ]);
+    return { files: Object.fromEntries(entries), rootFiles };
   }
 
   /** The owner's GitHub App installation for the repository's account. */

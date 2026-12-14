@@ -53,6 +53,8 @@ export const SNAPSHOT_PATHS = [
   'Gemfile',
   'composer.json',
   'global.json',
+  'main.go',
+  'gradlew',
   DOCKERFILE_PATH,
   DOCKERFILE_ALT_PATH,
   WORKFLOW_PATH,

@@ -86,6 +86,10 @@ export class Project {
   @Column({ type: 'varchar', nullable: true, default: null })
   healthUrl: string | null;
 
+  /** Opt-in for fix-PR attempts. Off by default. FIXPR_ENABLED must also be true. */
+  @Column({ type: 'boolean', default: false })
+  fixPrEnabled?: boolean;
+
   @Column({ type: 'uuid' })
   ownerId: string;
 

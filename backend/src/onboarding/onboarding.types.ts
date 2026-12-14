@@ -4,30 +4,30 @@ export type StackSettings = {
   framework: string;
   runtimeVersion: string;
   runtimeVersionSource:
-    | 'engines.node'
-    | 'requires-python'
-    | 'go.mod'
-    | 'pom.xml'
-    | 'gradle'
-    | 'Cargo.toml'
-    | 'Gemfile'
-    | 'composer.json'
-    | 'global.json'
-    | 'Dockerfile'
-    | 'default';
+  | 'engines.node'
+  | 'requires-python'
+  | 'go.mod'
+  | 'pom.xml'
+  | 'gradle'
+  | 'Cargo.toml'
+  | 'Gemfile'
+  | 'composer.json'
+  | 'global.json'
+  | 'Dockerfile'
+  | 'default';
   packageManager:
-    | 'npm'
-    | 'pnpm'
-    | 'yarn'
-    | 'pip'
-    | 'go'
-    | 'maven'
-    | 'gradle'
-    | 'cargo'
-    | 'bundler'
-    | 'composer'
-    | 'dotnet'
-    | 'docker';
+  | 'npm'
+  | 'pnpm'
+  | 'yarn'
+  | 'pip'
+  | 'go'
+  | 'maven'
+  | 'gradle'
+  | 'cargo'
+  | 'bundler'
+  | 'composer'
+  | 'dotnet'
+  | 'docker';
   lockfile: string | null;
   installCommand: string;
   buildCommand: string | null;
@@ -52,4 +52,9 @@ export type StackDetectionRecord = StackDetection & { detectedAt: string };
 /** Files read from the default branch. `null` means the file does not exist. */
 export type RepoSnapshot = {
   files: Record<string, string | null>;
+  /**
+   * Names of the files at the repository root. Lets detection find manifests
+   * whose names vary, such as `App.csproj`. Absent when the listing was not read.
+   */
+  rootFiles?: string[];
 };

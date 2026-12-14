@@ -151,6 +151,29 @@ describe('GithubAppService (GitHub mocked at fetch)', () => {
     });
   });
 
+  describe('fetchRepoRootFiles', () => {
+    it('returns the names of files at the root and skips directories', async () => {
+      route('GET', `${REPO}/contents?ref=main`, {
+        json: [
+          { name: 'Shop.csproj', type: 'file' },
+          { name: 'src', type: 'dir' },
+          { name: 'README.md', type: 'file' },
+          { name: 'linked', type: 'symlink' },
+        ],
+      });
+      await expect(
+        service.fetchRepoRootFiles('900', 'acme/shop-api', 'main'),
+      ).resolves.toEqual(['Shop.csproj', 'README.md']);
+    });
+
+    it('returns an empty list when the repository is empty or the listing is missing', async () => {
+      route('GET', `${REPO}/contents?ref=main`, { status: 404, json: { message: 'Not Found' } });
+      await expect(
+        service.fetchRepoRootFiles('900', 'acme/shop-api', 'main'),
+      ).resolves.toEqual([]);
+    });
+  });
+
   describe('workflow runs', () => {
     it('lists jobs with string ids', async () => {
       route('GET', `${REPO}/actions/runs/7001/jobs?filter=latest&per_page=100`, {

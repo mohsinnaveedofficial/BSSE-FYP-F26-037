@@ -15,6 +15,8 @@ export interface RemediationMessageSource {
   project: { name: string | null; githubRepoFullName: string | null };
   targetRelease: { sha: string; environment: string | null } | null;
   rollbackToRelease: { sha: string } | null;
+  /** Remediation.verification. For a fix PR it holds the PR link. */
+  verification?: Record<string, unknown> | null;
 }
 
 const short = (sha: string | null | undefined) => (sha ? sha.slice(0, 7) : 'unknown');
@@ -31,7 +33,9 @@ export function buildApprovalNeededMessage(
   const action =
     source.type === RemediationType.ROLLBACK
       ? `Roll back to ${short(source.rollbackToRelease?.sha)}`
-      : 'Acknowledge and notify the developer';
+      : source.type === RemediationType.PROPOSE_PR
+        ? 'Open a fix pull request (tested in a sandbox, never merged automatically)'
+        : 'Acknowledge and notify the developer';
   const url = remediationUrl(frontendUrl, source);
   const subject = `[APPROVAL NEEDED] ${project}: ${action}`;
   const text = [
@@ -69,7 +73,9 @@ export function buildRemediationResultMessage(
         ? source.failureReason ?? 'No reason recorded.'
         : source.type === RemediationType.ROLLBACK
           ? `Rolled back to ${short(source.rollbackToRelease?.sha)}. The incident is resolved.`
-          : 'The developer was notified. Production was not changed.';
+          : source.type === RemediationType.PROPOSE_PR
+            ? `Fix pull request opened: ${String(source.verification?.prUrl ?? 'link unavailable')}. Review it before merging. OpsIntel never merges.`
+            : 'The developer was notified. Production was not changed.';
   const url = remediationUrl(frontendUrl, source);
   const subject = `[REMEDIATION ${outcome}] ${project}`;
   const text = [

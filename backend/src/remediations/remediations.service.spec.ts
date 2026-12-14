@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException, NotImplementedException } from '@nestjs/common';
+import { ConflictException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { AuditActorType, RemediationStatus, RemediationType } from './enums/remediation.enums';
 import { IncidentState } from '../incidents/enums/incident-state.enum';
 import { Role } from '../users/enums/role.enum';
@@ -181,10 +181,10 @@ describe('RemediationsService', () => {
       expect(saved.reasons.map((r: { rule: string }) => r.rule)).toContain('WARNING_UNCERTAIN');
     });
 
-    it('returns 501 for PROPOSE_PR', async () => {
+    it('refuses a PROPOSE_PR request when no fix-PR service is wired, and says why', async () => {
       await expect(
         service.requestForIncident({ incidentId: 'inc-1', user: admin, dto: { type: RemediationType.PROPOSE_PR }, ip: null }),
-      ).rejects.toBeInstanceOf(NotImplementedException);
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
     it('returns 404 for an incident in another team\'s project', async () => {
@@ -267,9 +267,9 @@ describe('RemediationsService', () => {
       );
     });
 
-    it('returns 501 for PROPOSE_PR and never queues anything', async () => {
+    it('refuses approval of a PROPOSE_PR when no fix-PR service is wired, and never queues anything', async () => {
       remediations.findOne.mockResolvedValue(pendingRollback({ type: RemediationType.PROPOSE_PR }));
-      await expect(service.approve('rem-1', admin, {}, null, NOW)).rejects.toBeInstanceOf(NotImplementedException);
+      await expect(service.approve('rem-1', admin, {}, null, NOW)).rejects.toBeInstanceOf(ConflictException);
       expect(queue.add).not.toHaveBeenCalled();
     });
 

@@ -146,6 +146,25 @@ export class GithubAppService {
     return payload.content;
   }
 
+  /** Names of the files (not directories) at the repository root on a ref. */
+  async fetchRepoRootFiles(
+    installationId: string,
+    fullName: string,
+    ref: string,
+  ): Promise<string[]> {
+    const token = await this.getInstallationToken(installationId);
+    const payload = await this.githubJsonOrNull<Array<{ name?: string; type?: string }>>(
+      token,
+      `/repos/${repoPath(fullName)}/contents?ref=${encodeURIComponent(ref)}`,
+    );
+    if (!Array.isArray(payload)) {
+      return [];
+    }
+    return payload
+      .filter((entry) => entry.type === 'file' && typeof entry.name === 'string')
+      .map((entry) => entry.name as string);
+  }
+
   /**
    * Commits `files` to a new branch cut from the base branch and opens a pull
    * request. The base branch is never written to.

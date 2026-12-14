@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsEnum,
   IsObject,
   IsOptional,
@@ -46,4 +47,9 @@ export class UpdateProjectDto {
   @IsUrl({ require_tld: false, protocols: ['http', 'https'] })
   @MaxLength(500)
   healthUrl?: string | null;
+
+  /** Turns fix-PR attempts on or off for this project. */
+  @IsOptional()
+  @IsBoolean()
+  fixPrEnabled?: boolean;
 }

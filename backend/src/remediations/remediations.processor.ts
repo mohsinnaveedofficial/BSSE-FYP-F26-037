@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { Job, Queue } from 'bullmq';
 import {
   LOCK_BUSY_RESCHEDULE_MS,
+  REMEDIATION_JOB_FIX_PR,
   MAX_LOCK_BUSY_RESCHEDULES,
   REMEDIATION_JOB_EXECUTE,
   REMEDIATION_JOB_EXPIRE_SWEEP,
@@ -11,10 +12,12 @@ import {
 } from './remediations.constants';
 import { RemediationsService } from './remediations.service';
 import { RollbackExecutorService } from './rollback-executor.service';
+import { FixPrService } from './fix-pr/fix-pr.service';
 
 interface RemediationJobData {
   incidentId?: string;
   remediationId?: string;
+  fixAttemptId?: string;
   /** How many times this execute job was rescheduled because the project lock was busy. */
   lockWaits?: number;
 }
@@ -28,6 +31,7 @@ export class RemediationsProcessor extends WorkerHost {
     private readonly executor: RollbackExecutorService,
     @InjectQueue(REMEDIATION_QUEUE)
     private readonly queue: Queue,
+    private readonly fixPr: FixPrService,
   ) {
     super();
   }
@@ -49,7 +53,16 @@ export class RemediationsProcessor extends WorkerHost {
         }
         return;
       }
+      case REMEDIATION_JOB_FIX_PR: {
+        if (!job.data.fixAttemptId) return;
+        await this.fixPr.run(job.data.fixAttemptId);
+        return;
+      }
       case REMEDIATION_JOB_EXPIRE_SWEEP: {
+        const expiredFixAttempts = await this.fixPr.expireStale();
+        if (expiredFixAttempts > 0) {
+          this.logger.log(`Fix attempts expired: ${expiredFixAttempts}`);
+        }
         const result = await this.remediations.expireDue();
         if (result.expired || result.requeued) {
           this.logger.log(`Remediation sweep: ${result.expired} expired, ${result.requeued} re-queued`);

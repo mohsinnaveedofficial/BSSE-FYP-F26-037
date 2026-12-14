@@ -26,6 +26,30 @@ const NODE_ENTRY_CANDIDATES = [
   'app.js',
 ];
 
+/** Dependency to framework id, in priority order. Meta-frameworks come before the libraries they wrap. */
+const NODE_FRAMEWORKS: ReadonlyArray<readonly [string, string]> = [
+  ['next', 'nextjs'],
+  ['nuxt', 'nuxt'],
+  ['@remix-run/node', 'remix'],
+  ['@sveltejs/kit', 'sveltekit'],
+  ['@adonisjs/core', 'adonisjs'],
+  ['express', 'express'],
+  ['fastify', 'fastify'],
+  ['hono', 'hono'],
+  ['koa', 'koa'],
+  ['@hapi/hapi', 'hapi'],
+  ['vite', 'vite'],
+];
+
+/** Python web frameworks that need no special start command, named only for the PR text. */
+const PYTHON_FRAMEWORKS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^starlette\b/im, 'starlette'],
+  [/^litestar\b/im, 'litestar'],
+  [/^sanic\b/im, 'sanic'],
+  [/^aiohttp\b/im, 'aiohttp'],
+  [/^tornado\b/im, 'tornado'],
+];
+
 type PackageJson = {
   version?: string;
   packageManager?: string;
@@ -133,7 +157,7 @@ export function detectStack(snapshot: RepoSnapshot): StackDetection {
       settings: phpSettings(snapshot),
     };
   }
-  if (snapshot.files['global.json'] != null) {
+  if (snapshot.files['global.json'] != null || dotnetRootFiles(snapshot).length > 0) {
     return {
       stack: ProjectStack.DOTNET,
       reason: null,
@@ -148,8 +172,33 @@ export function detectStack(snapshot: RepoSnapshot): StackDetection {
     };
   }
   return unknown(
-    'No supported manifest (package.json, requirements.txt, pyproject.toml, go.mod, pom.xml, build.gradle, Cargo.toml, Gemfile, composer.json, global.json) or Dockerfile found at the repository root.',
+    'No supported manifest (package.json, requirements.txt, pyproject.toml, go.mod, pom.xml, build.gradle, Cargo.toml, Gemfile, composer.json, a .NET project or solution file) or Dockerfile found at the repository root.',
   );
+}
+
+const DOTNET_PROJECT_FILE = /\.(?:cs|fs|vb)proj$/i;
+const DOTNET_SOLUTION_FILE = /\.(?:sln|slnx)$/i;
+
+/** .NET project and solution files at the repository root. */
+export function dotnetRootFiles(snapshot: RepoSnapshot): string[] {
+  return (snapshot.rootFiles ?? []).filter(
+    (name) => DOTNET_PROJECT_FILE.test(name) || DOTNET_SOLUTION_FILE.test(name),
+  );
+}
+
+/** Only the project files (`*.csproj`, `*.fsproj`, `*.vbproj`) at the repository root. */
+export function dotnetProjectFiles(snapshot: RepoSnapshot): string[] {
+  return (snapshot.rootFiles ?? []).filter((name) => DOTNET_PROJECT_FILE.test(name));
+}
+
+/**
+ * The `name` under `[package]` in Cargo.toml, which is the binary Cargo builds.
+ * Returns null for a workspace root without a package, or for an unusual name.
+ */
+export function cargoPackageName(cargoToml: string): string | null {
+  const section = /^\[package\][^\n]*\n((?:(?!\[)[^\n]*\n?)*)/m.exec(cargoToml);
+  const name = section ? /^name\s*=\s*["']([^"']+)["']/m.exec(section[1])?.[1] : undefined;
+  return name && /^[A-Za-z0-9][\w.-]{0,63}$/.test(name) ? name : null;
 }
 
 function unknown(reason: string): StackDetection {
@@ -219,13 +268,8 @@ function genericNodeSettings(snapshot: RepoSnapshot, pkg: PackageJson): StackSet
   const entrySource = entryFile ? (snapshot.files[entryFile] ?? '') : '';
   const detectedPort = detectPort(entrySource);
 
-  let framework = 'nodejs';
-  if (hasDependency(pkg, 'next')) framework = 'nextjs';
-  else if (hasDependency(pkg, 'express')) framework = 'express';
-  else if (hasDependency(pkg, 'fastify')) framework = 'fastify';
-  else if (hasDependency(pkg, 'hono')) framework = 'hono';
-  else if (hasDependency(pkg, 'koa')) framework = 'koa';
-  else if (hasDependency(pkg, 'vite')) framework = 'vite';
+  const framework =
+    NODE_FRAMEWORKS.find(([dependency]) => hasDependency(pkg, dependency))?.[1] ?? 'nodejs';
 
   const startCommand = scripts.start
     ? nodeScriptCommand(packageManager, 'start')
@@ -273,7 +317,12 @@ function genericPythonSettings(snapshot: RepoSnapshot): StackSettings {
     (requirements !== null && /^flask(\[[^\]]*\])?\b/im.test(requirements)) ||
     /["']flask\b/i.test(pyproject);
 
-  const framework = isDjango ? 'django' : isFlask ? 'flask' : 'python';
+  const otherFramework = PYTHON_FRAMEWORKS.find(
+    ([pattern, name]) =>
+      (requirements !== null && pattern.test(requirements)) ||
+      new RegExp(`["']${name}\\b`, 'i').test(pyproject),
+  )?.[1];
+  const framework = isDjango ? 'django' : isFlask ? 'flask' : (otherFramework ?? 'python');
   const entryFile = isDjango
     ? 'manage.py'
     : (['app.py', 'main.py', 'app/main.py'].find((p) => snapshot.files[p] != null) ?? null);
@@ -323,8 +372,10 @@ function goSettings(snapshot: RepoSnapshot): StackSettings {
 function javaSettings(snapshot: RepoSnapshot): StackSettings {
   const isMaven = snapshot.files['pom.xml'] != null;
   const buildFile = snapshot.files['pom.xml'] ?? snapshot.files['build.gradle'] ?? snapshot.files['build.gradle.kts'] ?? '';
-  const javaMatch = /<(?:java\.version|maven\.compiler\.source)>(\d+)</.exec(buildFile) ??
-    /sourceCompatibility\s*=\s*['"]?(?:JavaVersion\.VERSION_)?(\d+)/.exec(buildFile);
+  // "1.8" means Java 8, so the leading "1." is skipped.
+  const javaMatch = /<(?:java\.version|maven\.compiler\.source|maven\.compiler\.release)>(?:1\.)?(\d+)</.exec(buildFile) ??
+    /sourceCompatibility\s*=\s*['"]?(?:JavaVersion\.VERSION_(?:1_)?)?(?:1\.)?(\d+)/.exec(buildFile) ??
+    /JavaLanguageVersion\.of\(\s*(\d+)\s*\)/.exec(buildFile);
   return {
     framework: isMaven ? 'java-maven' : 'java-gradle',
     runtimeVersion: javaMatch?.[1] ?? DEFAULT_JAVA_VERSION,
@@ -345,6 +396,7 @@ function javaSettings(snapshot: RepoSnapshot): StackSettings {
 function rustSettings(snapshot: RepoSnapshot): StackSettings {
   const cargo = snapshot.files['Cargo.toml'] ?? '';
   const version = /^version\s*=\s*["']([^"']+)["']/m.exec(cargo)?.[1];
+  const binary = cargoPackageName(cargo);
   return {
     framework: 'rust',
     runtimeVersion: 'stable',
@@ -354,7 +406,7 @@ function rustSettings(snapshot: RepoSnapshot): StackSettings {
     installCommand: 'cargo fetch',
     buildCommand: 'cargo build --release',
     testCommand: 'cargo test',
-    startCommand: './target/release/app',
+    startCommand: `./target/release/${binary ?? 'app'}`,
     port: DEFAULT_WEB_PORT,
     portSource: 'default',
     entryFile: null,

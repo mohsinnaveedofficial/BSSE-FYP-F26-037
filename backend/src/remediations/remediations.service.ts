@@ -5,9 +5,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
-  NotImplementedException,
   OnModuleInit,
+  Optional,
+  UnprocessableEntityException,
 } from '@nestjs/common';
+import { FixPrService } from './fix-pr/fix-pr.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { randomUUID } from 'crypto';
@@ -83,6 +85,9 @@ export class RemediationsService implements OnModuleInit {
     private readonly notifier: RemediationNotifier,
     @Inject(REMEDIATION_CONFIG)
     private readonly config: RemediationConfig,
+    /** Optional so older fixtures that build the service by hand still work. Absent means fix PRs are refused. */
+    @Optional()
+    private readonly fixPr?: FixPrService,
   ) { }
 
   async onModuleInit(): Promise<void> {
@@ -142,6 +147,7 @@ export class RemediationsService implements OnModuleInit {
       topSuspect,
       minSuspectScore: this.config.rollbackMinSuspectScore,
       safety: ctx,
+      fixPrAvailable: this.fixPr ? this.fixPr.availabilityReason(incident, incident.project) === null : false,
       now,
     });
 
@@ -201,9 +207,6 @@ export class RemediationsService implements OnModuleInit {
   }): Promise<Remediation> {
     const { incidentId, user, dto, ip } = params;
     const now = params.now ?? new Date();
-    if (dto.type === RemediationType.PROPOSE_PR) {
-      throw new NotImplementedException('PROPOSE_PR is not implemented yet');
-    }
 
     const incident = await this.incidents.findOne({
       where: { id: incidentId },
@@ -216,6 +219,14 @@ export class RemediationsService implements OnModuleInit {
 
     if (CLOSED_INCIDENT_STATES.includes(incident.state)) {
       throw new ConflictException(`Incident is ${incident.state}; no new remediation can be requested`);
+    }
+    if (dto.type === RemediationType.PROPOSE_PR) {
+      const reason =
+        this.fixPr?.availabilityReason(incident, incident.project) ??
+        'Fix PRs are not available in this deployment.';
+      if (reason) {
+        throw new UnprocessableEntityException(reason);
+      }
     }
 
     const key = `request:${incident.id}:${dto.type}:${params.idempotencyKey ?? randomUUID()}`;
@@ -362,15 +373,36 @@ export class RemediationsService implements OnModuleInit {
     now: Date = new Date(),
   ): Promise<Remediation> {
     const rem = await this.loadAccessible(id, user.id);
-    if (rem.type === RemediationType.PROPOSE_PR) {
-      throw new NotImplementedException('PROPOSE_PR is not implemented yet');
-    }
     if (rem.status !== RemediationStatus.PENDING) {
       throw new ConflictException(`Remediation is ${rem.status}; only PENDING remediations can be approved`);
     }
     if (rem.expiresAt.getTime() <= now.getTime()) {
       await this.expireOne(rem, now);
       throw new ConflictException('Remediation expired before it was approved');
+    }
+
+    if (rem.type === RemediationType.PROPOSE_PR) {
+      // Approval starts the fix attempt. Only admins reach this method (see the controller).
+      if (!this.fixPr) {
+        throw new ConflictException('Fix PRs are not available in this deployment.');
+      }
+      const prActor: AuditActor = { type: AuditActorType.USER, id: user.id, ip };
+      const prDecision = {
+        decidedBy: user.id,
+        decidedAt: now,
+        decisionComment: dto.comment ?? null,
+      };
+      await this.fixPr.startForApproval({
+        remediation: rem,
+        incident: rem.incident,
+        project: rem.project,
+        actor: prActor,
+        now,
+        moveToApproved: () =>
+          this.move(rem, RemediationStatus.PENDING, { ...prDecision, status: RemediationStatus.APPROVED }),
+      });
+      await this.auditEntry(rem, prActor, 'remediation.approved', { status: RemediationStatus.PENDING }, { status: RemediationStatus.APPROVED });
+      return this.reload(rem.id);
     }
 
     const actor: AuditActor = { type: AuditActorType.USER, id: user.id, ip };

@@ -24,7 +24,8 @@ export function renderTemplate(
   for (const [key, value] of Object.entries(values)) {
     const token = `__${key}__`;
     const alone = new RegExp(`^${token}[ \\t]*$\\n?`, 'gm');
-    text = text.replace(alone, value === '' ? '' : `${value}\n`);
+    // A replacer function keeps `$&`, `$'` and `$1` in a value from being expanded.
+    text = text.replace(alone, () => (value === '' ? '' : `${value}\n`));
     text = text.split(token).join(value);
   }
   const leftover = text.match(UNFILLED_TOKEN);

@@ -18,5 +18,9 @@ export const DEFAULT_TELEMETRY_TIMEOUT_MS = 5000;
 
 export const INCIDENT_JOB_CHECK_RELEASE = 'check-release';
 export const INCIDENT_JOB_MONITOR_SWEEP = 'monitor-sweep';
+
+/** Queue for incident explanations, separate from detection so a slow model call never delays a check. */
+export const INCIDENT_EXPLANATION_QUEUE = 'incident-explanations';
+export const INCIDENT_JOB_EXPLAIN = 'explain-incident';
 /** IncidentCheck.windowMinutes value that marks the per-project monitor row. */
 export const MONITOR_CHECK_WINDOW = 0;

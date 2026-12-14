@@ -44,6 +44,70 @@ export interface RemediationConfig {
     /** Environment variable the compose file reads for the image tag. */
     imageTagVariable: string;
   };
+  /** Fix-PR generation (see docs/FIXPR.md). Optional so older test fixtures still type-check. */
+  fixPr?: FixPrConfig;
+}
+
+/** Settings for fix-PR attempts. Off unless FIXPR_ENABLED is true and the project also opts in. */
+export interface FixPrConfig {
+  /** Environment switch. A project must also set fixPrEnabled. */
+  enabled: boolean;
+  /** Attempts started per project per UTC day. 0 blocks every attempt. */
+  dailyLimitPerProject: number;
+  /** Files a patch may touch. */
+  maxFiles: number;
+  /** Added plus removed lines a patch may contain. */
+  maxChangedLines: number;
+  /** Wall-clock budget for one attempt. */
+  maxRuntimeMinutes: number;
+  installTimeoutSeconds: number;
+  testTimeoutSeconds: number;
+  /** Stored output per test run, in characters. */
+  outputMaxChars: number;
+  /** Characters of file and log context sent to the model, per attempt. */
+  contextMaxChars: number;
+  sandbox: {
+    dockerBin: string;
+    nodeImage: string;
+    pythonImage: string;
+    /** Docker memory limit, for example 1g. */
+    memory: string;
+    cpus: string;
+    pidsLimit: number;
+  };
+}
+
+const IMAGE_NAME = /^[a-z0-9][a-z0-9._/:@-]{0,199}$/;
+const MEMORY = /^\d{1,6}[bkmg]?$/i;
+const CPUS = /^\d{1,2}(\.\d{1,2})?$/;
+
+function image(get: ConfigGetter, key: string, fallback: string): string {
+  const value = str(get, key, fallback);
+  return IMAGE_NAME.test(value) ? value : fallback;
+}
+
+export function loadFixPrConfig(get: ConfigGetter): FixPrConfig {
+  const memory = str(get, 'FIXPR_SANDBOX_MEMORY', '1g');
+  const cpus = str(get, 'FIXPR_SANDBOX_CPUS', '1');
+  return {
+    enabled: bool(get, 'FIXPR_ENABLED', false),
+    dailyLimitPerProject: num(get, 'FIXPR_DAILY_LIMIT_PER_PROJECT', 3),
+    maxFiles: num(get, 'FIXPR_MAX_FILES', 3),
+    maxChangedLines: num(get, 'FIXPR_MAX_CHANGED_LINES', 80),
+    maxRuntimeMinutes: num(get, 'FIXPR_MAX_RUNTIME_MINUTES', 30),
+    installTimeoutSeconds: num(get, 'FIXPR_INSTALL_TIMEOUT_SECONDS', 600),
+    testTimeoutSeconds: num(get, 'FIXPR_TEST_TIMEOUT_SECONDS', 300),
+    outputMaxChars: num(get, 'FIXPR_OUTPUT_MAX_CHARS', 8000),
+    contextMaxChars: num(get, 'FIXPR_CONTEXT_MAX_CHARS', 24000),
+    sandbox: {
+      dockerBin: str(get, 'FIXPR_DOCKER_BIN', 'docker'),
+      nodeImage: image(get, 'FIXPR_SANDBOX_NODE_IMAGE', 'node:22-alpine'),
+      pythonImage: image(get, 'FIXPR_SANDBOX_PYTHON_IMAGE', 'python:3.12-slim'),
+      memory: MEMORY.test(memory) ? memory : '1g',
+      cpus: CPUS.test(cpus) ? cpus : '1',
+      pidsLimit: num(get, 'FIXPR_SANDBOX_PIDS_LIMIT', 256),
+    },
+  };
 }
 
 type ConfigGetter = (key: string) => unknown;
@@ -95,5 +159,6 @@ export function loadRemediationConfig(get: ConfigGetter): RemediationConfig {
       service: str(get, 'LOCAL_COMPOSE_SERVICE', '') || null,
       imageTagVariable: str(get, 'LOCAL_COMPOSE_IMAGE_TAG_VARIABLE', 'OPSINTEL_IMAGE_TAG'),
     },
+    fixPr: loadFixPrConfig(get),
   };
 }

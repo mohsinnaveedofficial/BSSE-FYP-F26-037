@@ -1,6 +1,6 @@
 import { ProjectStack } from '../../projects/enums/project-stack.enum';
 import { RepoSnapshot } from '../onboarding.types';
-import { detectStack } from './stack-detection';
+import { cargoPackageName, detectStack } from './stack-detection';
 
 function snapshot(files: Record<string, string>): RepoSnapshot {
   const all: Record<string, string | null> = {};
@@ -163,23 +163,111 @@ describe('detectStack', () => {
 
     it('does not match packages that only start with fastapi', () => {
       const result = detectStack(snapshot({ 'requirements.txt': 'fastapi-utils==0.2.1\n' }));
-      expect(result.stack).toBe(ProjectStack.UNKNOWN);
+      expect(result.stack).toBe(ProjectStack.PYTHON);
+      expect(result.settings?.framework).toBe('python');
+    });
+  });
+
+  describe('other stacks', () => {
+    it('detects Express as a generic Node.js app and reads its start script and entry file', () => {
+      const pkg = JSON.stringify({
+        scripts: { start: 'node server.js' },
+        dependencies: { express: '^4.0.0' },
+      });
+      const result = detectStack(
+        snapshot({ 'package.json': pkg, 'package-lock.json': '{}', 'server.js': 'app.listen(5000);' }),
+      );
+      expect(result.stack).toBe(ProjectStack.NODEJS);
+      expect(result.settings?.framework).toBe('express');
+      expect(result.settings?.entryFile).toBe('server.js');
+      expect(result.settings?.port).toBe(5000);
+      expect(result.settings?.startCommand).toBe('npm run start');
+    });
+
+    it.each([
+      ['next', 'nextjs'],
+      ['nuxt', 'nuxt'],
+      ['fastify', 'fastify'],
+      ['hono', 'hono'],
+      ['koa', 'koa'],
+      ['@hapi/hapi', 'hapi'],
+    ])('labels a Node.js app that depends on %s as %s', (dependency, framework) => {
+      const pkg = JSON.stringify({ dependencies: { [dependency]: '1.0.0' } });
+      expect(detectStack(snapshot({ 'package.json': pkg })).settings?.framework).toBe(framework);
+    });
+
+    it('prefers the meta-framework over the library it wraps', () => {
+      const pkg = JSON.stringify({ dependencies: { next: '14', express: '4' } });
+      expect(detectStack(snapshot({ 'package.json': pkg })).settings?.framework).toBe('nextjs');
+    });
+
+    it('detects Django from manage.py and Flask from requirements.txt', () => {
+      const django = detectStack(snapshot({ 'manage.py': '', 'requirements.txt': 'django\n' }));
+      expect(django.stack).toBe(ProjectStack.PYTHON);
+      expect(django.settings?.framework).toBe('django');
+      expect(django.settings?.startCommand).toBe('python manage.py runserver 0.0.0.0:8000');
+      const flask = detectStack(snapshot({ 'requirements.txt': 'Flask==3.0\n', 'app.py': '' }));
+      expect(flask.settings?.framework).toBe('flask');
+      expect(flask.settings?.port).toBe(5000);
+    });
+
+    it('detects Go, Java, Rust, Ruby, PHP and .NET from their manifests', () => {
+      expect(detectStack(snapshot({ 'go.mod': 'module x\n\ngo 1.21\n' })).stack).toBe(ProjectStack.GO);
+      expect(detectStack(snapshot({ 'pom.xml': '<project/>' })).settings?.framework).toBe('java-maven');
+      expect(detectStack(snapshot({ 'build.gradle.kts': '' })).settings?.framework).toBe('java-gradle');
+      expect(detectStack(snapshot({ 'Cargo.toml': '[package]\nname = "x"\n' })).stack).toBe(ProjectStack.RUST);
+      expect(detectStack(snapshot({ Gemfile: 'gem "rails"' })).settings?.framework).toBe('rails');
+      expect(detectStack(snapshot({ 'composer.json': '{}' })).stack).toBe(ProjectStack.PHP);
+      expect(detectStack(snapshot({ 'global.json': '{}' })).stack).toBe(ProjectStack.DOTNET);
+    });
+
+    it('detects .NET from a root project or solution file when there is no global.json', () => {
+      expect(detectStack({ files: {}, rootFiles: ['App.csproj'] }).stack).toBe(ProjectStack.DOTNET);
+      expect(detectStack({ files: {}, rootFiles: ['App.sln'] }).stack).toBe(ProjectStack.DOTNET);
+      expect(detectStack({ files: {}, rootFiles: ['App.fsproj'] }).stack).toBe(ProjectStack.DOTNET);
+      expect(detectStack({ files: {}, rootFiles: ['notes.csproj.txt'] }).stack).toBe(ProjectStack.UNKNOWN);
+    });
+
+    it('reads the .NET SDK version from global.json', () => {
+      const result = detectStack({ files: { 'global.json': '{"sdk":{"version":"9.0.100"}}' } });
+      expect(result.settings?.runtimeVersion).toBe('9.0');
+      expect(result.settings?.runtimeVersionSource).toBe('global.json');
+    });
+
+    it('reads Java versions in the formats Maven and Gradle use', () => {
+      const version = (files: Record<string, string>) =>
+        detectStack(snapshot(files)).settings?.runtimeVersion;
+      expect(version({ 'pom.xml': '<java.version>21</java.version>' })).toBe('21');
+      expect(version({ 'pom.xml': '<maven.compiler.release>17</maven.compiler.release>' })).toBe('17');
+      expect(version({ 'pom.xml': '<java.version>1.8</java.version>' })).toBe('8');
+      expect(version({ 'build.gradle': 'sourceCompatibility = JavaVersion.VERSION_11' })).toBe('11');
+      expect(version({ 'build.gradle.kts': 'JavaLanguageVersion.of(17)' })).toBe('17');
+      expect(version({ 'pom.xml': '<project/>' })).toBe('21');
+    });
+
+    it('names the Rust binary after the [package] name', () => {
+      const cargo = '[package]\nname = "shop-api"\nversion = "1.2.3"\n\n[dependencies]\nname = "not-this"\n';
+      const result = detectStack(snapshot({ 'Cargo.toml': cargo }));
+      expect(result.settings?.startCommand).toBe('./target/release/shop-api');
+      expect(result.settings?.appVersion).toBe('1.2.3');
+      expect(cargoPackageName('[workspace]\nmembers = ["a"]\n')).toBeNull();
+      expect(cargoPackageName('[package]\nname = "bad name; rm"\n')).toBeNull();
+    });
+
+    it('uses an existing Dockerfile when no language manifest is present', () => {
+      const result = detectStack(snapshot({ Dockerfile: 'FROM nginx\n' }));
+      expect(result.stack).toBe(ProjectStack.DOCKER);
+      expect(result.settings?.packageManager).toBe('docker');
     });
   });
 
   describe('UNKNOWN', () => {
-    it('explains a package.json without @nestjs/core', () => {
-      const pkg = JSON.stringify({ dependencies: { express: '^4.0.0' } });
-      const result = detectStack(snapshot({ 'package.json': pkg }));
-      expect(result.stack).toBe(ProjectStack.UNKNOWN);
-      expect(result.settings).toBeNull();
-      expect(result.reason).toContain('@nestjs/core');
-    });
-
     it('explains a repository with no manifests', () => {
       const result = detectStack(snapshot({ 'README.md': '# hi' }));
       expect(result.stack).toBe(ProjectStack.UNKNOWN);
-      expect(result.reason).toContain('No package.json, requirements.txt or pyproject.toml');
+      expect(result.settings).toBeNull();
+      expect(result.reason).toContain('No supported manifest');
+      expect(result.reason).toContain('package.json');
     });
 
     it('explains an invalid package.json', () => {

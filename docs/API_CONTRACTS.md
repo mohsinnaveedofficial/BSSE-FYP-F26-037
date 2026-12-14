@@ -229,6 +229,28 @@ export interface ErrorGroupSummaryDto {
   }>;
 }
 
+/** Plain-language "probable cause". Written by a background job after the incident reaches SUSPECT_FOUND. See LLM.md. */
+export interface IncidentExplanationDto {
+  label: 'probable cause';
+  /** 'llm' = written by a model. 'rule_based' = built from the same evidence by fixed rules. */
+  source: 'llm' | 'rule_based';
+  content: {
+    summary: string;
+    likely_cause: string;
+    evidence_points: Array<{ field: string; observation: string }>;
+    confidence_wording: string;
+    what_to_check: string[];
+  };
+  model: string | null;
+  provider: string | null;
+  promptVersion: string;
+  evidenceHash: string;
+  generatedAt: string;
+  /** Present only when source is 'rule_based'. */
+  fallbackReason?:
+    | 'unconfigured' | 'limit_reached' | 'timeout' | 'provider_error'
+    | 'invalid_output' | 'rejected_output' | 'input_too_large' | 'internal_error';
+}
 export interface IncidentTimelineEventDto {
   id: string;
   incidentId: string;
@@ -247,7 +269,7 @@ export interface IncidentTimelineEventDto {
 | --- | --- | --- | --- | --- | --- |
 | `GET` | `/projects/:id/incidents` | JWT | `id: UUID`, `?page=1&perPage=30&state=` | `200 OK`: `PaginatedResponse<IncidentDto>` (includes `release`) | Implemented |
 | `GET` | `/projects/:id/detection-checks` | JWT | `id: UUID`, `?perPage=30` | `200 OK`: `IncidentCheckDto[]` | Implemented |
-| `GET` | `/incidents/:id` | JWT | `id: UUID` | `200 OK`: `IncidentDto` (includes `project`, `release`, `timeline`) | Implemented |
+| `GET` | `/incidents/:id` | JWT | `id: UUID` | `200 OK`: `IncidentDto` (includes `project`, `release`, `timeline`, and `explanation: IncidentExplanationDto | null`) | Implemented |
 | `PATCH` | `/incidents/:id/state` | JWT | `id: UUID`, `{ state: IncidentState, reason?: string }` | `200 OK`: `IncidentDto` | Implemented |
 | `POST` | `/releases/:id/check` | JWT | `id: UUID` | `200 OK`: detection check result | Implemented |
 | `POST` | `/incidents/:id/approve-pr` | JWT | `id: UUID`, `{ comment?: string }` | `200 OK`: `{ remediationId, prUrl, status }` | Planned |

@@ -30,7 +30,9 @@ import {
   DEFAULT_COOLDOWN_MINUTES,
   DEFAULT_INITIAL_WINDOW_MINUTES,
   INCIDENT_DETECTION_QUEUE,
+  INCIDENT_EXPLANATION_QUEUE,
   INCIDENT_JOB_CHECK_RELEASE,
+  INCIDENT_JOB_EXPLAIN,
   INCIDENT_JOB_MONITOR_SWEEP,
   MONITOR_CHECK_WINDOW,
 } from './incidents.constants';
@@ -97,6 +99,9 @@ export class IncidentsService implements OnModuleInit {
     @Optional()
     @InjectQueue(REMEDIATION_QUEUE)
     private readonly remediationQueue?: Queue,
+    @Optional()
+    @InjectQueue(INCIDENT_EXPLANATION_QUEUE)
+    private readonly explanationQueue?: Queue,
   ) { }
 
   async onModuleInit(): Promise<void> {
@@ -849,6 +854,7 @@ export class IncidentsService implements OnModuleInit {
         savedIncident.id,
       );
       await this.enqueueRecommendation(savedIncident.id);
+      await this.enqueueExplanation(savedIncident.id);
     }
     return { incident: savedIncident, created: true };
   }
@@ -1151,6 +1157,29 @@ export class IncidentsService implements OnModuleInit {
       this.logger.warn(
         `Failed to enqueue remediation recommendation for incident ${incidentId}: ${msg}`,
       );
+    }
+  }
+
+  /**
+   * Queues the plain-language explanation. It runs on its own queue, so a slow or failing
+   * model call cannot delay detection, and a failure to enqueue is only logged.
+   */
+  private async enqueueExplanation(incidentId: string): Promise<void> {
+    if (!this.explanationQueue) return;
+    try {
+      await this.explanationQueue.add(
+        INCIDENT_JOB_EXPLAIN,
+        { incidentId },
+        {
+          attempts: 2,
+          backoff: { type: 'exponential', delay: 5000 },
+          removeOnComplete: true,
+          removeOnFail: false,
+        },
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Failed to enqueue the explanation for incident ${incidentId}: ${msg}`);
     }
   }
 

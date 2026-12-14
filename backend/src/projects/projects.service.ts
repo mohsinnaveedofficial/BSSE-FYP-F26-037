@@ -121,6 +121,9 @@ export class ProjectsService {
     if (dto.healthUrl !== undefined) {
       project.healthUrl = dto.healthUrl;
     }
+    if (dto.fixPrEnabled !== undefined) {
+      project.fixPrEnabled = dto.fixPrEnabled;
+    }
     return this.projectsRepository.save(project);
   }
 

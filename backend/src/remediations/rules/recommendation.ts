@@ -29,11 +29,13 @@ export interface RecommendationInput {
   topSuspect: { sha: string; score: number } | null;
   minSuspectScore: number;
   safety: RollbackSafetyContext;
+  /** True when a fix PR could start for this incident. Turns a blocked rollback into PROPOSE_PR. */
+  fixPrAvailable?: boolean;
   now?: Date;
 }
 
 export interface RecommendationResult {
-  type: RemediationType.ROLLBACK | RemediationType.NOTIFY_ONLY;
+  type: RemediationType.ROLLBACK | RemediationType.NOTIFY_ONLY | RemediationType.PROPOSE_PR;
   confidence: number | null;
   confidenceUncalibrated: true;
   reasons: RemediationReason[];
@@ -91,6 +93,13 @@ export function recommendRemediation(input: RecommendationInput): Recommendation
       rule: 'R4_SUSPECT_BELOW_THRESHOLD',
       outcome: 'NO_MATCH',
       detail: `Top suspect ${top.sha.slice(0, 7)} scored ${top.score}, below the threshold of ${input.minSuspectScore}. Notify only.`,
+    });
+  } else if (safetyBlocks.length > 0 && input.fixPrAvailable) {
+    type = RemediationType.PROPOSE_PR;
+    reasons.push({
+      rule: 'R5_FIX_PR',
+      outcome: 'MATCH',
+      detail: `Cause verdict is LIKELY_CODE_CHANGE, top suspect ${top.sha.slice(0, 7)} scored ${top.score}, and rollback is blocked by: ${safetyBlocks.map((b) => b.code).join(', ')}. A fix pull request is proposed instead. It needs admin approval, and OpsIntel never merges it.`,
     });
   } else if (safetyBlocks.length > 0) {
     reasons.push({

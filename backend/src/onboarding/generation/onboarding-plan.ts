@@ -19,6 +19,20 @@ import {
 } from './entry-patch';
 import { renderTemplate } from './render';
 import { unifiedDiff } from './line-diff';
+import {
+  LOCKFILE_FALLBACK_WARNING,
+  frameworkLabel,
+  genericProfile,
+  hasObservabilityModule,
+  installCommand,
+  lockfileInstall,
+  nodeProdInstall,
+  runtimeLabel,
+  startArgs,
+  workflowSetupLines,
+} from './stack-profiles';
+
+export { LOCKFILE_FALLBACK_WARNING };
 
 export type PlannedFile = {
   path: string;
@@ -86,15 +100,23 @@ export function buildOnboardingPlan(input: PlanInput): OnboardingPlan {
   };
   if (settings.framework === 'nestjs') {
     planNestJs(ctx);
-  } else {
+  } else if (settings.framework === 'fastapi') {
     planFastApi(ctx);
+  } else {
+    planGeneric(ctx);
   }
   return plan;
 }
 
 export function pullRequestTitle(detection: StackDetection): string {
-  const framework = detection.settings?.framework === 'fastapi' ? 'FastAPI' : 'NestJS';
-  return `Add OpsIntel onboarding for ${framework} (Dockerfile, CI, metrics and logs)`;
+  const settings = detection.settings;
+  if (!settings) {
+    return 'Add OpsIntel onboarding (Dockerfile and CI)';
+  }
+  const label = frameworkLabel(settings);
+  return hasObservabilityModule(settings)
+    ? `Add OpsIntel onboarding for ${label} (Dockerfile, CI, metrics and logs)`
+    : `Add OpsIntel onboarding for ${label} (Dockerfile and CI)`;
 }
 
 export function pullRequestBody(
@@ -128,8 +150,8 @@ export function pullRequestBody(
       '',
       '### Detected settings',
       '',
-      `- Stack: ${settings.framework === 'fastapi' ? 'FastAPI' : 'NestJS'}`,
-      `- Runtime: ${settings.framework === 'fastapi' ? 'Python' : 'Node.js'} ${settings.runtimeVersion} (from ${settings.runtimeVersionSource})`,
+      `- Stack: ${frameworkLabel(settings)}`,
+      `- Runtime: ${runtimeLabel(settings)} ${settings.runtimeVersion} (from ${settings.runtimeVersionSource})`,
       `- Install: \`${settings.installCommand}\``,
       `- Build: ${settings.buildCommand ? `\`${settings.buildCommand}\`` : 'none'}`,
       `- Test: ${settings.testCommand ? `\`${settings.testCommand}\`` : 'none (no test script found)'}`,
@@ -145,12 +167,16 @@ export function pullRequestBody(
       );
     }
   }
+  lines.push('', '### Notes', '');
   lines.push(
-    '',
-    '### Notes',
-    '',
     '- The image runs as a non-root user and contains no secrets. Secrets stay in your CI environment.',
-    '- `/metrics` and `/health` answer without authentication. Restrict `/metrics` at the network level.',
+  );
+  if (!settings || hasObservabilityModule(settings)) {
+    lines.push(
+      '- `/metrics` and `/health` answer without authentication. Restrict `/metrics` at the network level.',
+    );
+  }
+  lines.push(
     '- Pushes to the default branch publish `ghcr.io/<owner>/<repo>:<commit SHA>` and record a GitHub Deployment.',
     '- To redeploy an existing image, run the "OpsIntel CI" workflow manually and set `image_tag` to its commit SHA.',
   );
@@ -302,6 +328,39 @@ function planFastApi(ctx: Context): void {
 }
 
 /**
+ * Every stack other than NestJS and FastAPI: a Dockerfile built for the stack
+ * (or the repository's own Dockerfile) and the CI workflow. Application code is
+ * not changed, so the observability wiring is left to the developer.
+ */
+function planGeneric(ctx: Context): void {
+  const { snapshot, settings, plan } = ctx;
+  const profile = genericProfile(settings, snapshot, ctx.appName);
+  plan.blockers.push(...profile.blockers);
+  if (plan.blockers.length > 0) {
+    return;
+  }
+
+  let dockerfilePath = DOCKERFILE_PATH;
+  if (profile.dockerfile) {
+    dockerfilePath = placeGenerated(ctx, {
+      path: DOCKERFILE_PATH,
+      altPath: DOCKERFILE_ALT_PATH,
+      content: renderTemplate(profile.dockerfile.template, profile.dockerfile.values),
+      purpose: profile.dockerfile.purpose,
+    });
+  }
+
+  placeGenerated(ctx, {
+    path: WORKFLOW_PATH,
+    altPath: WORKFLOW_ALT_PATH,
+    content: renderWorkflow(ctx, dockerfilePath),
+    purpose: `Runs on pull requests (install, build, test and a Docker build) and on pushes to ${ctx.defaultBranch} (build, push to GHCR, record a GitHub Deployment). Also supports a manual redeploy by image tag.`,
+  });
+
+  plan.manualSteps.push(...profile.manualSteps);
+}
+
+/**
  * Places a generated Dockerfile or workflow. Returns the path the file lives at,
  * so the workflow can name the Dockerfile it builds.
  */
@@ -370,25 +429,12 @@ function patchedFile(
 }
 
 function renderWorkflow(ctx: Context, dockerfilePath: string): string {
-  const { settings } = ctx;
-  const isPython = settings.framework === 'fastapi';
-  const setup = isPython
-    ? [
-      '      - name: Set up Python',
-      '        uses: actions/setup-python@v5',
-      '        with:',
-      `          python-version: "${settings.runtimeVersion}"`,
-      '          cache: pip',
-      '          cache-dependency-path: requirements.txt',
-    ]
-    : [
-      '      - name: Set up Node.js',
-      '        uses: actions/setup-node@v4',
-      '        with:',
-      `          node-version: "${settings.runtimeVersion}"`,
-      ...(settings.packageManager === 'npm' && settings.lockfile ? ['          cache: npm'] : []),
-      ...(settings.packageManager === 'npm' ? [] : ['', '      - name: Enable corepack', '        run: corepack enable']),
-    ];
+  const { settings, snapshot } = ctx;
+  // A Docker-only repository has nothing to install. Its Dockerfile does the work.
+  const installLines =
+    settings.packageManager === 'docker'
+      ? []
+      : ['      - name: Install dependencies', `        run: ${installCommand(settings)}`];
   const buildLines = settings.buildCommand
     ? ['', '      - name: Build', `        run: ${settings.buildCommand}`]
     : [];
@@ -401,38 +447,11 @@ function renderWorkflow(ctx: Context, dockerfilePath: string): string {
     APP_NAME: ctx.appName,
     APP_VERSION: settings.appVersion,
     DOCKERFILE: `./${dockerfilePath}`,
-    SETUP_LINES: setup.join('\n'),
-    INSTALL_CMD: lockfileInstall(settings, false) ?? settings.installCommand,
+    SETUP_LINES: workflowSetupLines(settings, snapshot).join('\n'),
+    INSTALL_LINES: installLines.join('\n'),
     BUILD_LINES: buildLines.join('\n'),
     TEST_LINES: testLines.join('\n'),
   });
-}
-
-/** Shown as a workflow annotation or a Docker build log line when the lockfile is out of sync. */
-export const LOCKFILE_FALLBACK_WARNING =
-  'package-lock.json does not match package.json. Falling back to npm install. Regenerate the lockfile with npm install and commit it.';
-
-/**
- * npm ci fails when the lockfile is out of sync with package.json. For npm projects
- * with a lockfile, the command falls back to npm install and prints a visible warning.
- * Returns null for other package managers and for projects without a lockfile.
- */
-function lockfileInstall(settings: StackSettings, omitDev: boolean): string | null {
-  if (settings.packageManager !== 'npm' || !settings.lockfile) return null;
-  const omit = omitDev ? ' --omit=dev' : '';
-  return `npm ci${omit} || { echo "::warning title=Lockfile out of sync::${LOCKFILE_FALLBACK_WARNING}"; npm install${omit}; }`;
-}
-
-function nodeProdInstall(settings: StackSettings): string {
-  if (settings.packageManager === 'pnpm') return 'pnpm install --frozen-lockfile --prod';
-  if (settings.packageManager === 'yarn') return 'yarn install --frozen-lockfile --production';
-  return settings.lockfile ? 'npm ci --omit=dev' : 'npm install --omit=dev';
-}
-
-/** `node dist/main.js` becomes `["node", "--enable-source-maps", "dist/main.js"]` in the CMD. */
-function startArgs(startCommand: string): string[] {
-  const [runtime, ...rest] = startCommand.split(/\s+/);
-  return [runtime, '--enable-source-maps', ...rest];
 }
 
 /** Lowercase letters, digits and dashes. Used in labels, metric labels and file content. */

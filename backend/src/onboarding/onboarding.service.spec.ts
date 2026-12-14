@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { GithubInstallation } from '../github/entities/github-installation.entity';
 import { GithubAppService } from '../github/github-app.service';
 import { GithubService } from '../github/github.service';
+import { ProjectMember } from '../projects/entities/project-member.entity';
 import { Project } from '../projects/entities/project.entity';
 import { OnboardingState } from '../projects/enums/onboarding-state.enum';
 import { ProjectsService } from '../projects/projects.service';
@@ -86,6 +87,7 @@ describe('OnboardingService', () => {
   let githubApp: {
     fetchRepo: jest.Mock;
     fetchRepoFile: jest.Mock;
+    fetchRepoRootFiles: jest.Mock;
     openPullRequest: jest.Mock;
   };
   let validation: { scheduleTimeout: jest.Mock };
@@ -112,6 +114,7 @@ describe('OnboardingService', () => {
       fetchRepoFile: jest.fn(async (_id: string, _name: string, path: string) =>
         path in files ? files[path] : null,
       ),
+      fetchRepoRootFiles: jest.fn(async () => Object.keys(files)),
       openPullRequest: jest.fn().mockResolvedValue({
         number: 12,
         htmlUrl: 'https://github.com/acme/shop-api/pull/12',
@@ -125,6 +128,8 @@ describe('OnboardingService', () => {
         // The real ProjectsService, so ownership is enforced by the code that ships.
         ProjectsService,
         { provide: getRepositoryToken(Project), useValue: projectsRepo },
+        { provide: getRepositoryToken(ProjectMember), useValue: { findOne: jest.fn().mockResolvedValue(null) } },
+        { provide: getRepositoryToken(User), useValue: { findOne: jest.fn().mockResolvedValue(null) } },
         { provide: getRepositoryToken(GithubInstallation), useValue: installationsRepo },
         { provide: GithubService, useValue: githubService },
         { provide: GithubAppService, useValue: githubApp },
@@ -182,15 +187,52 @@ describe('OnboardingService', () => {
     });
 
     it('returns UNKNOWN with the reason and does not advance the state', async () => {
-      files = { 'package.json': JSON.stringify({ dependencies: { express: '^4' } }) };
+      files = { 'README.md': '# hello' };
       projectsRepo.findOne.mockResolvedValue(makeProject());
 
       const result = await service.preview(user('owner-1'), makeProject().id);
 
       expect(result.stack).toBe('UNKNOWN');
-      expect(result.reason).toContain('@nestjs/core');
-      expect(result.blockers.join(' ')).toContain('@nestjs/core');
+      expect(result.reason).toContain('No supported manifest');
+      expect(result.blockers.join(' ')).toContain('No supported manifest');
       expect(result.state).toBe(OnboardingState.NOT_STARTED);
+    });
+
+    it('previews a stack other than NestJS and FastAPI and moves to PREVIEWED', async () => {
+      files = {
+        'package.json': JSON.stringify({
+          scripts: { start: 'node server.js' },
+          dependencies: { express: '^4' },
+        }),
+        'server.js': 'app.listen(3000);',
+      };
+      projectsRepo.findOne.mockResolvedValue(makeProject());
+
+      const result = await service.preview(user('owner-1'), makeProject().id);
+
+      expect(result.stack).toBe('NODEJS');
+      expect(result.blockers).toEqual([]);
+      expect(result.files.map((file) => file.path)).toEqual([
+        'Dockerfile',
+        '.github/workflows/opsintel-ci.yml',
+      ]);
+      expect(result.state).toBe(OnboardingState.PREVIEWED);
+      const saved = projectsRepo.save.mock.calls.at(-1)![0] as Project;
+      expect(saved.stack).toBe('NODEJS');
+      expect(saved.stackDetection?.settings?.framework).toBe('express');
+    });
+
+    it('lists the repository root once, on the default branch, so .NET projects are found', async () => {
+      files = { 'global.json': '{"sdk":{"version":"8.0.100"}}' };
+      githubApp.fetchRepoRootFiles.mockResolvedValue(['Shop.csproj', 'global.json']);
+      projectsRepo.findOne.mockResolvedValue(makeProject());
+
+      const result = await service.preview(user('owner-1'), makeProject().id);
+
+      expect(githubApp.fetchRepoRootFiles).toHaveBeenCalledTimes(1);
+      expect(githubApp.fetchRepoRootFiles).toHaveBeenCalledWith('900', 'acme/shop-api', 'main');
+      expect(result.stack).toBe('DOTNET');
+      expect(result.blockers).toEqual([]);
     });
 
     it('fails with 422 when the GitHub App is not installed on the owner account', async () => {
@@ -221,6 +263,34 @@ describe('OnboardingService', () => {
       );
       expect(input.title).toContain('NestJS');
       expect(input.body).toContain('`Dockerfile`');
+    });
+
+    it('opens a PR for a Django repository with a title and body that name Django', async () => {
+      files = { 'requirements.txt': 'django==5.0\n', 'manage.py': '' };
+      projectsRepo.findOne.mockResolvedValue(makeProject());
+      await service.openPullRequest(user('owner-1'), makeProject().id);
+      const input = githubApp.openPullRequest.mock.calls[0][2];
+      expect(input.title).toBe('Add OpsIntel onboarding for Django (Dockerfile and CI)');
+      expect(input.body).toContain('- Stack: Django');
+      expect(input.files.map((file: { path: string }) => file.path)).toEqual([
+        'Dockerfile',
+        '.github/workflows/opsintel-ci.yml',
+      ]);
+    });
+
+    it('opens a PR for a Django repository with a title and body that name Django', async () => {
+      files = { 'requirements.txt': 'django==5.0\n', 'manage.py': '' };
+      projectsRepo.findOne.mockResolvedValue(makeProject());
+
+      await service.openPullRequest(user('owner-1'), makeProject().id);
+
+      const input = githubApp.openPullRequest.mock.calls[0][2];
+      expect(input.title).toBe('Add OpsIntel onboarding for Django (Dockerfile and CI)');
+      expect(input.body).toContain('- Stack: Django');
+      expect(input.files.map((file: { path: string }) => file.path)).toEqual([
+        'Dockerfile',
+        '.github/workflows/opsintel-ci.yml',
+      ]);
     });
 
     it('stores the PR, moves to PR_OPENED, starts the timer and schedules the timeout', async () => {

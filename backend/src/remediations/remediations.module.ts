@@ -20,7 +20,16 @@ import { loadRemediationConfig } from './remediation-config';
 import { RemediationContextService } from './remediation-context.service';
 import { RemediationNotifier } from './remediation-notifier.service';
 import { RemediationsController } from './remediations.controller';
-import { COMMAND_RUNNER, REMEDIATION_CONFIG, REMEDIATION_QUEUE } from './remediations.constants';
+import { COMMAND_RUNNER, FIX_PR_REPO_SOURCE, FIX_PR_SANDBOX, REMEDIATION_CONFIG, REMEDIATION_QUEUE } from './remediations.constants';
+import { loadFixPrConfig, RemediationConfig } from './remediation-config';
+import { FixPrService } from './fix-pr/fix-pr.service';
+import { FixAttemptsController } from './fix-pr/fix-attempts.controller';
+import { DockerSandboxRunner } from './fix-pr/sandbox';
+import { GitRepoSource } from './fix-pr/repo-source';
+import { FixAttempt } from './entities/fix-attempt.entity';
+import { FixPrUsage } from './entities/fix-pr-usage.entity';
+import { Commit } from '../github/entities/commit.entity';
+import { LlmModule } from '../llm/llm.module';
 import { RemediationsProcessor } from './remediations.processor';
 import { RemediationsService } from './remediations.service';
 import { RollbackExecutorService } from './rollback-executor.service';
@@ -33,16 +42,20 @@ import { RolloutLockService } from './rollout-lock.service';
     forwardRef(() => IncidentsModule),
     forwardRef(() => GithubModule),
     AuditModule,
+    LlmModule,
     TypeOrmModule.forFeature([
       Remediation,
       ProjectRolloutLock,
       Release,
       Incident,
       GithubInstallation,
+      FixAttempt,
+      FixPrUsage,
+      Commit,
     ]),
     BullModule.registerQueue({ name: REMEDIATION_QUEUE }, { name: NOTIFICATIONS_QUEUE }),
   ],
-  controllers: [RemediationsController],
+  controllers: [RemediationsController, FixAttemptsController],
   providers: [
     {
       provide: REMEDIATION_CONFIG,
@@ -64,6 +77,20 @@ import { RolloutLockService } from './rollout-lock.service';
     RemediationsService,
     RollbackExecutorService,
     RemediationsProcessor,
+    FixPrService,
+    {
+      provide: FIX_PR_SANDBOX,
+      inject: [REMEDIATION_CONFIG],
+      useFactory: (config: RemediationConfig) => {
+        const fixPr = config.fixPr ?? loadFixPrConfig(() => undefined);
+        return new DockerSandboxRunner({
+          dockerBin: fixPr.sandbox.dockerBin,
+          limits: { memory: fixPr.sandbox.memory, cpus: fixPr.sandbox.cpus, pidsLimit: fixPr.sandbox.pidsLimit },
+          maxOutputChars: fixPr.outputMaxChars,
+        });
+      },
+    },
+    { provide: FIX_PR_REPO_SOURCE, useFactory: () => new GitRepoSource() },
   ],
   exports: [RemediationsService],
 })
