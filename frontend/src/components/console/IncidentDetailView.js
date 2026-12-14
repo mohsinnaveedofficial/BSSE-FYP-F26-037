@@ -14,6 +14,9 @@ import {
 } from "@/lib/format";
 import { EmptyState, ErrorState, LoadingState, NoDataYet } from "./QueryStates";
 import { RecommendedActionPanel } from "./remediationUi";
+import { ConsolePanel } from "./ConsolePanel";
+import { FixAttemptPanel } from "./FixAttemptPanel";
+import { ProbableCausePanel } from "./ProbableCausePanel";
 
 // Mirrors VALID_INCIDENT_TRANSITIONS in backend/src/incidents/state-machine.
 // The server rejects anything else, so the buttons only offer allowed moves.
@@ -60,18 +63,6 @@ function SignalCell({ label, value, note }) {
       </p>
       {note && <p className="mono mt-2 text-[9px] text-[#a8ada7]">{note}</p>}
     </div>
-  );
-}
-
-function Panel({ label, aside = null, children }) {
-  return (
-    <section className="console-panel overflow-hidden">
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-        <h2 className="mono-label text-[#8a918b]">{label}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
   );
 }
 
@@ -259,7 +250,9 @@ export default function IncidentDetailView({ incidentId }) {
               />
             </section>
 
-            <Panel label="error groups">
+            <ProbableCausePanel explanation={incident.explanation} />
+
+            <ConsolePanel label="error groups">
               {errorGroups.length === 0 ? (
                 <p className="px-4 py-6 text-[12px] text-[#5d6660]">No error groups recorded for this incident.</p>
               ) : (
@@ -284,9 +277,9 @@ export default function IncidentDetailView({ incidentId }) {
                   ))}
                 </ol>
               )}
-            </Panel>
+            </ConsolePanel>
 
-            <Panel label="timeline">
+            <ConsolePanel label="timeline">
               {timeline.length === 0 ? (
                 <p className="px-4 py-6 text-[12px] text-[#5d6660]">No state changes recorded yet.</p>
               ) : (
@@ -308,7 +301,7 @@ export default function IncidentDetailView({ incidentId }) {
                   ))}
                 </ol>
               )}
-            </Panel>
+            </ConsolePanel>
           </div>
 
           <aside className="min-w-0 space-y-4">
@@ -317,8 +310,16 @@ export default function IncidentDetailView({ incidentId }) {
               projectId={incident.projectId}
               projectName={incident.project?.githubRepoFullName || incident.project?.name || null}
               incidentState={incident.state}
+              hasSuspect={suspects.length > 0}
+              fixPrEnabled={incident.project?.fixPrEnabled ?? null}
             />
-            <Panel label="suspect commits" aside={<span className="mono text-[9px] text-[#a8ada7]">{suspects.length} ranked</span>}>
+            <FixAttemptPanel
+              incidentId={incident.id}
+              projectId={incident.projectId}
+              projectFixPrEnabled={incident.project?.fixPrEnabled ?? null}
+              hasSuspect={suspects.length > 0}
+            />
+            <ConsolePanel label="suspect commits" aside={<span className="mono text-[9px] text-[#a8ada7]">{suspects.length} ranked</span>}>
               {suspects.length === 0 ? (
                 <p className="px-4 py-6 text-[12px] text-[#5d6660]">No suspect commits ranked yet.</p>
               ) : (
@@ -348,9 +349,9 @@ export default function IncidentDetailView({ incidentId }) {
                   ))}
                 </ol>
               )}
-            </Panel>
+            </ConsolePanel>
 
-            <Panel label="incident facts">
+            <ConsolePanel label="incident facts">
               <dl className="divide-y divide-[var(--line)] px-4">
                 {[
                   ["Incident", incident.id],
@@ -366,7 +367,7 @@ export default function IncidentDetailView({ incidentId }) {
                   </div>
                 ))}
               </dl>
-            </Panel>
+            </ConsolePanel>
 
             {!incident.evidence && (
               <EmptyState

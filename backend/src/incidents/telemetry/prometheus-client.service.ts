@@ -143,6 +143,24 @@ export class PrometheusClientService {
     return parseVector(results);
   }
 
+  /**
+   * Readiness probe for the system status page. Throws without the URL or the
+   * response body, so a failure message never carries a configured address.
+   */
+  async ping(): Promise<void> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/-/ready`, {
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new Error('Prometheus is unreachable');
+    }
+    if (!response.ok) {
+      throw new Error(`Prometheus returned HTTP ${response.status}`);
+    }
+  }
+
   buildTotalIncreaseQuery(job: string | null, windowMinutes: number): string {
     const jobFilter = job ? `job="${job}", ` : '';
     return `sum(increase(http_requests_total{${jobFilter}}[${windowMinutes}m])) or vector(0)`;

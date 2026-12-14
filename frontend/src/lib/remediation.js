@@ -52,6 +52,133 @@ export function executionPollInterval(items) {
   return (items ?? []).some(isInFlight) ? EXECUTION_POLL_INTERVAL_MS : false;
 }
 
+// ─── Fix attempts (backend: remediations/fix-pr) ────────────────────────────
+
+export const FIX_ATTEMPT_STATUS_LABELS = {
+  QUEUED: "Queued",
+  PREPARING: "Preparing",
+  DRAFTING: "Drafting",
+  VALIDATING_PATCH: "Validating patch",
+  TESTING: "Testing",
+  TESTS_PASSED: "Tests passed",
+  TESTS_FAILED: "Tests failed",
+  PR_OPENED: "PR opened",
+  FAILED: "Failed",
+  ABANDONED: "Abandoned",
+  EXPIRED: "Expired",
+};
+
+export const FIX_ATTEMPT_TONE = {
+  QUEUED: "warn",
+  PREPARING: "warn",
+  DRAFTING: "warn",
+  VALIDATING_PATCH: "warn",
+  TESTING: "warn",
+  TESTS_PASSED: "warn",
+  PR_OPENED: "good",
+  TESTS_FAILED: "bad",
+  FAILED: "bad",
+  ABANDONED: "muted",
+  EXPIRED: "muted",
+};
+
+/** Attempts the job is still working on. The panel polls while any is listed here. */
+export const FIX_ATTEMPT_RUNNING_STATUSES = [
+  "QUEUED",
+  "PREPARING",
+  "DRAFTING",
+  "VALIDATING_PATCH",
+  "TESTING",
+  "TESTS_PASSED",
+];
+
+/** Ordered steps for the tracker. Each key is a status the job writes. */
+export const FIX_ATTEMPT_STEPS = [
+  { key: "PREPARING", label: "Preparing" },
+  { key: "DRAFTING", label: "Drafting" },
+  { key: "VALIDATING_PATCH", label: "Validating patch" },
+  { key: "TESTING", label: "Testing" },
+  { key: "TESTS_PASSED", label: "Tests passed" },
+  { key: "PR_OPENED", label: "PR opened" },
+];
+
+export function isFixAttemptRunning(attempt) {
+  return FIX_ATTEMPT_RUNNING_STATUSES.includes(attempt?.status);
+}
+
+/** Refetch interval for a list or a single attempt: poll every 5 seconds while any attempt is running. */
+export function fixAttemptPollInterval(data) {
+  const items = Array.isArray(data) ? data : data ? [data] : [];
+  return items.some(isFixAttemptRunning) ? EXECUTION_POLL_INTERVAL_MS : false;
+}
+
+/**
+ * Index of the furthest step the attempt reached, read from the stored records
+ * (not from invented progress). -1 when nothing was recorded.
+ */
+export function furthestFixStep(attempt) {
+  if (!attempt) return -1;
+  if (attempt.status === "PR_OPENED") return FIX_ATTEMPT_STEPS.length - 1;
+  if (attempt.status === "TESTS_PASSED") return 4;
+  if (attempt.patchedTest) return 3;
+  if (attempt.validation || attempt.patch) return 2;
+  if ((attempt.iterations ?? 0) > 0) return 1;
+  if (attempt.baselineTest) return 0;
+  return -1;
+}
+
+/** One plain sentence about what happened to the repository. */
+export function fixAttemptOutcomeText(attempt) {
+  switch (attempt?.status) {
+    case "PR_OPENED":
+      return "A pull request is open. A person must review and merge it. OpsIntel never merges.";
+    case "TESTS_FAILED":
+      return "The tests did not pass, so no pull request was opened. Nothing was changed in your repository.";
+    case "FAILED":
+      return "The attempt stopped before a pull request was opened. Nothing was changed in your repository.";
+    case "ABANDONED":
+      return "The attempt was stopped before a pull request was opened. Nothing was changed in your repository.";
+    case "EXPIRED":
+      return "The attempt was queued but never started, so it expired. Nothing was changed in your repository.";
+    default:
+      return null;
+  }
+}
+
+export function fixAttemptStatusLabel(status) {
+  return FIX_ATTEMPT_STATUS_LABELS[status] ?? status ?? "Unknown";
+}
+
+// ─── LLM explanation (backend: incidents/explanation) ───────────────────────
+
+/** Where the stored explanation came from, in words. Never implies a model was used when it was not. */
+export function explanationSourceLabel(explanation) {
+  if (!explanation) return null;
+  if (explanation.source === "llm") {
+    return explanation.model ? `Written by ${explanation.model}` : "Written by an AI model";
+  }
+  return "Rule-based summary (no AI model used)";
+}
+
+const FALLBACK_REASON_TEXT = {
+  unconfigured: "No AI model is configured on this server.",
+  limit_reached: "The daily AI call limit for this project was reached.",
+  timeout: "The AI model did not answer in time.",
+  provider_error: "The AI model returned an error.",
+  invalid_output: "The AI model's answer did not match the required format.",
+  rejected_output: "The AI model's answer was rejected by the safety checks.",
+  input_too_large: "The evidence was too large to send to the AI model.",
+  internal_error: "An internal error stopped the AI summary.",
+};
+
+/** Why a rule-based summary was stored instead of a model-written one. */
+export function explanationFallbackText(reason) {
+  if (!reason) return null;
+  return FALLBACK_REASON_TEXT[reason] ?? "The AI summary could not be used.";
+}
+
+// ─── Confidence and copy ────────────────────────────────────────────────────
+
 /**
  * The confidence is a rule-based score. It is shown as an uncalibrated score,
  * never as a probability.
@@ -88,13 +215,30 @@ export function newIdempotencyKey() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+export const FIX_PRS_OFF_PROJECT_MESSAGE =
+  "Fix pull requests are switched off for this project. An admin can turn them on in this repository's Settings tab.";
+
+export const FIX_PRS_OFF_SERVER_MESSAGE =
+  "Fix pull requests are switched off on this OpsIntel server (FIXPR_ENABLED). Ask the server operator to enable them.";
+
 /**
  * Maps a remediation API error to a sentence for the user. Non-remediation
- * errors fall back to the generic API message.
+ * errors fall back to the generic API message. 422 and 409 are checked for the
+ * fix-PR "switched off" messages first, so that case gets a pointer to the setting.
  */
 export function remediationErrorMessage(error) {
   const status = error?.response?.status;
   const data = error?.response?.data;
+  const message = normalizeApiError(error).message;
+
+  if (status === 422 || status === 409) {
+    if (/switched off for this project|turned off for this project/i.test(message)) {
+      return FIX_PRS_OFF_PROJECT_MESSAGE;
+    }
+    if (/FIXPR_ENABLED|turned off on this deployment/i.test(message)) {
+      return FIX_PRS_OFF_SERVER_MESSAGE;
+    }
+  }
   if (status === 403) {
     return "Only admins and super admins can approve or reject. Ask an admin to review this request.";
   }
@@ -102,7 +246,7 @@ export function remediationErrorMessage(error) {
     return "This remediation was not found, or it belongs to another team.";
   }
   if (status === 501) {
-    return "This action is not available yet.";
+    return "This action is not available on this server.";
   }
   if (status === 409) {
     if (data?.code === "SAFETY_REFUSED") {
@@ -111,9 +255,12 @@ export function remediationErrorMessage(error) {
         ? `Refused by safety rules: ${reasons.join(" ")}`
         : "Refused by safety rules.";
     }
-    return normalizeApiError(error).message || "This remediation was already decided or has expired.";
+    return message || "This remediation was already decided or has expired.";
   }
-  return normalizeApiError(error).message;
+  if (status === 422) {
+    return message || "The server could not start this request.";
+  }
+  return message;
 }
 
 /** Plain-language list of what a rollback does, used in the confirmation dialog. */
@@ -124,4 +271,18 @@ export function rollbackConsequences({ badRef, previousRef, projectName }) {
     "The rollback cannot be undone automatically. Reversing it needs a new deploy.",
     "Health and recovery are checked after the deploy. If either fails, the incident stays open.",
   ].filter(Boolean);
+}
+
+/**
+ * What approving a fix pull request does. The four points are the ones the
+ * approval must state: sandbox tests, a new branch, no automatic merge, and what
+ * the AI model receives.
+ */
+export function fixPrConsequences() {
+  return [
+    "The repository's own tests run in an isolated sandbox with no network access. Installing dependencies is the only step that uses the network.",
+    "If the tests pass, a pull request is opened on a new branch.",
+    "Nothing is merged automatically. A person must review and merge the pull request.",
+    "The AI model receives redacted evidence: the incident, its error and stack trace, the earlier explanation, the suspect commit's diff, and the current source of the files the fix may change.",
+  ];
 }

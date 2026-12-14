@@ -137,6 +137,21 @@ export class LokiClientService {
     return samples.reduce((s, v) => s + (Number.isFinite(v.value) ? v.value : 0), 0);
   }
 
+  /** Readiness probe for the system status page. Same error policy as {@link PrometheusClientService.ping}. */
+  async ping(): Promise<void> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/ready`, {
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new Error('Loki is unreachable');
+    }
+    if (!response.ok) {
+      throw new Error(`Loki returned HTTP ${response.status}`);
+    }
+  }
+
   private async getJson<T>(url: string, query: string): Promise<T> {
     let response: Response;
     try {

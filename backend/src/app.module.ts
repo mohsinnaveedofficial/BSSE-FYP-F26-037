@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { GithubModule } from './github/github.module';
 import { IncidentsModule } from './incidents/incidents.module';
+import { MonitoringModule } from './monitoring/monitoring.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { RemediationsModule } from './remediations/remediations.module';
@@ -55,6 +56,7 @@ import { SuperAdminSeed } from './seeds/super-admin.seed';
     OnboardingModule,
     AuditModule,
     RemediationsModule,
+    MonitoringModule,
   ],
   controllers: [AppController],
   providers: [AppService, SuperAdminSeed],

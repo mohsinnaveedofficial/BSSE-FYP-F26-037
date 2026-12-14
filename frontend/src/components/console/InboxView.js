@@ -45,7 +45,7 @@ export default function InboxView() {
             Decisions waiting on a person.
           </h1>
           <p className="mt-2 max-w-[62ch] text-[13px] leading-[1.65] text-[#5d6660]">
-            Rollbacks and notify actions recommended or requested for incidents in your projects. {canDecide ? "Approve or reject here." : "An admin decides; you can see the status."}
+            Rollbacks, notify actions and fix pull requests recommended or requested for incidents in your projects. {canDecide ? "Approve or reject here." : "An admin decides; you can see the status."}
           </p>
         </div>
       </div>
@@ -93,7 +93,7 @@ export default function InboxView() {
                   <tbody>
                     {rows.map((row) => {
                       const projectName = row.project?.githubRepoFullName || row.project?.name || EMPTY_VALUE;
-                      const canAct = canDecide && row.status === "PENDING" && row.type !== "PROPOSE_PR";
+                      const canAct = canDecide && row.status === "PENDING";
                       return (
                         <tr key={row.id}>
                           <td>
@@ -110,7 +110,7 @@ export default function InboxView() {
                           </td>
                           <td className="mono text-[11px] text-[#5d6660]">{projectName}</td>
                           <td className="text-[12px] text-[#4c544f]">
-                            {row.type === "PROPOSE_PR" ? "Propose PR (not available yet)" : REMEDIATION_TYPE_LABELS[row.type] ?? row.type}
+                            {REMEDIATION_TYPE_LABELS[row.type] ?? row.type}
                           </td>
                           <td className="text-[11.5px] text-[#5d6660]">{requestedByLabel(row)}</td>
                           <td><StatusBadge status={row.status} /></td>

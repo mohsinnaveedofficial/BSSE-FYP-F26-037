@@ -4,7 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  isAdminRole,
   useDeleteProjectMutation,
+  useMe,
   useProject,
   useProjectAuditLog,
   useProjectCommits,
@@ -429,6 +431,72 @@ function AuditLogTab({ projectId }) {
   );
 }
 
+/**
+ * Project switch for fix pull requests. The toggle is shown to admins only.
+ * The server does not check the role on this request, so the UI check is the
+ * only one. Non-admins see the current state.
+ */
+function FixPrSettingsPanel({ project }) {
+  const me = useMe();
+  const canEdit = isAdminRole(me.data?.role);
+  const update = useUpdateProjectMutation();
+  const stateKnown = typeof project.fixPrEnabled === "boolean";
+  const enabled = project.fixPrEnabled === true;
+
+  return (
+    <Panel label="fix pull requests">
+      <div className="space-y-3 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-[60ch]">
+            <p id="fix-pr-switch-label" className="text-[12.5px] font-medium text-[#0c1210]">
+              Allow fix pull requests for this repository
+            </p>
+            <p className="mt-1 text-[11.5px] leading-[1.55] text-[#5d6660]">
+              When on, an approved request runs this repository&apos;s own tests in an isolated sandbox with no
+              network access. Installing dependencies is the only step that uses the network. If the tests pass,
+              a pull request is opened on a new branch. Nothing is merged automatically.
+            </p>
+            <p className="mt-1.5 text-[11.5px] leading-[1.55] text-[#5d6660]">
+              The AI model receives redacted evidence: the incident and its error and stack trace, the earlier
+              explanation, the suspect commit&apos;s diff, and the current source of the files the fix may change.
+            </p>
+            <p className="mt-1.5 text-[11px] leading-[1.5] text-[#8a918b]">
+              The server also needs FIXPR_ENABLED turned on. The console cannot read that flag, so this switch
+              does not show whether the server allows fix pull requests.
+            </p>
+          </div>
+          {stateKnown ? (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={enabled}
+              aria-labelledby="fix-pr-switch-label"
+              disabled={!canEdit || update.isPending}
+              onClick={() => update.mutate({ id: project.id, fixPrEnabled: !enabled })}
+              className={"relative inline-flex h-6 w-11 flex-none cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 " + (enabled ? "bg-[#0f5f4f]" : "bg-[#c4c8c2]")}
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${enabled ? "translate-x-5" : "translate-x-0.5"}`}
+              />
+            </button>
+          ) : (
+            <p className="text-[11.5px] text-[#8a918b]">The server did not return this setting.</p>
+          )}
+        </div>
+        <p className="text-[11px] text-[#5d6660]">
+          {!stateKnown
+            ? "Reload the page to try again."
+            : enabled
+              ? "Fix pull requests are on for this project."
+              : "Fix pull requests are off for this project. Requests for a fix PR are refused until this is on."}
+          {stateKnown && !canEdit && " Only admins can change this setting."}
+        </p>
+      </div>
+    </Panel>
+  );
+}
+
 function RepositorySettingsTab({ project }) {
   const router = useRouter();
   const updateProject = useUpdateProjectMutation();
@@ -592,6 +660,8 @@ function RepositorySettingsTab({ project }) {
           </div>
         </form>
       </Panel>
+
+      <FixPrSettingsPanel project={project} />
 
       <Panel label="danger zone">
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">

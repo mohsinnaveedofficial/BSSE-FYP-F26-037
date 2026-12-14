@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   isAdminRole,
@@ -18,6 +19,7 @@ import {
   EMPTY_VALUE,
 } from "@/lib/format";
 import {
+  fixPrConsequences,
   formatUncalibratedScore,
   isInFlight,
   isOpen,
@@ -114,6 +116,10 @@ function Verification({ verification }) {
 export function ExecutionProgress({ remediation }) {
   const started = remediation.executionStartedAt ?? remediation.decidedAt;
   const executing = isInFlight(remediation);
+  const detail =
+    remediation.type === "PROPOSE_PR"
+      ? "The repository's tests run in a sandbox. The steps and the proposed patch appear in the fix attempt panel below."
+      : "The rollback waits for the deploy, then runs the health and recovery checks.";
   return (
     <div className="rounded-[4px] border border-[#e6d4a9] bg-[#fbf6e8] p-3" role="status" aria-live="polite">
       <div className="flex items-center gap-2">
@@ -124,15 +130,62 @@ export function ExecutionProgress({ remediation }) {
       </div>
       <p className="mt-1 text-[11px] leading-[1.5] text-[#6f5a25]">
         {started ? `Started ${formatRelative(started)}. ` : ""}
-        The rollback waits for the deploy, then runs the health and recovery checks. This panel refreshes every 5 seconds.
+        {detail} This panel refreshes every 5 seconds.
       </p>
     </div>
+  );
+}
+
+/** Pull request link from a PROPOSE_PR result. Only https links are rendered. */
+function PullRequestLink({ verification }) {
+  const url = typeof verification?.prUrl === "string" && verification.prUrl.startsWith("https://")
+    ? verification.prUrl
+    : null;
+  const number = verification?.prNumber;
+  if (!url && !number) return null;
+  return (
+    <p className="mt-2 text-[12px]">
+      {url ? (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 font-medium text-[#0f5f4f] hover:underline"
+        >
+          {number ? `Pull request #${number}` : "Open pull request"}
+          <i className="ri-external-link-line text-[12px]" aria-hidden="true" />
+        </a>
+      ) : (
+        <span className="font-medium text-[#0f5f4f]">Pull request #{number}</span>
+      )}
+    </p>
   );
 }
 
 /** Final result for a remediation that has ended. */
 export function ExecutionResult({ remediation, incidentState }) {
   const { status, type } = remediation;
+  if (type === "PROPOSE_PR" && status === "SUCCEEDED") {
+    return (
+      <div className="rounded-[4px] border border-[#b8d5c9] bg-[#e6f0eb] p-3">
+        <p className="text-[12px] font-medium text-[#0f5f4f]">Pull request opened.</p>
+        <PullRequestLink verification={remediation.verification} />
+        <p className="mt-2 text-[11px] leading-[1.5] text-[#3c5149]">
+          A person must review and merge it. OpsIntel never merges.
+        </p>
+      </div>
+    );
+  }
+  if (type === "PROPOSE_PR" && status === "FAILED") {
+    return (
+      <div className="rounded-[4px] border border-[#e4b5a5] bg-[#f7e7e1] p-3">
+        <p className="text-[12px] font-medium text-[#8e371d]">No pull request was opened. Nothing was changed.</p>
+        <p className="mt-1 text-[11.5px] leading-[1.5] text-[#8e371d]">
+          {remediation.failureReason || "No reason was recorded."}
+        </p>
+      </div>
+    );
+  }
   if (status === "SUCCEEDED") {
     return (
       <div className="rounded-[4px] border border-[#b8d5c9] bg-[#e6f0eb] p-3">
@@ -190,7 +243,11 @@ export function DecisionDialog({ remediation, kind, projectId, projectName, onCl
   const [formError, setFormError] = useState("");
   const approve = useApproveRemediationMutation();
   const reject = useRejectRemediationMutation();
-  const releases = useProjectReleases(projectId, { page: 1, perPage: 100 }, { enabled: Boolean(projectId) });
+  const releases = useProjectReleases(
+    projectId,
+    { page: 1, perPage: 100 },
+    { enabled: Boolean(projectId) && remediation.type === "ROLLBACK" }
+  );
   const byId = useMemo(
     () => Object.fromEntries((releases.data?.items ?? []).map((r) => [r.id, r])),
     [releases.data]
@@ -198,6 +255,7 @@ export function DecisionDialog({ remediation, kind, projectId, projectName, onCl
   const busy = approve.isPending || reject.isPending;
   const isApprove = kind === "approve";
   const isRollback = remediation.type === "ROLLBACK";
+  const isFixPr = remediation.type === "PROPOSE_PR";
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -223,11 +281,26 @@ export function DecisionDialog({ remediation, kind, projectId, projectName, onCl
 
   const badRef = releaseRef(remediation.targetReleaseId, byId);
   const previousRef = releaseRef(remediation.rollbackToReleaseId, byId);
-  const consequences = !isApprove
-    ? ["The recommendation is closed. The incident stays open.", "You can request a new one later."]
-    : isRollback
-      ? rollbackConsequences({ badRef, previousRef, projectName })
-      : ["Marks the recommendation approved and notifies the developer.", "Production is not changed."];
+  let consequences;
+  if (!isApprove) {
+    consequences = ["The recommendation is closed. The incident stays open.", "You can request a new one later."];
+  } else if (isRollback) {
+    consequences = rollbackConsequences({ badRef, previousRef, projectName });
+  } else if (isFixPr) {
+    consequences = fixPrConsequences();
+  } else {
+    consequences = ["Marks the recommendation approved and notifies the developer.", "Production is not changed."];
+  }
+
+  let approveHeading = "Approve this notification?";
+  let approveLabel = "Approve";
+  if (isRollback) {
+    approveHeading = "Approve this rollback?";
+    approveLabel = "Approve rollback";
+  } else if (isFixPr) {
+    approveHeading = "Approve this fix pull request?";
+    approveLabel = "Approve fix PR";
+  }
 
   return (
     <div
@@ -239,9 +312,7 @@ export function DecisionDialog({ remediation, kind, projectId, projectName, onCl
       <section role="dialog" aria-modal="true" aria-labelledby="decision-title" className="w-full max-w-[520px] rounded-[6px] border border-[var(--line-strong)] bg-[#fbf9f4] p-5 shadow-2xl">
         <p className="mono-label text-[#8a918b]">{isApprove ? "approve" : "reject"} · {REMEDIATION_TYPE_LABELS[remediation.type]}</p>
         <h2 id="decision-title" className="mt-1 text-[17px] font-medium text-[#0c1210]">
-          {isApprove
-            ? isRollback ? "Approve this rollback?" : "Approve this notification?"
-            : "Reject this recommendation?"}
+          {isApprove ? approveHeading : "Reject this recommendation?"}
         </h2>
         {releases.isPending && isRollback && (
           <p className="mt-3 text-[11.5px] text-[#7b837d]">Loading release details…</p>
@@ -277,7 +348,7 @@ export function DecisionDialog({ remediation, kind, projectId, projectName, onCl
             disabled={busy}
             className={`cursor-pointer rounded-[4px] px-3.5 py-1.5 text-[12px] font-medium text-white disabled:opacity-50 ${isApprove ? "bg-[#0c1210] hover:bg-[#0f5f4f]" : "bg-[#8e371d] hover:bg-[#c1441d]"}`}
           >
-            {busy ? "Saving…" : isApprove ? (isRollback ? "Approve rollback" : "Approve") : "Reject"}
+            {busy ? "Saving…" : isApprove ? approveLabel : "Reject"}
           </button>
         </div>
       </section>
@@ -285,29 +356,50 @@ export function DecisionDialog({ remediation, kind, projectId, projectName, onCl
   );
 }
 
-/** Member request, or an admin request when nothing is open. PROPOSE_PR is shown as not available. */
-export function RequestActions({ incidentId, openTypes }) {
+/**
+ * Member or admin request for an action that is not open yet. A fix PR can be
+ * requested only when the incident has a suspect commit. It is disabled, with a
+ * pointer to the setting, when fix PRs are off for the project.
+ */
+export function RequestActions({ incidentId, openTypes, projectId = null, hasSuspect = false, fixPrEnabled = null }) {
   const request = useRequestRemediationMutation();
+  const fixPrOff = fixPrEnabled === false;
   const options = [
     { type: "ROLLBACK", label: "Request approval (rollback)" },
     { type: "NOTIFY_ONLY", label: "Request approval (notify only)" },
+    ...(hasSuspect ? [{ type: "PROPOSE_PR", label: "Request approval (fix PR)" }] : []),
   ].filter((option) => !openTypes.includes(option.type));
   if (options.length === 0) return null;
   return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((option) => (
-        <button
-          key={option.type}
-          type="button"
-          disabled={request.isPending}
-          onClick={() =>
-            request.mutate({ incidentId, type: option.type, idempotencyKey: newIdempotencyKey() })
-          }
-          className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] bg-white px-3 py-1.5 text-[11.5px] text-[#0c1210] hover:border-[#0f5f4f] disabled:opacity-50"
-        >
-          {request.isPending ? "Requesting…" : option.label}
-        </button>
-      ))}
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const disabled = request.isPending || (option.type === "PROPOSE_PR" && fixPrOff);
+          return (
+            <button
+              key={option.type}
+              type="button"
+              disabled={disabled}
+              onClick={() =>
+                request.mutate({ incidentId, type: option.type, idempotencyKey: newIdempotencyKey() })
+              }
+              className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] bg-white px-3 py-1.5 text-[11.5px] text-[#0c1210] hover:border-[#0f5f4f] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {request.isPending ? "Requesting…" : option.label}
+            </button>
+          );
+        })}
+      </div>
+      {fixPrOff && hasSuspect && (
+        <p className="text-[11px] leading-[1.5] text-[#5d6660]">
+          Fix PRs are switched off for this project.{" "}
+          {projectId && (
+            <Link href={`/repositories/${projectId}?tab=settings`} className="text-[#0f5f4f] hover:underline">
+              Turn them on in repository settings
+            </Link>
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -317,7 +409,14 @@ export function RequestActions({ incidentId, openTypes }) {
  * an uncalibrated score, decision buttons for admins, a request button for
  * members, and the progress and result of the latest remediation.
  */
-export function RecommendedActionPanel({ incidentId, projectId, projectName, incidentState }) {
+export function RecommendedActionPanel({
+  incidentId,
+  projectId,
+  projectName,
+  incidentState,
+  hasSuspect = false,
+  fixPrEnabled = null,
+}) {
   const me = useMe();
   const canDecide = isAdminRole(me.data?.role);
   const list = useIncidentRemediations(incidentId);
@@ -354,13 +453,21 @@ export function RecommendedActionPanel({ incidentId, projectId, projectName, inc
           description="OpsIntel recommends an action once it has ranked suspect commits and checked the cause."
         />
         {!canDecide && <p className="px-4 pb-4 text-[11.5px] text-[#7b837d]">You can request an action for an admin to review.</p>}
-        <div className="px-4 pb-4"><RequestActions incidentId={incidentId} openTypes={[]} /></div>
+        <div className="px-4 pb-4">
+          <RequestActions
+            incidentId={incidentId}
+            openTypes={[]}
+            projectId={projectId}
+            hasSuspect={hasSuspect}
+            fixPrEnabled={fixPrEnabled}
+          />
+        </div>
       </Shell>
     );
   }
 
   const isPending = primary.status === "PENDING";
-  const showDecisions = isPending && canDecide && primary.type !== "PROPOSE_PR";
+  const showDecisions = isPending && canDecide;
   const pendingForMember = isPending && !canDecide;
 
   return (
@@ -368,22 +475,22 @@ export function RecommendedActionPanel({ incidentId, projectId, projectName, inc
       <div className="space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-medium text-[#0c1210]">
-            {primary.type === "PROPOSE_PR" ? "Propose PR" : <TypeLabel type={primary.type} />}
+            <TypeLabel type={primary.type} />
           </span>
           <StatusBadge status={primary.status} />
         </div>
 
-        {primary.type === "PROPOSE_PR" ? (
-          <p className="text-[11.5px] text-[#7b837d]">Propose PR is not available yet. No change will be made.</p>
-        ) : (
-          <>
-            <p className="mono text-[10px] text-[#5d6660]">{formatUncalibratedScore(primary.confidence)}</p>
-            <div>
-              <p className="mono mb-1 text-[8.5px] uppercase tracking-[0.1em] text-[#8a918b]">Reasons</p>
-              <ReasonList reasons={primary.reasons} />
-            </div>
-          </>
+        {primary.type === "PROPOSE_PR" && (
+          <p className="text-[11.5px] leading-[1.55] text-[#4c544f]">
+            A pull request with a proposed fix. It is opened only if the repository&apos;s tests pass in a sandbox,
+            and it is never merged automatically.
+          </p>
         )}
+        <p className="mono text-[10px] text-[#5d6660]">{formatUncalibratedScore(primary.confidence)}</p>
+        <div>
+          <p className="mono mb-1 text-[8.5px] uppercase tracking-[0.1em] text-[#8a918b]">Reasons</p>
+          <ReasonList reasons={primary.reasons} />
+        </div>
 
         <SafetyBlockList blocks={primary.safetyBlocks} />
 
@@ -414,7 +521,13 @@ export function RecommendedActionPanel({ incidentId, projectId, projectName, inc
         )}
         {!isOpen(primary) && (
           <div className="border-t border-[var(--line)] pt-4">
-            <RequestActions incidentId={incidentId} openTypes={openTypes} />
+            <RequestActions
+              incidentId={incidentId}
+              openTypes={openTypes}
+              projectId={projectId}
+              hasSuspect={hasSuspect}
+              fixPrEnabled={fixPrEnabled}
+            />
           </div>
         )}
         {isOpen(primary) && !isPending && (

@@ -10,8 +10,10 @@ import { toast } from "@/components/ui/toast";
 import { API_BASE_URL, apiClient, normalizeApiError } from "./client";
 import {
   executionPollInterval,
+  fixAttemptPollInterval,
   remediationErrorMessage,
 } from "../remediation";
+import { MONITORING_REFRESH_MS } from "../monitoring";
 
 const notify = {
   success: (title, description) =>
@@ -52,10 +54,15 @@ export const queryKeys = {
   failedWebhookDeliveries: (params) => ["webhooks", "github", "deliveries", "failed", params],
   approvals: (params) => ["remediations", "approvals", params],
   incidentRemediations: (incidentId) => ["incidents", incidentId, "remediations"],
+  incidentFixAttempts: (incidentId) => ["incidents", incidentId, "fix-attempts"],
+  fixAttempt: (id) => ["fix-attempts", "detail", id],
   projectAuditLog: (projectId, params) => ["projects", projectId, "audit-log", params],
   team: ["teams", "current"],
   githubInstallation: ["github", "installation"],
   invitation: (token) => ["invitations", token],
+  projectMetrics: (id, range) => ["projects", id, "metrics", range],
+  projectErrorLogs: (id, limit) => ["projects", id, "logs", "errors", limit],
+  systemStatus: ["admin", "system-status"],
 };
 
 export function getGithubAuthUrl() {
@@ -845,10 +852,57 @@ export function useIncidentRemediations(incidentId, options = {}) {
   });
 }
 
+/** Fix attempts for one incident, newest first. Polls every 5 seconds while an attempt is running. */
+export function useIncidentFixAttempts(incidentId, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.incidentFixAttempts(incidentId),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/incidents/${incidentId}/fix-attempts`);
+      return data;
+    },
+    enabled: Boolean(incidentId),
+    retry: false,
+    refetchInterval: (query) => fixAttemptPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+/** One fix attempt with its patch and test runs. Polls every 5 seconds while it is running. */
+export function useFixAttempt(id, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.fixAttempt(id),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/fix-attempts/${id}`);
+      return data;
+    },
+    enabled: Boolean(id),
+    retry: false,
+    refetchInterval: (query) => fixAttemptPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+/** Fix attempts for several incidents at once, for list views. One query per incident id. */
+export function useIncidentsFixAttempts(incidentIds = []) {
+  return useQueries({
+    queries: incidentIds.map((incidentId) => ({
+      queryKey: queryKeys.incidentFixAttempts(incidentId),
+      queryFn: async () => {
+        const { data } = await apiClient.get(`/incidents/${incidentId}/fix-attempts`);
+        return data;
+      },
+      retry: false,
+      refetchInterval: (query) => fixAttemptPollInterval(query.state.data),
+    })),
+  });
+}
+
 function invalidateRemediations(queryClient, incidentId) {
   queryClient.invalidateQueries({ queryKey: ["remediations"] });
+  queryClient.invalidateQueries({ queryKey: ["fix-attempts"] });
   if (incidentId) {
     queryClient.invalidateQueries({ queryKey: queryKeys.incidentRemediations(incidentId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.incidentFixAttempts(incidentId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.incident(incidentId) });
   }
 }
@@ -893,11 +947,13 @@ export function useApproveRemediationMutation() {
     },
     onSuccess: (remediation) => {
       invalidateRemediations(queryClient, remediation.incidentId);
-      notify.success(
-        remediation.type === "ROLLBACK"
-          ? "Rollback approved and queued. Progress updates every 5 seconds."
-          : "Approved. The developer has been notified."
-      );
+      if (remediation.type === "ROLLBACK") {
+        notify.success("Rollback approved and queued. Progress updates every 5 seconds.");
+      } else if (remediation.type === "PROPOSE_PR") {
+        notify.success("Fix attempt queued. Progress appears in the fix attempt panel.");
+      } else {
+        notify.success("Approved. The developer has been notified.");
+      }
     },
     onError: (err) => {
       notify.error(remediationErrorMessage(err));
@@ -921,6 +977,75 @@ export function useRejectRemediationMutation() {
     onError: (err) => {
       notify.error(remediationErrorMessage(err));
     },
+  });
+}
+
+/**
+ * Stops an open fix attempt. The server accepts this from any team member with
+ * access. The console shows the button to admins only.
+ */
+export function useAbandonFixAttemptMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }) => {
+      const { data } = await apiClient.post(`/fix-attempts/${id}/abandon`);
+      return data;
+    },
+    onSuccess: (attempt) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.fixAttempt(attempt.id) });
+      invalidateRemediations(queryClient, attempt.incidentId);
+      notify.success("Fix attempt stopped. Nothing was opened.");
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+/**
+ * Time series and deploy markers for one project. Refetches every 30 seconds.
+ * A telemetry outage comes back as a 200 with a status, so retries are off.
+ */
+export function useProjectMetrics(projectId, range, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.projectMetrics(projectId, range),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/metrics`, { params: { range } });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+    refetchInterval: MONITORING_REFRESH_MS,
+    ...options,
+  });
+}
+
+/** Recent error-level log lines for one project, grouped by fingerprint. Refetches every 30 seconds. */
+export function useProjectErrorLogs(projectId, limit = 50, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.projectErrorLogs(projectId, limit),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/logs/errors`, { params: { limit } });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+    refetchInterval: MONITORING_REFRESH_MS,
+    ...options,
+  });
+}
+
+/** Health of the platform's own dependencies. Super admins only; the server answers 403 to anyone else. */
+export function useSystemStatus(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.systemStatus,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/system-status");
+      return data;
+    },
+    retry: false,
+    refetchInterval: MONITORING_REFRESH_MS,
+    ...options,
   });
 }
 

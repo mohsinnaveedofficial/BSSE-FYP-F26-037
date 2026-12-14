@@ -1,13 +1,11 @@
 /** Pages still backed by sample data. They show a "Preview data" badge in the shell. */
 export const PREVIEW_ROUTES = [
-  "/monitoring",
   "/settings",
   "/admin",
   "/admin/audit",
   "/admin/billing",
   "/admin/evaluation",
   "/admin/integrations",
-  "/admin/monitoring",
   "/admin/settings",
   "/admin/workspaces",
 ];

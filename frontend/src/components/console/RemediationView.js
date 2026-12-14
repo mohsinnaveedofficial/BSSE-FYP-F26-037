@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useApprovals } from "@/lib/api/hooks";
+import { useApprovals, useIncidentsFixAttempts } from "@/lib/api/hooks";
 import { EMPTY_VALUE, formatRelative } from "@/lib/format";
 import { formatUncalibratedScore, REMEDIATION_TYPE_LABELS } from "@/lib/remediation";
 import { StatusBadge } from "./remediationUi";
+import { FixStatusBadge } from "./FixAttemptParts";
 import { EmptyState, ErrorState, LoadingState } from "./QueryStates";
 
 const TYPE_FILTERS = [
@@ -14,6 +15,26 @@ const TYPE_FILTERS = [
   ["NOTIFY_ONLY", "Notify only"],
   ["PROPOSE_PR", "Propose PR"],
 ];
+
+/** Latest fix attempt for a PROPOSE_PR row. Loading, error and empty are shown separately. */
+function FixAttemptNote({ query }) {
+  if (!query) return null;
+  if (query.isPending) {
+    return <span className="mono text-[9.5px] text-[#a8ada7]">Fix attempt: loading…</span>;
+  }
+  if (query.isError) {
+    return <span className="mono text-[9.5px] text-[#b23d19]">Fix attempt: could not load</span>;
+  }
+  const latest = query.data?.[0];
+  if (!latest) {
+    return <span className="mono text-[9.5px] text-[#a8ada7]">Fix attempt: none yet</span>;
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#5d6660]">
+      Fix attempt: <FixStatusBadge status={latest.status} />
+    </span>
+  );
+}
 
 export default function RemediationView() {
   const [type, setType] = useState("ALL");
@@ -25,6 +46,15 @@ export default function RemediationView() {
         .filter((r) => type === "ALL" || r.type === type)
         .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
     [list.data, type]
+  );
+  const prIncidentIds = useMemo(
+    () => [...new Set(rows.filter((r) => r.type === "PROPOSE_PR").map((r) => r.incidentId))],
+    [rows]
+  );
+  const fixQueries = useIncidentsFixAttempts(prIncidentIds);
+  const fixByIncident = useMemo(
+    () => Object.fromEntries(prIncidentIds.map((incidentId, index) => [incidentId, fixQueries[index]])),
+    [prIncidentIds, fixQueries]
   );
 
   return (
@@ -92,7 +122,7 @@ export default function RemediationView() {
                           </td>
                           <td className="mono text-[11px] text-[#5d6660]">{row.project?.githubRepoFullName || EMPTY_VALUE}</td>
                           <td className="text-[12px] text-[#0c1210]">
-                            {row.type === "PROPOSE_PR" ? "Propose PR (not available yet)" : REMEDIATION_TYPE_LABELS[row.type]}
+                            {REMEDIATION_TYPE_LABELS[row.type] ?? row.type}
                           </td>
                           <td className="mono text-[10px] text-[#5d6660]">
                             {typeof row.confidence === "number" ? row.confidence.toFixed(2) : EMPTY_VALUE}
@@ -102,7 +132,14 @@ export default function RemediationView() {
                           <td className="max-w-[240px] text-[11px] text-[#8e371d]">
                             {firstBlock || <span className="text-[#a8ada7]">none</span>}
                           </td>
-                          <td><StatusBadge status={row.status} /></td>
+                          <td>
+                            <StatusBadge status={row.status} />
+                            {row.type === "PROPOSE_PR" && (
+                              <div className="mt-1.5">
+                                <FixAttemptNote query={fixByIncident[row.incidentId]} />
+                              </div>
+                            )}
+                          </td>
                           <td className="mono text-right text-[10.5px] text-[#8a918b]" title={formatUncalibratedScore(row.confidence)}>
                             {formatRelative(row.createdAt)}
                           </td>
