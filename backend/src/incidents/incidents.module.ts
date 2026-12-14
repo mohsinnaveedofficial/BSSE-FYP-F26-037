@@ -4,6 +4,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Commit } from '../github/entities/commit.entity';
 import { Release } from '../github/entities/release.entity';
 import { NOTIFICATIONS_QUEUE } from '../notifications/notifications.constants';
+import { AuditModule } from '../audit/audit.module';
+import { REMEDIATION_QUEUE } from '../remediations/remediations.constants';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsModule } from '../projects/projects.module';
 import { ErrorGroupingService } from './analyzer/error-grouping.service';
@@ -24,6 +26,7 @@ import { PrometheusClientService } from './telemetry/prometheus-client.service';
 @Module({
   imports: [
     forwardRef(() => ProjectsModule),
+    AuditModule,
     TypeOrmModule.forFeature([
       Incident,
       IncidentTimelineEvent,
@@ -35,6 +38,7 @@ import { PrometheusClientService } from './telemetry/prometheus-client.service';
     BullModule.registerQueue(
       { name: INCIDENT_DETECTION_QUEUE },
       { name: NOTIFICATIONS_QUEUE },
+      { name: REMEDIATION_QUEUE },
     ),
   ],
   controllers: [IncidentsController],
@@ -49,6 +53,6 @@ import { PrometheusClientService } from './telemetry/prometheus-client.service';
     StatisticalDetectorService,
     NaiveSuspectRankingService,
   ],
-  exports: [IncidentsService],
+  exports: [IncidentsService, PrometheusClientService, LokiClientService],
 })
 export class IncidentsModule {}

@@ -38,6 +38,15 @@ describe('UsersService', () => {
       ],
     }).compile();
 
+    // The auth lookups use query builders that add the hash columns. Delegate them to findOne.
+    mockRepo.createQueryBuilder = jest.fn(() => {
+      const qb: any = {
+        addSelect: jest.fn(() => qb),
+        where: jest.fn(() => qb),
+        getOne: jest.fn(() => mockRepo.findOne()),
+      };
+      return qb;
+    });
     service = module.get<UsersService>(UsersService);
   });
 

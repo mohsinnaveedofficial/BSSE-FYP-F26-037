@@ -1,6 +1,9 @@
+import { ReleaseKind } from './enums/release-kind.enum';
+import { OnboardingState } from '../projects/enums/onboarding-state.enum';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { Remediation } from '../remediations/entities/remediation.entity';
 import { QueryFailedError } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectStack } from '../projects/enums/project-stack.enum';
@@ -47,6 +50,16 @@ const project: Project = {
   stack: ProjectStack.UNKNOWN,
   lokiLabels: null,
   prometheusJob: null,
+  deployTargetType: null,
+  rollbackWorkflowFile: null,
+  healthUrl: null,
+  stackDetection: null,
+  onboardingState: OnboardingState.NOT_STARTED,
+  onboardingBranch: null,
+  onboardingPrNumber: null,
+  onboardingPrUrl: null,
+  onboardingStartedAt: null,
+  onboardingFailureReason: null,
   ownerId: owner.id,
   owner,
   createdAt: new Date(),
@@ -68,6 +81,8 @@ function makeRelease(overrides: Partial<Release> = {}): Release {
     previousReleaseId: null,
     previousRelease: null,
     hasMigration: false,
+    kind: ReleaseKind.DEPLOY,
+    remediationId: null,
     description: null,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -109,6 +124,7 @@ describe('ReleaseIngestionService', () => {
         ReleaseIngestionService,
         { provide: getRepositoryToken(Release), useValue: releasesRepo },
         { provide: getRepositoryToken(Project), useValue: projectsRepo },
+      { provide: getRepositoryToken(Remediation), useValue: { find: jest.fn().mockResolvedValue([]), findOne: jest.fn() } },
         { provide: GithubAppService, useValue: githubAppService },
         { provide: CommitIngestionService, useValue: commitIngestionService },
         { provide: ProjectsService, useValue: projectsService },

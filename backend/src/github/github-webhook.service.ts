@@ -17,6 +17,7 @@ const PROCESSABLE_EVENTS = new Set([
   'deployment',
   'deployment_status',
   'installation',
+  'workflow_run',
 ]);
 
 export type GithubWebhookHeaders = {
@@ -35,7 +36,7 @@ export class GithubWebhookService {
     private readonly signatureService: GithubWebhookSignatureService,
     @InjectQueue(GITHUB_WEBHOOK_QUEUE)
     private readonly webhookQueue: Queue,
-  ) {}
+  ) { }
 
   async accept(
     rawBody: Buffer | undefined,

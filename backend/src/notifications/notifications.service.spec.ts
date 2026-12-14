@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { Remediation } from '../remediations/entities/remediation.entity';
 import { IncidentTimelineEvent } from '../incidents/entities/incident-timeline-event.entity';
 import { Incident } from '../incidents/entities/incident.entity';
 import { IncidentSeverity } from '../incidents/enums/incident-severity.enum';
@@ -32,6 +33,7 @@ describe('NotificationsService', () => {
   let mockLinkCodesRepo: any;
   let mockIncidentsRepo: any;
   let mockTimelineRepo: any;
+  let mockRemediationsRepo: any;
   let mockQueue: any;
   let mockTelegramChannel: jest.Mocked<NotificationChannel>;
   let mockEmailChannel: jest.Mocked<NotificationChannel>;
@@ -142,6 +144,7 @@ describe('NotificationsService', () => {
       save: jest.fn((e) => Promise.resolve(e)),
     };
 
+    mockRemediationsRepo = { findOne: jest.fn().mockResolvedValue(null) };
     mockTimelineRepo = {
       create: jest.fn((d) => ({ ...d, id: 'tl-1' })),
       save: jest.fn((e) => Promise.resolve(e)),
@@ -178,6 +181,7 @@ describe('NotificationsService', () => {
         { provide: getRepositoryToken(TelegramLinkCode), useValue: mockLinkCodesRepo },
         { provide: getRepositoryToken(Incident), useValue: mockIncidentsRepo },
         { provide: getRepositoryToken(IncidentTimelineEvent), useValue: mockTimelineRepo },
+        { provide: getRepositoryToken(Remediation), useValue: mockRemediationsRepo },
         { provide: getQueueToken(NOTIFICATIONS_QUEUE), useValue: mockQueue },
         {
           provide: NOTIFICATION_CHANNELS,
@@ -200,6 +204,57 @@ describe('NotificationsService', () => {
     service = module.get(NotificationsService);
   });
 
+  describe('remediation alerts', () => {
+    const remediation = {
+      id: 'rem-1',
+      projectId: 'proj-1',
+      type: 'ROLLBACK',
+      status: 'PENDING',
+      decidedBy: null,
+      failureReason: null,
+      safetyBlocks: [],
+      confidence: 0.8,
+      incident: { id: 'inc-1', title: 'Checkout errors' },
+      project: { name: 'checkout-api', githubRepoFullName: 'acme/checkout-api', owner: { email: 'owner@example.test' } },
+      targetRelease: { sha: 'abc1234def', environment: 'production' },
+      rollbackToRelease: { sha: 'good5678' },
+    };
+
+    it('APPROVAL_NEEDED is sent once per recipient; a repeat delivers nothing new (idempotent)', async () => {
+      mockRemediationsRepo.findOne.mockResolvedValue(remediation);
+      // First run: no delivery rows yet. Second run: every recipient already has one.
+      mockDeliveriesRepo.findOne.mockResolvedValue(null);
+
+      await service.handleApprovalNeeded('rem-1');
+      const firstCount = mockQueue.add.mock.calls.length;
+      mockDeliveriesRepo.findOne.mockResolvedValue({ id: 'existing' });
+      await service.handleApprovalNeeded('rem-1');
+
+      expect(firstCount).toBeGreaterThan(0);
+      expect(mockQueue.add.mock.calls.length).toBe(firstCount);
+      const saved = mockDeliveriesRepo.save.mock.calls[0][0];
+      expect(saved).toMatchObject({ type: 'APPROVAL_NEEDED', remediationId: 'rem-1', incidentId: null });
+    });
+
+    it('REMEDIATION_RESULT is skipped while the remediation is still pending', async () => {
+      mockRemediationsRepo.findOne.mockResolvedValue(remediation);
+      await service.handleRemediationResult('rem-1');
+      expect(mockDeliveriesRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('REMEDIATION_RESULT is sent for a refused remediation', async () => {
+      mockRemediationsRepo.findOne.mockResolvedValue({
+        ...remediation,
+        status: 'REFUSED',
+        safetyBlocks: [{ code: 'NEWER_RELEASE_EXISTS', message: 'A newer successful release exists in this environment.', at: '' }],
+      });
+      await service.handleRemediationResult('rem-1');
+      expect(mockDeliveriesRepo.save.mock.calls[0][0]).toMatchObject({
+        type: 'REMEDIATION_RESULT',
+        remediationId: 'rem-1',
+      });
+    });
+  });
   describe('settings isolation between users', () => {
     it('returns settings for project owner and throws 404 for other users', async () => {
       const settings = await service.getSettings('proj-1', 'user-1');

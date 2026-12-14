@@ -14,6 +14,13 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
+import { AuditService, SYSTEM_ACTOR } from '../audit/audit.service';
+import { AuditActorType } from '../remediations/enums/remediation.enums';
+import {
+  REMEDIATION_JOB_RECOMMEND,
+  REMEDIATION_QUEUE,
+} from '../remediations/remediations.constants';
+import { ReleaseKind } from '../github/enums/release-kind.enum';
 import { In, LessThan, MoreThan, Not, Repository } from 'typeorm';
 import { Commit } from '../github/entities/commit.entity';
 import { Release } from '../github/entities/release.entity';
@@ -35,6 +42,7 @@ import { NaiveSuspectRankingService } from './analyzer/suspect-ranking.service';
 import { mergePathMapping } from './stack-trace/frame-resolver';
 import { assertValidTransition } from './state-machine/incident-state-machine';
 import { firingSignalNames, IncidentAction, planIncidentAction } from './incident-dedup';
+import { isUniqueViolation } from '../github/utils/unique-violation';
 import {
   DetectionOrchestratorService,
   DetectionOutcome,
@@ -55,6 +63,8 @@ export interface DetectionCheckResult {
 
 /** Compact per-tick history kept on the monitor row for threshold tuning. */
 const MONITOR_HISTORY_LIMIT = 50;
+/** Check result reason when a parallel check had already opened the incident. */
+const PARALLEL_UPDATE_REASON = 'Same problem is still open: updated the existing incident';
 
 @Injectable()
 export class IncidentsService implements OnModuleInit {
@@ -80,9 +90,13 @@ export class IncidentsService implements OnModuleInit {
     private readonly suspectRanker: NaiveSuspectRankingService,
     private readonly projectsService: ProjectsService,
     private readonly configService: ConfigService,
+    private readonly audit: AuditService,
     @Optional()
     @InjectQueue(NOTIFICATIONS_QUEUE)
     private readonly notificationsQueue?: Queue,
+    @Optional()
+    @InjectQueue(REMEDIATION_QUEUE)
+    private readonly remediationQueue?: Queue,
   ) { }
 
   async onModuleInit(): Promise<void> {
@@ -235,6 +249,22 @@ export class IncidentsService implements OnModuleInit {
       };
     }
 
+    // Rollback releases are verified by the remediation executor. Fault detection
+    // never raises an incident on them.
+    if (release.kind === ReleaseKind.ROLLBACK) {
+      check.status = 'SKIPPED';
+      check.summary = {
+        verificationOnly: true,
+        remediationId: release.remediationId,
+        reason: 'Rollback release: fault detection skipped',
+      } as unknown as Record<string, unknown>;
+      await this.checksRepository.save(check);
+      return {
+        status: 'SKIPPED',
+        incidentCreated: false,
+        reason: 'Rollback release: fault detection skipped (verification only)',
+      };
+    }
     const project = release.project;
     const { config } = this.detectorConfig.forProject(project);
 
@@ -363,18 +393,18 @@ export class IncidentsService implements OnModuleInit {
       };
     }
 
-    const saved = await this.createIncident(project, release, outcome, now);
+    const { incident: saved, created } = await this.createIncident(project, release, outcome, now);
 
     check.status = 'SUCCESS';
-    check.incidentCreated = true;
+    check.incidentCreated = created;
     check.incidentId = saved.id;
     await this.checksRepository.save(check);
 
     return {
       status: 'SUCCESS',
-      incidentCreated: true,
+      incidentCreated: created,
       incidentId: saved.id,
-      reason: decision.reason,
+      reason: created ? decision.reason : PARALLEL_UPDATE_REASON,
     };
   }
 
@@ -414,7 +444,7 @@ export class IncidentsService implements OnModuleInit {
     }
 
     const anchor = await this.releasesRepository.findOne({
-      where: { projectId, status: 'success' },
+      where: { projectId, status: 'success', kind: ReleaseKind.DEPLOY },
       order: { statusOccurredAt: 'DESC' },
     });
     if (!anchor) {
@@ -565,15 +595,15 @@ export class IncidentsService implements OnModuleInit {
       };
     }
 
-    const saved = await this.createIncident(project, anchor, outcome, now);
-    row.incidentCreated = true;
+    const { incident: saved, created } = await this.createIncident(project, anchor, outcome, now);
+    row.incidentCreated = created;
     row.incidentId = saved.id;
     await this.checksRepository.save(row);
     return {
       status: 'SUCCESS',
-      incidentCreated: true,
+      incidentCreated: created,
       incidentId: saved.id,
-      reason: decision.reason,
+      reason: created ? decision.reason : PARALLEL_UPDATE_REASON,
     };
   }
 
@@ -666,13 +696,17 @@ export class IncidentsService implements OnModuleInit {
     return detection?.decision?.confirmation?.pending ?? [];
   }
 
-  /** Persist the incident, its timeline, suspects and notification. */
+  /**
+   * Persist the incident, its timeline, suspects and notification. If another check
+   * opened an incident for the project first, the partial unique index rejects this
+   * insert, and that open incident is returned with `created: false`.
+   */
   private async createIncident(
     project: Project,
     release: Release,
     outcome: DetectionOutcome,
     now: Date,
-  ): Promise<Incident> {
+  ): Promise<{ incident: Incident; created: boolean }> {
     const { record, errorGroups } = outcome;
     const { decision } = record;
     const topFingerprints = errorGroups.slice(0, 5).map((g) => g.fingerprint);
@@ -766,7 +800,13 @@ export class IncidentsService implements OnModuleInit {
       resolvedAt: null,
     });
 
-    const savedIncident = await this.incidentsRepository.save(incident);
+    let savedIncident: Incident;
+    try {
+      savedIncident = await this.incidentsRepository.save(incident);
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      return this.absorbIntoOpenIncident(project.id, error);
+    }
 
     // Initial timeline event: DETECTED
     await this.recordTimelineEvent(
@@ -808,8 +848,38 @@ export class IncidentsService implements OnModuleInit {
         NOTIFICATION_JOB_INCIDENT_DETECTED,
         savedIncident.id,
       );
+      await this.enqueueRecommendation(savedIncident.id);
     }
-    return savedIncident;
+    return { incident: savedIncident, created: true };
+  }
+
+  /**
+   * Another check inserted the project's open incident first. Record the overlap on
+   * that incident and return it. The insert error is rethrown when no open incident
+   * exists, because then the conflict has another cause.
+   */
+  private async absorbIntoOpenIncident(
+    projectId: string,
+    insertError: unknown,
+  ): Promise<{ incident: Incident; created: boolean }> {
+    const open = await this.incidentsRepository.findOne({
+      where: {
+        projectId,
+        state: Not(In([IncidentState.RESOLVED, IncidentState.DISMISSED])),
+      },
+      order: { detectedAt: 'DESC' },
+    });
+    if (!open) {
+      throw insertError;
+    }
+    await this.recordTimelineEvent(
+      open.id,
+      open.state,
+      open.state,
+      'A parallel check saw the same problem: updated instead of creating a duplicate',
+      'system',
+    );
+    return { incident: open, created: false };
   }
 
   /**
@@ -968,8 +1038,10 @@ export class IncidentsService implements OnModuleInit {
       throw new NotFoundException('Incident not found');
     }
 
-    // Verify ownership of the incident's project
-    if (incident.project.ownerId !== userId) {
+    // Verify team/project access via ProjectsService
+    try {
+      await this.projectsService.findOne(incident.projectId, userId);
+    } catch {
       throw new NotFoundException('Incident not found');
     }
 
@@ -1020,6 +1092,7 @@ export class IncidentsService implements OnModuleInit {
       reason,
       actor,
     );
+    await this.recordStateAudit(saved, fromState, toState, actor);
 
     if (toState === IncidentState.RESOLVED) {
       await this.emitNotificationEvent(
@@ -1029,6 +1102,56 @@ export class IncidentsService implements OnModuleInit {
     }
 
     return saved;
+  }
+
+  /** Adds a timeline entry without changing the state (for example, a failed rollback). */
+  async addTimelineNote(incidentId: string, reason: string, actor: string): Promise<void> {
+    const incident = await this.incidentsRepository.findOne({ where: { id: incidentId } });
+    if (!incident) {
+      throw new NotFoundException('Incident not found');
+    }
+    await this.recordTimelineEvent(incident.id, incident.state, incident.state, reason, actor);
+  }
+
+  private async recordStateAudit(
+    incident: Incident,
+    fromState: IncidentState,
+    toState: IncidentState,
+    actor: string,
+  ): Promise<void> {
+    const system = actor === 'system' || actor.startsWith('system:');
+    const automatic = system && toState === IncidentState.RESOLVED;
+    await this.audit.record({
+      projectId: incident.projectId,
+      actor: system ? SYSTEM_ACTOR : { type: AuditActorType.USER, id: actor },
+      action: automatic ? 'incident.auto_resolved' : 'incident.state_changed',
+      entityType: 'incident',
+      entityId: incident.id,
+      before: { state: fromState },
+      after: { state: toState },
+    });
+  }
+
+  /** Queues rule-based recommendations. Runs in a job so detection is not blocked on it. */
+  private async enqueueRecommendation(incidentId: string): Promise<void> {
+    if (!this.remediationQueue) return;
+    try {
+      await this.remediationQueue.add(
+        REMEDIATION_JOB_RECOMMEND,
+        { incidentId },
+        {
+          attempts: 3,
+          backoff: { type: 'exponential', delay: 2000 },
+          removeOnComplete: true,
+          removeOnFail: false,
+        },
+      );
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      this.logger.warn(
+        `Failed to enqueue remediation recommendation for incident ${incidentId}: ${msg}`,
+      );
+    }
   }
 
   private async emitNotificationEvent(

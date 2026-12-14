@@ -1,23 +1,14 @@
 import { Suspense } from "react";
 import IncidentDetailView from "@/components/console/IncidentDetailView";
-import {
-  INCIDENT_DETAILS,
-  incidentIds,
-} from "@/components/console/incidentDetailsData";
-
-export function generateStaticParams() {
-  return incidentIds.map((id) => ({ id }));
-}
 
 export async function generateMetadata({ params }) {
   const { id } = await params;
-  return { title: `${id} · OpsIntel console · OpsIntel` };
+  return { title: `Incident ${id} · OpsIntel console · OpsIntel` };
 }
 
 async function IncidentDetailContent({ params }) {
   const { id } = await params;
-  const fallbackIncident = INCIDENT_DETAILS[id] || null;
-  return <IncidentDetailView incidentId={id} fallbackIncident={fallbackIncident} />;
+  return <IncidentDetailView incidentId={id} />;
 }
 
 export default function IncidentDetailPage({ params }) {

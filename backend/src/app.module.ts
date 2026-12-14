@@ -1,17 +1,21 @@
 import { BullModule } from '@nestjs/bullmq';
-import { Module } from '@nestjs/common';
+import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { GithubModule } from './github/github.module';
 import { IncidentsModule } from './incidents/incidents.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { OnboardingModule } from './onboarding/onboarding.module';
+import { RemediationsModule } from './remediations/remediations.module';
 import { ProjectsModule } from './projects/projects.module';
 import { TeamsModule } from './teams/teams.module';
 import { UsersModule } from './users/users.module';
+import { SuperAdminSeed } from './seeds/super-admin.seed';
 
 @Module({
   imports: [
@@ -48,8 +52,17 @@ import { UsersModule } from './users/users.module';
     ProjectsModule,
     IncidentsModule,
     NotificationsModule,
+    OnboardingModule,
+    AuditModule,
+    RemediationsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, SuperAdminSeed],
 })
-export class AppModule { }
+export class AppModule implements OnModuleInit {
+  constructor(private readonly superAdminSeed: SuperAdminSeed) { }
+
+  async onModuleInit(): Promise<void> {
+    await this.superAdminSeed.run();
+  }
+}

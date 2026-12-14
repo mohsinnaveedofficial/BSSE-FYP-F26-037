@@ -8,6 +8,7 @@ import { WebhookDelivery } from './entities/webhook-delivery.entity';
 import { WebhookDeliveryStatus } from './enums/webhook-delivery-status.enum';
 import { GITHUB_WEBHOOK_QUEUE } from './github.constants';
 import { InstallationIngestionService } from './installation-ingestion.service';
+import { OnboardingValidationService } from '../onboarding/onboarding-validation.service';
 import { ReleaseIngestionService } from './release-ingestion.service';
 
 @Processor(GITHUB_WEBHOOK_QUEUE)
@@ -20,6 +21,7 @@ export class GithubWebhookProcessor extends WorkerHost {
     private readonly commitIngestionService: CommitIngestionService,
     private readonly releaseIngestionService: ReleaseIngestionService,
     private readonly installationIngestionService: InstallationIngestionService,
+    private readonly onboardingValidationService: OnboardingValidationService,
   ) {
     super();
   }
@@ -68,6 +70,12 @@ export class GithubWebhookProcessor extends WorkerHost {
           break;
         case 'installation':
           await this.installationIngestionService.ingest(delivery.payload);
+          break;
+        case 'workflow_run':
+          await this.onboardingValidationService.handleWorkflowRun(
+            delivery.payload,
+            installationId,
+          );
           break;
         default:
           delivery.status = WebhookDeliveryStatus.IGNORED;

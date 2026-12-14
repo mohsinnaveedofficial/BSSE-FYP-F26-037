@@ -17,8 +17,9 @@ export class User {
   @Column({ unique: true })
   email: string;
 
+  /** bcrypt hash. Not selected by default; only the login lookup asks for it. */
   @Exclude()
-  @Column()
+  @Column({ select: false })
   password: string;
 
   @Column()
@@ -41,8 +42,9 @@ export class User {
   @Column({ type: 'varchar', nullable: true, default: null })
   githubLogin: string | null;
 
+  /** SHA-256 then bcrypt of the refresh token. Selected only by the refresh check. */
   @Exclude()
-  @Column({ type: 'varchar', nullable: true, default: null })
+  @Column({ type: 'varchar', nullable: true, default: null, select: false })
   hashedRefreshToken: string | null;
 
   @Exclude()

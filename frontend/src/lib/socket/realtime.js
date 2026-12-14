@@ -10,6 +10,14 @@ import { queryKeys } from "../api/hooks";
 const WS_BASE_URL = process.env.NEXT_PUBLIC_WS_URL || API_BASE_URL;
 const REALTIME_NAMESPACE = "/realtime";
 
+// The backend does not serve /realtime yet. The socket is only attempted when
+// NEXT_PUBLIC_REALTIME_ENABLED is "true", so an unavailable server never causes
+// failed WebSocket requests or console noise. Without a live socket, the console
+// polls incidents instead.
+const REALTIME_ENABLED = process.env.NEXT_PUBLIC_REALTIME_ENABLED === "true";
+
+export const INCIDENT_POLL_INTERVAL_MS = 15_000;
+
 export const SocketClientEvents = {
   PROJECT_SUBSCRIBE: "project.subscribe",
   PROJECT_UNSUBSCRIBE: "project.unsubscribe",
@@ -30,23 +38,29 @@ export const SocketServerEvents = {
 let sharedSocket = null;
 
 export function getRealtimeSocket() {
-  if (typeof window === "undefined") return null;
+  if (typeof window === "undefined" || !REALTIME_ENABLED) return null;
   if (!sharedSocket) {
     sharedSocket = io(`${WS_BASE_URL}${REALTIME_NAMESPACE}`, {
       withCredentials: true,
       transports: ["websocket", "polling"],
       autoConnect: false,
-      reconnectionAttempts: 5,
-      reconnectionDelay: 2000,
+      reconnectionAttempts: 3,
+      reconnectionDelay: 5000,
     });
+    // Connection errors are expected while the namespace is missing. Swallow
+    // them here so the polling fallback is the only consequence.
+    sharedSocket.on("connect_error", () => { });
   }
   return sharedSocket;
 }
 
 /**
- * Connects to the backend /realtime Socket.IO namespace when authenticated,
+ * Connects to the backend /realtime Socket.IO namespace when it is enabled,
  * subscribes to the active project/incident rooms, invalidates TanStack Query
- * caches, and triggers shadcn Sonner toasts on real-time events.
+ * caches, and triggers toasts on real-time events.
+ *
+ * Returns `connected`, which stays false when the socket is disabled or
+ * unreachable. Callers use it to decide whether to poll.
  */
 export function useRealtimeEvents({
   enabled = true,
@@ -208,4 +222,23 @@ export function useRealtimeEvents({
   }, [enabled, incidentId, connected]);
 
   return { connected };
+}
+
+/**
+ * Polling fallback for when the realtime socket is not connected. Refetches
+ * every active incident query (lists and details) every 15 seconds. Mount this
+ * once, in the console shell, so polling does not multiply per page.
+ */
+export function useIncidentPolling({ enabled = true } = {}) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const timer = setInterval(() => {
+      queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey.includes("incidents"),
+      });
+    }, INCIDENT_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [enabled, queryClient]);
 }

@@ -73,10 +73,22 @@ export class UsersService {
     return count === 0 ? Role.SUPER_ADMIN : Role.ADMIN;
   }
 
+  /** Login needs the password hash, so this lookup selects it explicitly. */
   async findByEmail(email: string): Promise<User | null> {
-    return this.usersRepository.findOne({
-      where: { email: email.toLowerCase() },
-    });
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.email = :email', { email: email.toLowerCase() })
+      .getOne();
+  }
+
+  /** The refresh check needs the stored token hash, so this lookup selects it explicitly. */
+  async findByIdWithRefreshHash(id: string): Promise<User | null> {
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.hashedRefreshToken')
+      .where('user.id = :id', { id })
+      .getOne();
   }
 
   async findByGithubId(githubId: string): Promise<User | null> {
@@ -199,7 +211,7 @@ export class UsersService {
   }
 
   async validateRefreshToken(id: string, token: string): Promise<User | null> {
-    const user = await this.findById(id);
+    const user = await this.findByIdWithRefreshHash(id);
     if (!user?.hashedRefreshToken) {
       return null;
     }

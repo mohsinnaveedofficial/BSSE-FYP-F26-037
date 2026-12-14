@@ -2,6 +2,9 @@ import { Inject, Injectable, Logger, Optional, forwardRef } from '@nestjs/common
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Not, Repository } from 'typeorm';
 import { IncidentsService } from '../incidents/incidents.service';
+import { Remediation } from '../remediations/entities/remediation.entity';
+import { RemediationStatus, RemediationType } from '../remediations/enums/remediation.enums';
+import { ReleaseKind } from './enums/release-kind.enum';
 import { Project } from '../projects/entities/project.entity';
 import { ProjectsService } from '../projects/projects.service';
 import { Release } from './entities/release.entity';
@@ -41,6 +44,8 @@ export class ReleaseIngestionService {
     private readonly githubAppService: GithubAppService,
     private readonly commitIngestionService: CommitIngestionService,
     private readonly projectsService: ProjectsService,
+    @InjectRepository(Remediation)
+    private readonly remediationsRepository: Repository<Remediation>,
     @Optional()
     @Inject(forwardRef(() => IncidentsService))
     private readonly incidentsService?: IncidentsService,
@@ -184,6 +189,7 @@ export class ReleaseIngestionService {
       release?.id,
     );
 
+    const rollback = await this.findRollbackRemediation(project.id, incoming.sha);
     const hasMigration = await this.detectMigration(
       project.id,
       fullName,
@@ -205,6 +211,8 @@ export class ReleaseIngestionService {
         previousReleaseId: previous?.id ?? null,
         hasMigration,
         description: incoming.description,
+        kind: rollback ? ReleaseKind.ROLLBACK : ReleaseKind.DEPLOY,
+        remediationId: rollback?.id ?? null,
       });
     } else {
       release.githubStatusId = incoming.githubStatusId ?? release.githubStatusId;
@@ -216,6 +224,10 @@ export class ReleaseIngestionService {
       release.previousReleaseId = previous?.id ?? release.previousReleaseId;
       release.hasMigration = hasMigration || release.hasMigration;
       release.description = incoming.description ?? release.description;
+      if (rollback) {
+        release.kind = ReleaseKind.ROLLBACK;
+        release.remediationId = rollback.id;
+      }
     }
 
     try {
@@ -258,6 +270,25 @@ export class ReleaseIngestionService {
       }
     }
     return false;
+  }
+
+  /**
+   * A deployment of the sha an executing rollback is redeploying is that rollback.
+   * The release is marked ROLLBACK and detection treats it as verification only.
+   */
+  private async findRollbackRemediation(
+    projectId: string,
+    sha: string,
+  ): Promise<Remediation | null> {
+    const candidates = await this.remediationsRepository.find({
+      where: {
+        projectId,
+        type: RemediationType.ROLLBACK,
+        status: RemediationStatus.EXECUTING,
+      },
+      relations: { rollbackToRelease: true },
+    });
+    return candidates.find((r) => r.rollbackToRelease?.sha === sha) ?? null;
   }
 
   private async findPreviousSuccessful(

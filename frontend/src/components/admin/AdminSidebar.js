@@ -3,8 +3,8 @@
 const groups = [
   { label: "PLATFORM", links: [["ri-earth-line", "Platform overview", "/admin"], ["ri-building-4-line", "Workspaces", "/admin/workspaces"], ["ri-user-settings-line", "Accounts & roles", "/admin/users"], ["ri-bank-card-line", "Plans & billing", "/admin/billing"], ["ri-heart-pulse-line", "Platform health", "/admin/monitoring"], ["ri-flask-line", "Evaluation", "/admin/evaluation"], ["ri-links-line", "Global integrations", "/admin/integrations"], ["ri-history-line", "Audit log", "/admin/audit"], ["ri-shield-keyhole-line", "System settings", "/admin/settings"]] },
   { label: "WORKSPACE", links: [["ri-dashboard-line", "Overview", "/dashboard"], ["ri-git-repository-line", "Repositories", "/repositories"], ["ri-rocket-line", "Delivery", "/deployments"]] },
-  { label: "OPERATIONS", links: [["ri-pulse-line", "Monitoring", "/monitoring"], ["ri-alarm-warning-line", "Incidents", "/incidents", "2"], ["ri-notification-3-line", "Notifications", "/notifications", "4"]] },
-  { label: "CONTROL", links: [["ri-git-pull-request-line", "Remediation", "/remediation", "1"], ["ri-arrow-go-back-line", "Rollbacks", "/rollbacks"], ["ri-inbox-2-line", "Inbox", "/inbox", "3"]] },
+  { label: "OPERATIONS", links: [["ri-pulse-line", "Monitoring", "/monitoring"], ["ri-alarm-warning-line", "Incidents", "/incidents"], ["ri-notification-3-line", "Notifications", "/notifications"]] },
+  { label: "CONTROL", links: [["ri-git-pull-request-line", "Remediation", "/remediation"], ["ri-arrow-go-back-line", "Rollbacks", "/rollbacks"], ["ri-inbox-2-line", "Inbox", "/inbox"]] },
   { label: "WORKSPACE ADMIN", links: [["ri-team-line", "Members", "/settings/members"], ["ri-plug-line", "Integrations", "/integrations"], ["ri-webhook-line", "Webhook deliveries", "/webhooks"], ["ri-settings-3-line", "Settings", "/settings"]] },
 ];
 

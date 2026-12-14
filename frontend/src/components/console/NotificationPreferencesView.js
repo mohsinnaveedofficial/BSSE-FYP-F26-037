@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { ErrorState } from "./QueryStates";
 import {
   useCreateTelegramLinkCodeMutation,
   useNotificationSettings,
@@ -16,18 +17,30 @@ import {
   validateWithSchema,
 } from "@/lib/validation/schemas";
 
-export default function NotificationPreferencesView() {
+/**
+ * Notification routing for one project. Pass `projectId` to embed it in a
+ * project page; without it, the view shows its own project picker.
+ */
+export default function NotificationPreferencesView({ projectId: fixedProjectId = null }) {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [draft, setDraft] = useState(null);
   const [linkCodeInfo, setLinkCodeInfo] = useState(null);
   const [validationError, setValidationError] = useState("");
 
-  const { data: projectsData } = useProjects({ page: 1, perPage: 50 });
+  const { data: projectsData } = useProjects(
+    { page: 1, perPage: 50 },
+    { enabled: !fixedProjectId }
+  );
   const projects = projectsData?.items ?? [];
-  const activeProjectId = selectedProjectId || projects[0]?.id || "";
+  const activeProjectId = fixedProjectId || selectedProjectId || projects[0]?.id || "";
 
-  const { data: settings, isLoading } =
-    useNotificationSettings(activeProjectId);
+  const {
+    data: settings,
+    isLoading,
+    isError: settingsError,
+    error: settingsErrorDetail,
+    refetch: refetchSettings,
+  } = useNotificationSettings(activeProjectId);
 
   const updateMutation = useUpdateNotificationSettingsMutation();
   const testMutation = useSendTestNotificationMutation();
@@ -102,42 +115,44 @@ export default function NotificationPreferencesView() {
 
   return (
     <>
-      <header className="border-b border-[var(--line)] bg-[#fbf9f4]">
-        <div className="flex flex-col gap-4 px-4 py-5 lg:flex-row lg:items-start lg:justify-between lg:px-8 lg:py-6">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="h-1 w-1 rounded-full bg-[#0f5f4f]" />
-              <span className="mono-label text-[#8a918b]">workspace · notification preferences</span>
+      {!fixedProjectId && (
+        <header className="border-b border-[var(--line)] bg-[#fbf9f4]">
+          <div className="flex flex-col gap-4 px-4 py-5 lg:flex-row lg:items-start lg:justify-between lg:px-8 lg:py-6">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="h-1 w-1 rounded-full bg-[#0f5f4f]" />
+                <span className="mono-label text-[#8a918b]">workspace · notification preferences</span>
+              </div>
+              <h1 className="display mt-2.5 text-[26px] leading-[1.08] tracking-[-0.02em] text-[#0c1210] lg:text-[30px]">
+                Choose what reaches your team.
+              </h1>
+              <p className="mt-2 max-w-[62ch] text-[13px] leading-[1.65] text-[#5d6660]">
+                Configure Telegram and Email alert routing, severity thresholds, and cooldown windows per project.
+              </p>
             </div>
-            <h1 className="display mt-2.5 text-[26px] leading-[1.08] tracking-[-0.02em] text-[#0c1210] lg:text-[30px]">
-              Choose what reaches your team.
-            </h1>
-            <p className="mt-2 max-w-[62ch] text-[13px] leading-[1.65] text-[#5d6660]">
-              Configure Telegram and Email alert routing, severity thresholds, and cooldown windows per project.
-            </p>
+            {!fixedProjectId && projects.length > 0 && (
+              <select
+                aria-label="Select project"
+                value={activeProjectId}
+                onChange={(e) => {
+                  setSelectedProjectId(e.target.value);
+                  setDraft(null);
+                  setLinkCodeInfo(null);
+                }}
+                className="field-input h-8 rounded-[4px] px-2.5 text-[12px]"
+              >
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.githubRepoFullName}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
-          {projects.length > 0 && (
-            <select
-              aria-label="Select project"
-              value={activeProjectId}
-              onChange={(e) => {
-                setSelectedProjectId(e.target.value);
-                setDraft(null);
-                setLinkCodeInfo(null);
-              }}
-              className="field-input h-8 rounded-[4px] px-2.5 text-[12px]"
-            >
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.githubRepoFullName}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      </header>
+        </header>
+      )}
 
-      <div className="px-4 py-5 lg:px-8 lg:py-6">
+      <div className={fixedProjectId ? "" : "px-4 py-5 lg:px-8 lg:py-6"}>
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
           <section className="console-panel overflow-hidden">
             <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
@@ -147,6 +162,13 @@ export default function NotificationPreferencesView() {
               </span>
             </div>
 
+            {settingsError && (
+              <ErrorState
+                error={settingsErrorDetail}
+                onRetry={() => refetchSettings()}
+                title="Could not load notification settings."
+              />
+            )}
             <div className="divide-y divide-[var(--line)]">
               <div className="flex items-center justify-between gap-4 px-4 py-3">
                 <div>
@@ -158,14 +180,12 @@ export default function NotificationPreferencesView() {
                   role="switch"
                   aria-checked={current.emailEnabled}
                   onClick={() => updateField("emailEnabled", !current.emailEnabled)}
-                  className={`relative h-5 w-9 flex-none cursor-pointer rounded-full transition-colors ${
-                    current.emailEnabled ? "bg-[#0f5f4f]" : "bg-[#c6cbc5]"
-                  }`}
+                  className={`relative h-5 w-9 flex-none cursor-pointer rounded-full transition-colors ${current.emailEnabled ? "bg-[#0f5f4f]" : "bg-[#c6cbc5]"
+                    }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
-                      current.emailEnabled ? "translate-x-[18px]" : "translate-x-0.5"
-                    }`}
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${current.emailEnabled ? "translate-x-[18px]" : "translate-x-0.5"
+                      }`}
                   />
                 </button>
               </div>
@@ -193,14 +213,12 @@ export default function NotificationPreferencesView() {
                   role="switch"
                   aria-checked={current.telegramEnabled}
                   onClick={() => updateField("telegramEnabled", !current.telegramEnabled)}
-                  className={`relative h-5 w-9 flex-none cursor-pointer rounded-full transition-colors ${
-                    current.telegramEnabled ? "bg-[#0f5f4f]" : "bg-[#c6cbc5]"
-                  }`}
+                  className={`relative h-5 w-9 flex-none cursor-pointer rounded-full transition-colors ${current.telegramEnabled ? "bg-[#0f5f4f]" : "bg-[#c6cbc5]"
+                    }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${
-                      current.telegramEnabled ? "translate-x-[18px]" : "translate-x-0.5"
-                    }`}
+                    className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${current.telegramEnabled ? "translate-x-[18px]" : "translate-x-0.5"
+                      }`}
                   />
                 </button>
               </div>

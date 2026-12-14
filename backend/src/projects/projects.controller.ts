@@ -14,6 +14,7 @@ import {
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { CommitIngestionService } from '../github/commit-ingestion.service';
 import { ReleaseIngestionService } from '../github/release-ingestion.service';
+import { GithubService } from '../github/github.service';
 import { User } from '../users/entities/user.entity';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { ListProjectsQueryDto } from './dto/list-projects-query.dto';
@@ -26,11 +27,19 @@ export class ProjectsController {
     private readonly projectsService: ProjectsService,
     private readonly commitIngestionService: CommitIngestionService,
     private readonly releaseIngestionService: ReleaseIngestionService,
-  ) {}
+    private readonly githubService: GithubService,
+  ) { }
 
   @Post()
-  create(@CurrentUser() user: User, @Body() dto: CreateProjectDto) {
-    return this.projectsService.create(user, dto);
+  async create(@CurrentUser() user: User, @Body() dto: CreateProjectDto) {
+    const repo = await this.githubService.getRepo(user, dto.githubRepoFullName);
+    return this.projectsService.create(user, dto, {
+      id: repo.id,
+      name: repo.name,
+      full_name: repo.full_name,
+      default_branch: repo.default_branch,
+      private: repo.private,
+    });
   }
 
   @Get()

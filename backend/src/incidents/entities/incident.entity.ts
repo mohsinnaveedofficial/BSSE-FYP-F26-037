@@ -93,6 +93,11 @@ export interface IncidentEvidence {
 @Entity()
 @Index('IDX_incident_projectId', ['projectId'])
 @Index('IDX_incident_releaseId', ['releaseId'])
+// At most one open incident per project. Concurrent checks cannot both create one.
+@Index('UQ_incident_one_open_per_project', ['projectId'], {
+  unique: true,
+  where: `"state" NOT IN ('RESOLVED', 'DISMISSED')`,
+})
 export class Incident {
   @PrimaryGeneratedColumn('uuid')
   id: string;

@@ -193,6 +193,7 @@ describe('GithubWebhookService', () => {
       ['deployment'],
       ['deployment_status'],
       ['installation'],
+      ['workflow_run'],
     ])('enqueues processable event: %s', async (event) => {
       await service.accept(RAW_BODY, {
         signature: 'sha256=ok',

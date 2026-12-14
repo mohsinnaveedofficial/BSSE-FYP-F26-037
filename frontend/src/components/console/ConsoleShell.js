@@ -7,7 +7,7 @@ import Topbar from "./Topbar";
 import CommandPalette from "./CommandPalette";
 import BrandLoader from "@/components/brand/BrandLoader";
 import { useMe } from "@/lib/api/hooks";
-import { useRealtimeEvents } from "@/lib/socket/realtime";
+import { useIncidentPolling, useRealtimeEvents } from "@/lib/socket/realtime";
 
 export default function ConsoleShell({ children }) {
   const pathname = usePathname();
@@ -19,7 +19,8 @@ export default function ConsoleShell({ children }) {
   const status = error?.response?.status;
   const signedOut = isError && (status === 401 || status === 403);
 
-  useRealtimeEvents({ enabled: Boolean(me) });
+  const { connected: realtimeConnected } = useRealtimeEvents({ enabled: Boolean(me) });
+  useIncidentPolling({ enabled: Boolean(me) && !realtimeConnected });
 
   useEffect(() => {
     if (signedOut) {

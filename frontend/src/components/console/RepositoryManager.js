@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toast";
 import RepositoryTable from "./RepositoryTable";
 import {
@@ -39,6 +40,7 @@ function mapProjectToRow(project) {
 }
 
 export default function RepositoryManager() {
+  const router = useRouter();
   const [connectOpen, setConnectOpen] = useState(false);
   const [manualRepo, setManualRepo] = useState("");
   const [selectedRepos, setSelectedRepos] = useState([]);
@@ -113,6 +115,7 @@ export default function RepositoryManager() {
       return;
     }
 
+    const created = [];
     for (const fullName of uniqueTargets) {
       const parsed = validateWithSchema(createProjectSchema, {
         githubRepoFullName: fullName,
@@ -121,12 +124,16 @@ export default function RepositoryManager() {
         setFormError(parsed.firstError);
         return;
       }
-      await createProject.mutateAsync(parsed.data);
+      created.push(await createProject.mutateAsync(parsed.data));
     }
 
     setSelectedRepos([]);
     setManualRepo("");
     setConnectOpen(false);
+    // One repository connected: go straight to its onboarding preview.
+    if (created.length === 1 && created[0]?.id) {
+      router.push(`/repositories/${created[0].id}?tab=onboarding`);
+    }
   }
 
   async function requestResync() {

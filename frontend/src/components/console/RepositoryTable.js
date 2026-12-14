@@ -3,60 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 
-export const initialRepositories = [
-  { name: "checkout-api", status: "ready", desc: "Authorisation, capture and refund flows for the storefront checkout.", stack: ["Go", "PostgreSQL"], more: "+2", meta: "4 svc · go 1.22 · distroless", steps: [true, true, true], done: "4/5", coverage: "84%", health: 91, healthColor: "#0f5f4f", last: "12 minutes ago" },
-  { name: "storefront-web", status: "ready", desc: "Customer-facing catalogue, cart and account surfaces.", stack: ["TypeScript", "Next.js"], more: "+2", meta: "2 svc · node 20 · standalone", steps: [true, true, true], done: "5/5", coverage: "76%", health: 97, healthColor: "#0f5f4f", last: "2 hours ago" },
-  { name: "payments-worker", status: "attention", attention: true, desc: "Asynchronous settlement, reconciliation and webhook fan-out.", stack: ["Python", "Celery"], more: "+2", meta: "3 svc · python 3.12 · slim", steps: [true, true, true], done: "3/5", coverage: "68%", health: 64, healthColor: "#c1441d", last: "38 minutes ago" },
-  { name: "search-indexer", status: "ready", desc: "Catalogue projection into the search cluster.", stack: ["Rust", "OpenSearch"], more: "+1", meta: "1 svc · rust 1.79 · scratch", steps: [true, true, true], done: "5/5", coverage: "72%", health: 88, healthColor: "#96680f", last: "6 hours ago" },
-  { name: "notify-gateway", status: "analysing", desc: "Transactional email, push and SMS delivery gateway.", stack: ["Go", "Temporal"], more: "+1", meta: "2 svc · go 1.22 · distroless", steps: [false, true, false], done: "1/5", coverage: "—", health: 79, healthColor: "#96680f", last: "never" },
-  { name: "internal-admin", status: "ready", desc: "Support and operations console for internal staff.", stack: ["TypeScript", "Remix"], more: "+1", meta: "1 svc · node 20 · alpine", steps: [true, true, true], done: "5/5", coverage: "61%", health: 93, healthColor: "#0f5f4f", last: "2 days ago" },
-];
-
-export const availableRepositories = [
-  {
-    name: "warehouse-sync",
-    status: "analysing",
-    desc: "Warehouse inventory and catalog synchronisation jobs.",
-    stack: ["Python", "Celery"],
-    more: "+1",
-    meta: "2 svc · python 3.12 · slim",
-    steps: [false, false, false],
-    done: "0/5",
-    coverage: "—",
-    health: 79,
-    healthColor: "#96680f",
-    last: "never",
-  },
-  {
-    name: "fraud-rules",
-    status: "analysing",
-    desc: "Risk scoring and transaction decision rules.",
-    stack: ["Go"],
-    more: "+1",
-    meta: "1 svc · go 1.22 · distroless",
-    steps: [false, false, false],
-    done: "0/5",
-    coverage: "—",
-    health: 79,
-    healthColor: "#96680f",
-    last: "never",
-  },
-  {
-    name: "docs-site",
-    status: "analysing",
-    desc: "Product documentation and developer guides.",
-    stack: ["TypeScript"],
-    more: "+1",
-    meta: "1 svc · node 20 · standalone",
-    steps: [false, false, false],
-    done: "0/5",
-    coverage: "—",
-    health: 79,
-    healthColor: "#96680f",
-    last: "never",
-  },
-];
-
 const tabs = [
   ["All", "all"],
   ["Ready", "ready"],
@@ -73,7 +19,7 @@ const stepMeta = [
 const onStyle = { borderColor: "rgba(15, 95, 79, 0.35)", backgroundColor: "#dfeae4", color: "#0f5f4f" };
 const offStyle = { borderColor: "#e2ded4", backgroundColor: "transparent", color: "#b3b8b2" };
 
-export default function RepositoryTable({ repositories = initialRepositories }) {
+export default function RepositoryTable({ repositories = [] }) {
   const [tab, setTab] = useState("all");
   const [q, setQ] = useState("");
 
@@ -131,7 +77,7 @@ export default function RepositoryTable({ repositories = initialRepositories }) 
             {rows.map((r) => (
               <tr key={r.name}>
                 <td>
-                  <Link href={`/repositories/${r.name}`} className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0f5f4f]">
+                  <Link href={`/repositories/${r.id}`} className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0f5f4f]">
                     <span className="flex items-center gap-2">
                       <i className="ri-git-repository-line text-[13px] text-[#a0a6a0]" />
                       <span className="mono text-[12.5px] text-[#0c1210] hover:underline">{r.name}</span>
@@ -180,7 +126,7 @@ export default function RepositoryTable({ repositories = initialRepositories }) 
                 </td>
                 <td className="mono text-right text-[11px] text-[#8a918b]">{r.last}</td>
                 <td className="text-right">
-                  <Link href={`/repositories/${r.name}`} aria-label={`Open ${r.name}`} className="inline-flex rounded-sm p-1 text-[#c4c8c2] hover:text-[#0f5f4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0f5f4f]">
+                  <Link href={`/repositories/${r.id}`} aria-label={`Open ${r.name}`} className="inline-flex rounded-sm p-1 text-[#c4c8c2] hover:text-[#0f5f4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#0f5f4f]">
                     <i className="ri-arrow-right-up-line text-[12px]" />
                   </Link>
                 </td>

@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { IncidentTimelineEvent } from '../incidents/entities/incident-timeline-event.entity';
 import { Incident } from '../incidents/entities/incident.entity';
+import { Remediation } from '../remediations/entities/remediation.entity';
 import { ProjectsModule } from '../projects/projects.module';
 import { EmailChannel } from './channels/email.channel';
 import { TelegramChannel } from './channels/telegram.channel';
@@ -29,6 +30,7 @@ import { TelegramPollingService } from './telegram-polling.service';
       TelegramLinkCode,
       Incident,
       IncidentTimelineEvent,
+      Remediation,
     ]),
     BullModule.registerQueue({ name: NOTIFICATIONS_QUEUE }),
   ],

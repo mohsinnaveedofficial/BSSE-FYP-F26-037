@@ -1,8 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "@/components/ui/toast";
 import { API_BASE_URL, apiClient, normalizeApiError } from "./client";
+import {
+  executionPollInterval,
+  remediationErrorMessage,
+} from "../remediation";
 
 const notify = {
   success: (title, description) =>
@@ -40,6 +49,10 @@ export const queryKeys = {
     params,
   ],
   users: ["users"],
+  failedWebhookDeliveries: (params) => ["webhooks", "github", "deliveries", "failed", params],
+  approvals: (params) => ["remediations", "approvals", params],
+  incidentRemediations: (incidentId) => ["incidents", incidentId, "remediations"],
+  projectAuditLog: (projectId, params) => ["projects", projectId, "audit-log", params],
   team: ["teams", "current"],
   githubInstallation: ["github", "installation"],
   invitation: (token) => ["invitations", token],
@@ -489,12 +502,9 @@ export function useProjectCommits(
   });
 }
 
-export function useProjectReleases(
-  projectId,
-  params = { page: 1, perPage: 30 },
-  options = {}
-) {
-  return useQuery({
+/** Query options for one project's releases. Spread into useQuery or useQueries. */
+export function projectReleasesQuery(projectId, params = { page: 1, perPage: 30 }) {
+  return {
     queryKey: queryKeys.projectReleases(projectId, params),
     queryFn: async () => {
       const { data } = await apiClient.get(`/projects/${projectId}/releases`, {
@@ -504,18 +514,25 @@ export function useProjectReleases(
     },
     enabled: Boolean(projectId),
     retry: false,
+  };
+}
+
+export function useProjectReleases(
+  projectId,
+  params = { page: 1, perPage: 30 },
+  options = {}
+) {
+  return useQuery({
+    ...projectReleasesQuery(projectId, params),
     ...options,
   });
 }
 
 // ─── Incidents & Detection ──────────────────────────────────────────────────
 
-export function useProjectIncidents(
-  projectId,
-  params = { page: 1, perPage: 30 },
-  options = {}
-) {
-  return useQuery({
+/** Query options for one project's incidents. Spread into useQuery or useQueries. */
+export function projectIncidentsQuery(projectId, params = { page: 1, perPage: 30 }) {
+  return {
     queryKey: queryKeys.projectIncidents(projectId, params),
     queryFn: async () => {
       const { data } = await apiClient.get(`/projects/${projectId}/incidents`, {
@@ -525,8 +542,63 @@ export function useProjectIncidents(
     },
     enabled: Boolean(projectId),
     retry: false,
+  };
+}
+
+export function useProjectIncidents(
+  projectId,
+  params = { page: 1, perPage: 30 },
+  options = {}
+) {
+  return useQuery({
+    ...projectIncidentsQuery(projectId, params),
     ...options,
   });
+}
+
+/**
+ * Runs one query per project and merges the items. Each item gets `projectId`
+ * and `project` so callers can label rows. `partial` is true when some projects
+ * failed; `truncated` is true when a project has more rows than were fetched.
+ */
+function useFanOutQueries(projects, buildQuery) {
+  const results = useQueries({
+    queries: projects.map((project) => buildQuery(project.id)),
+  });
+  const failed = results.filter((result) => result.isError);
+  const items = results.flatMap((result, index) =>
+    (result.data?.items ?? []).map((item) => ({
+      ...item,
+      projectId: item.projectId ?? projects[index].id,
+      project: projects[index],
+    }))
+  );
+  const truncated = results.some(
+    (result) => result.data && result.data.total > result.data.items.length
+  );
+  return {
+    items,
+    isPending: results.some((result) => result.isPending),
+    isError: results.length > 0 && failed.length === results.length,
+    partial: failed.length > 0 && failed.length < results.length,
+    errors: failed.map((result) => result.error),
+    truncated,
+    refetch: () => Promise.all(results.map((result) => result.refetch())),
+  };
+}
+
+/** Incidents for every project in `projects`, merged into one list. */
+export function useIncidentsAcrossProjects(projects, params = { page: 1, perPage: 100 }) {
+  return useFanOutQueries(projects, (projectId) =>
+    projectIncidentsQuery(projectId, params)
+  );
+}
+
+/** Releases for every project in `projects`, merged into one list. */
+export function useReleasesAcrossProjects(projects, params = { page: 1, perPage: 100 }) {
+  return useFanOutQueries(projects, (projectId) =>
+    projectReleasesQuery(projectId, params)
+  );
 }
 
 export function useProjectDetectionChecks(
@@ -701,6 +773,171 @@ export function useCreateTelegramLinkCodeMutation() {
   });
 }
 
+// ─── Repository onboarding ──────────────────────────────────────────────────
+
+/**
+ * Detects the stack and plans the files. The server stores the detection on
+ * the project, so the project query is refreshed on success.
+ */
+export function useOnboardingPreviewMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (projectId) => {
+      const { data } = await apiClient.post(`/projects/${projectId}/onboarding/preview`);
+      return data;
+    },
+    onSuccess: (_, projectId) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) });
+    },
+  });
+}
+
+/**
+ * Opens the onboarding pull request. Errors are returned to the caller
+ * (not toasted) because the stepper shows them next to the button.
+ */
+export function useOpenOnboardingPullRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (projectId) => {
+      const { data } = await apiClient.post(`/projects/${projectId}/onboarding/pull-request`);
+      return data;
+    },
+    onSuccess: (_, projectId) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) });
+    },
+  });
+}
+
+// ─── Remediations & approvals ───────────────────────────────────────────────
+
+/** Polls every 5 seconds while any item is APPROVED or EXECUTING, then stops. */
+function remediationPollInterval(data) {
+  const items = Array.isArray(data) ? data : data?.items;
+  return executionPollInterval(items);
+}
+
+/** Remediations across the caller's projects. Optional `status`, `page`, `perPage`. */
+export function useApprovals(params = { page: 1, perPage: 50 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.approvals(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/approvals", { params });
+      return data;
+    },
+    retry: false,
+    refetchInterval: (query) => remediationPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+export function useIncidentRemediations(incidentId, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.incidentRemediations(incidentId),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/incidents/${incidentId}/remediations`);
+      return data;
+    },
+    enabled: Boolean(incidentId),
+    retry: false,
+    refetchInterval: (query) => remediationPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+function invalidateRemediations(queryClient, incidentId) {
+  queryClient.invalidateQueries({ queryKey: ["remediations"] });
+  if (incidentId) {
+    queryClient.invalidateQueries({ queryKey: queryKeys.incidentRemediations(incidentId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.incident(incidentId) });
+  }
+}
+
+/**
+ * Member or admin request for a ROLLBACK or NOTIFY_ONLY remediation. A new
+ * Idempotency-Key per call stops a double click from creating two requests.
+ */
+export function useRequestRemediationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ incidentId, type, comment, idempotencyKey }) => {
+      const { data } = await apiClient.post(
+        `/incidents/${incidentId}/remediations`,
+        { type, comment: comment || undefined },
+        { headers: { "Idempotency-Key": idempotencyKey } }
+      );
+      return data;
+    },
+    onSuccess: (remediation, variables) => {
+      invalidateRemediations(queryClient, variables.incidentId);
+      if (remediation.status === "REFUSED") {
+        notify.error("The request was refused by safety rules. See the reasons below.");
+      } else {
+        notify.success("Approval requested. An admin has been notified.");
+      }
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+export function useApproveRemediationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, comment }) => {
+      const { data } = await apiClient.post(`/remediations/${id}/approve`, {
+        comment: comment || undefined,
+      });
+      return data;
+    },
+    onSuccess: (remediation) => {
+      invalidateRemediations(queryClient, remediation.incidentId);
+      notify.success(
+        remediation.type === "ROLLBACK"
+          ? "Rollback approved and queued. Progress updates every 5 seconds."
+          : "Approved. The developer has been notified."
+      );
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+export function useRejectRemediationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, comment }) => {
+      const { data } = await apiClient.post(`/remediations/${id}/reject`, {
+        comment: comment || undefined,
+      });
+      return data;
+    },
+    onSuccess: (remediation) => {
+      invalidateRemediations(queryClient, remediation.incidentId);
+      notify.success("Recommendation rejected. The incident stays open.");
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+/** Audit entries for one project, newest first. Owners only. */
+export function useProjectAuditLog(projectId, params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.projectAuditLog(projectId, params),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/audit-log`, { params });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+    ...options,
+  });
+}
+
 // ─── Users (Admin) ──────────────────────────────────────────────────────────
 
 export function useUsers(options = {}) {
@@ -708,6 +945,26 @@ export function useUsers(options = {}) {
     queryKey: queryKeys.users,
     queryFn: async () => {
       const { data } = await apiClient.get("/users");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+// ─── Webhooks (Admin) ───────────────────────────────────────────────────────
+
+/** Failed GitHub webhook deliveries. The API allows super admins and admins only. */
+export function useFailedWebhookDeliveries(
+  params = { page: 1, perPage: 30 },
+  options = {}
+) {
+  return useQuery({
+    queryKey: queryKeys.failedWebhookDeliveries(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/webhooks/github/deliveries/failed", {
+        params,
+      });
       return data;
     },
     retry: false,

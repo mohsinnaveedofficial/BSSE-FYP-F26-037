@@ -2,72 +2,688 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { repoTabs } from "./repoDetailData";
-import { CHARTS, RANGE_X_TICKS } from "./monitoringData";
-import { MetricChart } from "./MonitoringView";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  useDeleteProjectMutation,
+  useProject,
+  useProjectAuditLog,
+  useProjectCommits,
+  useProjectDetectionChecks,
+  useProjectIncidents,
+  useProjectReleases,
+  useTriggerManualCheckMutation,
+  useUpdateProjectMutation,
+} from "@/lib/api/hooks";
+import { onboardingPollInterval, ONBOARDING_STATE_LABELS } from "@/lib/onboarding";
+import {
+  EMPTY_VALUE,
+  firstLine,
+  formatDateTime,
+  formatRelative,
+  humanize,
+  shortSha,
+} from "@/lib/format";
+import NotificationPreferencesView from "./NotificationPreferencesView";
+import RepositoryOnboarding from "./RepositoryOnboarding";
+import { EmptyState, ErrorState, LoadingState } from "./QueryStates";
 
-const STEP_ICON = {
-  done: { icon: "ri-check-line", spin: "", color: "text-[#0f5f4f]", text: "rgb(15, 95, 79)" },
-  running: { icon: "ri-loader-3-line", spin: "animate-spin", color: "text-[#96680f]", text: "rgb(150, 104, 15)" },
+const TABS = [
+  "Overview",
+  "Onboarding",
+  "Commits",
+  "Deployments",
+  "Detection checks",
+  "Incidents",
+  "Audit log",
+  "Notifications",
+  "Settings",
+];
+
+/** `?tab=onboarding` opens that tab (used right after connecting a repository). */
+function tabFromQuery(value) {
+  if (!value) return "Overview";
+  return TABS.find((t) => t.toLowerCase() === value.toLowerCase()) ?? "Overview";
+}
+
+/**
+ * The stored detection from the last preview: stack, reason and the settings
+ * the generated files use. Read-only.
+ */
+function DetectionPanel({ detection }) {
+  if (!detection) {
+    return (
+      <Panel label="stored detection">
+        <p className="px-4 py-3 text-[12px] text-[#5d6660]">No stack detection stored yet. Run the onboarding preview.</p>
+      </Panel>
+    );
+  }
+  const settings = detection.settings;
+  const rows = [
+    ["Stack", detection.stack === "NESTJS" ? "NestJS" : detection.stack === "FASTAPI" ? "FastAPI" : detection.stack],
+    ["Reason", detection.reason || "No reason recorded"],
+    ["Detected at", formatDateTime(detection.detectedAt)],
+    ...(settings
+      ? [
+        ["Framework", settings.framework],
+        ["Runtime", `${settings.runtimeVersion} (${settings.runtimeVersionSource})`],
+        ["Package manager", settings.packageManager],
+        ["Install", settings.installCommand],
+        ["Build", settings.buildCommand || EMPTY_VALUE],
+        ["Test", settings.testCommand || EMPTY_VALUE],
+        ["Start", settings.startCommand || EMPTY_VALUE],
+        ["Port", `${settings.port} (${settings.portSource})`],
+        ["Entry file", settings.entryFile || EMPTY_VALUE],
+      ]
+      : []),
+  ];
+  return (
+    <Panel label="stored detection">
+      <dl>
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-start justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5 last:border-0">
+            <dt className="mono text-[9.5px] uppercase tracking-[0.1em] text-[#a8ada7]">{label}</dt>
+            <dd className="mono max-w-[65%] break-words text-right text-[11px] text-[#0c1210]">{String(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </Panel>
+  );
+}
+const PAGE_SIZE = 30;
+
+const STATUS_COLOR = {
+  success: "#0f5f4f",
+  failure: "#c1441d",
+  error: "#c1441d",
 };
 
-export default function RepositoryDetailView({ repo }) {
-  const [tab, setTab] = useState("Overview");
-  const [notice, setNotice] = useState(null);
-  const [copiedProposal, setCopiedProposal] = useState("");
+function ListFooter({ shown, total }) {
+  if (total == null || total <= shown) return null;
+  return (
+    <p className="mono border-t border-[var(--line)] px-4 py-2 text-[9px] uppercase tracking-[0.08em] text-[#a8ada7]">
+      showing {shown} of {total}
+    </p>
+  );
+}
 
-  const rerun = () => {
-    setNotice({
-      type: "success",
-      message: "Analysis queued. Generated manifests are proposals until you approve them.",
+function Panel({ label, right = null, children }) {
+  return (
+    <section className="console-panel overflow-hidden">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
+        <span className="mono-label text-[#8a918b]">{label}</span>
+        {right}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function CommitsTab({ query }) {
+  if (query.isPending) return <LoadingState label="Loading commits…" />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} title="Could not load commits." />;
+  const items = query.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="No commits yet."
+        description="Commits appear here after the GitHub push webhook reaches OpsIntel."
+      />
+    );
+  }
+  return (
+    <Panel label="commits">
+      <ul>
+        {items.map((commit) => (
+          <li key={commit.id} className="border-b border-[var(--line)] px-4 py-3 last:border-0">
+            <div className="flex flex-wrap items-center gap-2">
+              {commit.htmlUrl ? (
+                <a
+                  href={commit.htmlUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mono rounded-[2px] bg-[#f4f2ec] px-1 py-px text-[9.5px] text-[#5d6660] hover:underline"
+                >
+                  {shortSha(commit.sha)}
+                </a>
+              ) : (
+                <span className="mono rounded-[2px] bg-[#f4f2ec] px-1 py-px text-[9.5px] text-[#5d6660]">
+                  {shortSha(commit.sha)}
+                </span>
+              )}
+              <span className="mono ml-auto text-[9.5px] text-[#a8ada7]">
+                {formatRelative(commit.authoredAt)}
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] leading-snug text-[#0c1210]">{firstLine(commit.message)}</p>
+            <p className="mono mt-0.5 text-[9px] uppercase tracking-[0.08em] text-[#a8ada7]">
+              {commit.authorName || EMPTY_VALUE}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <ListFooter shown={items.length} total={query.data?.total} />
+    </Panel>
+  );
+}
+
+function DeploymentsTab({ query }) {
+  const triggerCheck = useTriggerManualCheckMutation();
+  const [checkingId, setCheckingId] = useState(null);
+
+  if (query.isPending) return <LoadingState label="Loading deployments…" />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} title="Could not load deployments." />;
+  const items = query.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="No deployments yet."
+        description="GitHub deployment status events will appear here once this repository deploys."
+      />
+    );
+  }
+  return (
+    <Panel label="deployments">
+      <div className="overflow-x-auto">
+        <table className="data-table min-w-[640px]">
+          <thead>
+            <tr>
+              <th>Commit</th>
+              <th>Environment</th>
+              <th>Status</th>
+              <th>Migration</th>
+              <th>Updated</th>
+              <th className="text-right">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((release) => {
+              const isChecking = triggerCheck.isPending && checkingId === release.id;
+              return (
+                <tr key={release.id}>
+                  <td className="mono text-[11px] text-[#0c1210]">{shortSha(release.sha)}</td>
+                  <td className="mono text-[9.5px] uppercase tracking-[0.08em] text-[#8a918b]">
+                    {release.environment || EMPTY_VALUE}
+                  </td>
+                  <td>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[#4c544f]">
+                      <span className="dotm" style={{ backgroundColor: STATUS_COLOR[release.status] || "#96680f" }} />
+                      {humanize(release.status)}
+                    </span>
+                  </td>
+                  <td className="mono text-[9.5px] uppercase tracking-[0.08em] text-[#5d6660]">
+                    {release.hasMigration ? "yes" : "no"}
+                  </td>
+                  <td className="mono text-[10px] text-[#8a918b]">
+                    {formatRelative(release.statusOccurredAt)}
+                  </td>
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      disabled={isChecking || triggerCheck.isPending}
+                      onClick={() => {
+                        setCheckingId(release.id);
+                        triggerCheck.mutate(release.id, {
+                          onSettled: () => setCheckingId(null),
+                        });
+                      }}
+                      className="mono cursor-pointer rounded-[3px] border border-[var(--line-strong)] px-2 py-1 text-[9.5px] uppercase tracking-[0.08em] text-[#0c1210] transition-colors hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isChecking ? "Checking…" : "Run check"}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <ListFooter shown={items.length} total={query.data?.total} />
+    </Panel>
+  );
+}
+
+const CHECK_STATUS_COLOR = {
+  SUCCESS: "#0f5f4f",
+  ERROR: "#c1441d",
+  SKIPPED: "#8a918b",
+  PENDING: "#96680f",
+};
+
+function DetectionChecksTab({ projectId }) {
+  const checks = useProjectDetectionChecks(projectId, { perPage: 30 });
+  if (checks.isPending) return <LoadingState label="Loading detection checks…" />;
+  if (checks.isError) {
+    return <ErrorState error={checks.error} onRetry={() => checks.refetch()} title="Could not load detection checks." />;
+  }
+  const items = Array.isArray(checks.data) ? checks.data : checks.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="No detection checks yet."
+        description="Post-deploy and manual detection checks (including skipped or non-firing checks) appear here."
+      />
+    );
+  }
+  return (
+    <Panel label="detection checks">
+      <div className="overflow-x-auto">
+        <table className="data-table min-w-[720px]">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Status</th>
+              <th>Window</th>
+              <th>Incident</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((check) => {
+              const summaryReason =
+                check.errorMessage ||
+                check.summary?.reason ||
+                check.summary?.causeVerdict ||
+                check.summary?.verdict ||
+                EMPTY_VALUE;
+              return (
+                <tr key={check.id}>
+                  <td className="mono text-[10px] text-[#8a918b]" title={formatDateTime(check.createdAt)}>
+                    {formatRelative(check.createdAt)}
+                  </td>
+                  <td>
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[#4c544f]">
+                      <span
+                        className="dotm"
+                        style={{ backgroundColor: CHECK_STATUS_COLOR[check.status] || "#8a918b" }}
+                      />
+                      {humanize(check.status)}
+                    </span>
+                  </td>
+                  <td className="mono text-[10px] text-[#5d6660]">{check.windowMinutes}m</td>
+                  <td className="mono text-[10px]">
+                    {check.incidentId ? (
+                      <Link href={`/incidents/${check.incidentId}`} className="text-[#0f5f4f] hover:underline">
+                        {check.incidentCreated ? "Created" : "Updated"} ({check.incidentId.slice(0, 8)})
+                      </Link>
+                    ) : (
+                      <span className="text-[#a8ada7]">none</span>
+                    )}
+                  </td>
+                  <td className="max-w-[340px] truncate text-[11px] text-[#4c544f]" title={String(summaryReason)}>
+                    {String(summaryReason)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Panel>
+  );
+}
+
+function IncidentsTab({ query }) {
+  if (query.isPending) return <LoadingState label="Loading incidents…" />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} title="Could not load incidents." />;
+  const items = query.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="No incidents for this repository."
+        description="Incidents appear when post-deploy checks detect a regression."
+      />
+    );
+  }
+  return (
+    <Panel label="incidents">
+      <ul>
+        {items.map((incident) => (
+          <li key={incident.id} className="border-b border-[var(--line)] px-4 py-3 last:border-0">
+            <Link href={`/incidents/${incident.id}`} className="group block">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`sev sev--${incident.severity}`}>SEV-{incident.severity}</span>
+                <span className="mono text-[9.5px] uppercase tracking-[0.08em] text-[#5d6660]">
+                  {humanize(incident.state)}
+                </span>
+                <span className="mono ml-auto text-[9.5px] text-[#a8ada7]">
+                  {formatDateTime(incident.detectedAt)}
+                </span>
+              </div>
+              <p className="mt-1 text-[12.5px] text-[#0c1210] group-hover:underline">{incident.title}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <ListFooter shown={items.length} total={query.data?.total} />
+    </Panel>
+  );
+}
+
+/** Compact "key: value" text for one side of an audit change. */
+function describeChange(values) {
+  if (!values || typeof values !== "object") return EMPTY_VALUE;
+  const parts = Object.entries(values).map(([key, value]) => {
+    const text = typeof value === "string" ? value : JSON.stringify(value);
+    return `${key}: ${text.length > 60 ? `${text.slice(0, 57)}…` : text}`;
+  });
+  return parts.length ? parts.join(" · ") : EMPTY_VALUE;
+}
+
+function AuditLogTab({ projectId }) {
+  const audit = useProjectAuditLog(projectId, { page: 1, perPage: 30 });
+  if (audit.isPending) return <LoadingState label="Loading audit log…" />;
+  if (audit.isError) {
+    return <ErrorState error={audit.error} onRetry={() => audit.refetch()} title="Could not load the audit log." />;
+  }
+  const items = audit.data?.items ?? [];
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        title="No audit entries yet."
+        description="Recommendations, requests, approvals, rollbacks and incident resolutions are recorded here."
+      />
+    );
+  }
+  return (
+    <Panel label="audit log">
+      <div className="overflow-x-auto">
+        <table className="data-table min-w-[760px]">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Action</th>
+              <th>Actor</th>
+              <th>Entity</th>
+              <th>Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((entry) => (
+              <tr key={entry.id}>
+                <td className="mono text-[10px] text-[#8a918b]" title={formatDateTime(entry.createdAt)}>
+                  {formatRelative(entry.createdAt)}
+                </td>
+                <td className="mono text-[10.5px] text-[#0c1210]">{entry.action}</td>
+                <td className="text-[11px] text-[#5d6660]">
+                  {entry.actorType === "system" ? "OpsIntel" : entry.actorId ? `user ${entry.actorId.slice(0, 8)}` : EMPTY_VALUE}
+                  {entry.ip && <span className="mono block text-[9px] text-[#a8ada7]">{entry.ip}</span>}
+                </td>
+                <td className="mono text-[10px] text-[#5d6660]">
+                  {entry.entityType} {entry.entityId ? entry.entityId.slice(0, 8) : ""}
+                </td>
+                <td className="max-w-[340px] text-[10.5px] leading-[1.45] text-[#4c544f]">
+                  {describeChange(entry.before) !== EMPTY_VALUE && <span className="text-[#8a918b]">{describeChange(entry.before)} → </span>}
+                  {describeChange(entry.after)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {audit.data?.total > items.length && (
+        <p className="mono border-t border-[var(--line)] px-4 py-2 text-[9px] uppercase tracking-[0.08em] text-[#a8ada7]">
+          showing {items.length} of {audit.data.total}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function RepositorySettingsTab({ project }) {
+  const router = useRouter();
+  const updateProject = useUpdateProjectMutation();
+  const deleteProject = useDeleteProjectMutation();
+
+  const [name, setName] = useState(project.name || "");
+  const [stack, setStack] = useState(project.stack || "UNKNOWN");
+  const [deployTargetType, setDeployTargetType] = useState(project.deployTargetType || "");
+  const [rollbackWorkflowFile, setRollbackWorkflowFile] = useState(project.rollbackWorkflowFile || "");
+  const [healthUrl, setHealthUrl] = useState(project.healthUrl || "");
+  const [prometheusJob, setPrometheusJob] = useState(project.prometheusJob || "");
+  const [lokiLabelsText, setLokiLabelsText] = useState(
+    project.lokiLabels ? JSON.stringify(project.lokiLabels) : ""
+  );
+  const [lokiError, setLokiError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const handleSave = (event) => {
+    event.preventDefault();
+    setLokiError("");
+
+    let parsedLokiLabels = null;
+    const trimmedLoki = lokiLabelsText.trim();
+    if (trimmedLoki) {
+      try {
+        const parsed = JSON.parse(trimmedLoki);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          setLokiError('Loki labels must be a JSON object, e.g. {"app":"orders-api"}.');
+          return;
+        }
+        parsedLokiLabels = parsed;
+      } catch {
+        setLokiError('Invalid JSON for Loki labels, e.g. {"app":"orders-api"}.');
+        return;
+      }
+    }
+
+    updateProject.mutate({
+      id: project.id,
+      name: name.trim() || project.name,
+      stack,
+      deployTargetType: deployTargetType || null,
+      rollbackWorkflowFile: rollbackWorkflowFile.trim() || null,
+      healthUrl: healthUrl.trim() || null,
+      prometheusJob: prometheusJob.trim() || null,
+      lokiLabels: parsedLokiLabels,
     });
   };
 
-  const copyProposal = async (proposal) => {
-    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== "function") {
-      setCopiedProposal("");
-      setNotice({
-        type: "error",
-        message: "Clipboard access is unavailable. Select and copy the proposal manually.",
-      });
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(proposal.content);
-      setCopiedProposal(proposal.id);
-      setNotice({
-        type: "success",
-        message: `${proposal.path} copied. The proposal has not been committed.`,
-      });
-    } catch (error) {
-      setCopiedProposal("");
-      const detail = error instanceof Error && error.message ? ` ${error.message}` : "";
-      setNotice({
-        type: "error",
-        message: `Could not copy ${proposal.path}.${detail}`,
-      });
-    }
+  const handleDelete = () => {
+    deleteProject.mutate(project.id, {
+      onSuccess: () => {
+        router.push("/repositories");
+      },
+    });
   };
 
-  const done = repo.checklist.filter((c) => c.state === "done").length;
-  const telemetryCharts = [
-    {
-      ...CHARTS[0],
-      title: "request latency p95",
-      xTicks: RANGE_X_TICKS["24h"],
-    },
-    {
-      id: "error-rate",
-      title: "error rate",
-      unit: "%",
-      color: "#c1441d",
-      domain: [0, 40],
-      yTicks: [0, 10, 20, 30, 40],
-      gridAt: [0, 20, 40],
-      data: repo.telemetryErrorRate,
-      xTicks: RANGE_X_TICKS["24h"],
-    },
+  return (
+    <div className="space-y-5">
+      <Panel label="repository configuration">
+        <form onSubmit={handleSave} className="space-y-4 p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Display name
+              </span>
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              />
+            </label>
+            <label className="block">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Stack
+              </span>
+              <select
+                value={stack}
+                onChange={(e) => setStack(e.target.value)}
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              >
+                <option value="NESTJS">NestJS</option>
+                <option value="FASTAPI">FastAPI</option>
+                <option value="UNKNOWN">Unknown</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Deploy target (for rollback)
+              </span>
+              <select
+                value={deployTargetType}
+                onChange={(e) => setDeployTargetType(e.target.value)}
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              >
+                <option value="">Not configured</option>
+                <option value="GITHUB_WORKFLOW">GitHub Workflow (workflow_dispatch)</option>
+                <option value="LOCAL_COMPOSE">Local Compose (demo/bench)</option>
+              </select>
+            </label>
+            <label className="block">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Rollback workflow file
+              </span>
+              <input
+                type="text"
+                placeholder="rollback.yml"
+                value={rollbackWorkflowFile}
+                onChange={(e) => setRollbackWorkflowFile(e.target.value)}
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              />
+            </label>
+            <label className="block sm:col-span-2">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Health check URL
+              </span>
+              <input
+                type="url"
+                placeholder="https://service.example.com/health"
+                value={healthUrl}
+                onChange={(e) => setHealthUrl(e.target.value)}
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              />
+            </label>
+            <label className="block">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Prometheus job
+              </span>
+              <input
+                type="text"
+                placeholder="orders-api"
+                value={prometheusJob}
+                onChange={(e) => setPrometheusJob(e.target.value)}
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              />
+            </label>
+            <label className="block">
+              <span className="mono block text-[9.5px] uppercase tracking-[0.1em] text-[#8a918b]">
+                Loki labels (JSON)
+              </span>
+              <input
+                type="text"
+                placeholder='{"app":"orders-api"}'
+                value={lokiLabelsText}
+                onChange={(e) => setLokiLabelsText(e.target.value)}
+                className="field-input mt-1.5 h-8 w-full rounded-[4px] px-2.5 text-[12px]"
+              />
+              {lokiError && <span className="mt-1 block text-[11px] text-[#c1441d]">{lokiError}</span>}
+            </label>
+          </div>
+          <div className="flex items-center justify-end border-t border-[var(--line)] pt-3">
+            <button
+              type="submit"
+              disabled={updateProject.isPending}
+              className="cursor-pointer rounded-[4px] bg-[#0c1210] px-3.5 py-1.5 text-[12px] text-white transition-colors hover:bg-[#1c2622] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {updateProject.isPending ? "Saving…" : "Save settings"}
+            </button>
+          </div>
+        </form>
+      </Panel>
+
+      <Panel label="danger zone">
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[12.5px] font-medium text-[#0c1210]">Disconnect repository</p>
+            <p className="mt-0.5 text-[11.5px] text-[#5d6660]">
+              Removes this project and its stored releases, incidents, and audit history from OpsIntel.
+            </p>
+          </div>
+          {!confirmDelete ? (
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="cursor-pointer whitespace-nowrap rounded-[4px] border border-[#e4b5a5] px-3 py-1.5 text-[12px] text-[#c1441d] transition-colors hover:bg-[#f7e7e1]"
+            >
+              Disconnect
+            </button>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[12px] text-[#5d6660] hover:bg-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleteProject.isPending}
+                onClick={handleDelete}
+                className="cursor-pointer rounded-[4px] bg-[#c1441d] px-3 py-1.5 text-[12px] text-white hover:bg-[#a63714] disabled:opacity-50"
+              >
+                {deleteProject.isPending ? "Disconnecting…" : "Confirm disconnect"}
+              </button>
+            </div>
+          )}
+        </div>
+      </Panel>
+    </div>
+  );
+}
+
+export default function RepositoryDetailView({ projectId }) {
+  const searchParams = useSearchParams();
+  const [tab, setTab] = useState(() => tabFromQuery(searchParams.get("tab")));
+
+  // Polls every 10 seconds while onboarding waits for checks, then stops.
+  const project = useProject(projectId, {
+    refetchInterval: (query) => onboardingPollInterval(query.state.data),
+  });
+  const commits = useProjectCommits(
+    projectId,
+    { page: 1, perPage: PAGE_SIZE },
+    { enabled: Boolean(projectId) && tab === "Commits" }
+  );
+  const releases = useProjectReleases(
+    projectId,
+    { page: 1, perPage: PAGE_SIZE },
+    { enabled: Boolean(projectId) && tab === "Deployments" }
+  );
+  const incidents = useProjectIncidents(
+    projectId,
+    { page: 1, perPage: PAGE_SIZE },
+    { enabled: Boolean(projectId) && tab === "Incidents" }
+  );
+
+  if (project.isPending) {
+    return <LoadingState label="Loading repository…" />;
+  }
+  if (project.isError) {
+    return (
+      <ErrorState
+        error={project.error}
+        onRetry={() => project.refetch()}
+        title="Could not load this repository."
+      />
+    );
+  }
+
+  const repo = project.data;
+  const [owner, repoName] = (repo.githubRepoFullName || "").split("/");
+  const stackLabel = repo.stack && repo.stack !== "UNKNOWN" ? repo.stack : "Not detected";
+  const telemetry = repo.lokiLabels || repo.prometheusJob ? "Configured" : "Not configured";
+
+  const facts = [
+    ["Repository", repo.githubRepoFullName],
+    ["Default branch", repo.defaultBranch || EMPTY_VALUE],
+    ["Visibility", repo.isPrivate ? "private" : "public"],
+    ["Detected stack", stackLabel],
+    ["Onboarding", ONBOARDING_STATE_LABELS[repo.onboardingState] ?? humanize(repo.onboardingState)],
+    ["Telemetry", telemetry],
+    ["Connected", formatDateTime(repo.createdAt)],
   ];
 
   return (
@@ -78,395 +694,77 @@ export default function RepositoryDetailView({ repo }) {
             <div className="flex items-center gap-2">
               <span className="h-1 w-1 rounded-full bg-[#0f5f4f]" />
               <span className="mono-label text-[#8a918b]">
-                {repo.owner} / {repo.slug}
+                {owner} / {repoName}
               </span>
-              <span className="mono ml-1 text-[10px] text-[#a8ada7]">branch {repo.branch}</span>
+              <span className="mono ml-1 text-[10px] text-[#a8ada7]">branch {repo.defaultBranch}</span>
             </div>
             <h1 className="display mt-2.5 text-[26px] leading-[1.08] tracking-[-0.02em] text-[#0c1210] lg:text-[30px]">
-              {repo.slug}
+              {repo.name || repoName}
             </h1>
-            <p className="mt-2 max-w-[62ch] text-[13px] leading-[1.65] text-[#5d6660]">
-              {repo.description}
-            </p>
           </div>
           <div className="flex flex-none flex-wrap items-center gap-2">
             <Link
               href="/deployments"
               className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] border border-[var(--line-strong)] px-3 py-1.5 text-[12px] text-[#0c1210] transition-colors hover:bg-white"
             >
-              <i className="ri-git-branch-line text-[13px]" />
-              Pipeline runs
+              <i className="ri-rocket-2-line text-[13px]" />
+              All deployments
             </Link>
-            <button
-              type="button"
-              onClick={rerun}
-              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#0c1210] px-3 py-1.5 text-[12px] font-medium text-[#f4f2ec] transition-colors hover:bg-[#0f5f4f] disabled:cursor-default disabled:opacity-70 disabled:hover:bg-[#0c1210]"
-            >
-              <i className="ri-refresh-line text-[13px]" />
-              Re-run analysis
-            </button>
           </div>
         </div>
       </div>
-
       <div className="px-4 py-5 lg:px-8 lg:py-6">
-        {notice && (
-          <div
-            role={notice.type === "error" ? "alert" : "status"}
-            aria-live="polite"
-            className={`mb-4 flex items-start justify-between gap-3 rounded-[4px] border px-3 py-2 text-[12px] ${
-              notice.type === "error"
-                ? "border-[#e4b5a5] bg-[#f7e7e1] text-[#8e371d]"
-                : "border-[#b8d5c9] bg-[#e6f0eb] text-[#285c4c]"
-            }`}
-          >
-            <p>{notice.message}</p>
-            <button
-              type="button"
-              onClick={() => setNotice(null)}
-              aria-label="Dismiss notification"
-              className="cursor-pointer"
-            >
-              <i className="ri-close-line text-[14px]" />
-            </button>
-          </div>
-        )}
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">
-            <div className="flex gap-5 overflow-x-auto border-b border-[var(--line)]" role="tablist">
-              {repoTabs.map((t) => {
-                const on = t === tab;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    role="tab"
-                    aria-selected={on}
-                    aria-controls="repository-tab-panel"
-                    id={`repository-tab-${t.toLowerCase()}`}
-                    onClick={() => setTab(t)}
-                    className={`mono cursor-pointer whitespace-nowrap pb-2 text-[10px] uppercase tracking-[0.13em] transition-colors border-b-2 ${
-                      on
-                        ? "border-[#0f5f4f] text-[#0c1210]"
-                        : "border-transparent text-[#8a918b] hover:text-[#0c1210]"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              key={tab}
-              id="repository-tab-panel"
-              role="tabpanel"
-              aria-labelledby={`repository-tab-${tab.toLowerCase()}`}
-              className="console-in pt-5"
-            >
-              {tab === "Overview" ? (
-                <>
-                  <div className="rounded-[6px] border border-[var(--line)] bg-[#fbf9f4] p-4">
-                    <p className="mono-label text-[#8a918b]">what the analysis found</p>
-                    <p className="mt-2 text-[13px] leading-[1.7] text-[#4c544f]">{repo.finding}</p>
-                    <dl className="mt-4 grid gap-px overflow-hidden rounded-[4px] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-2">
-                      {repo.analysis.map((a) => (
-                        <div key={a.label} className="bg-[#fbf9f4] px-3 py-2">
-                          <dt className="mono text-[9px] uppercase tracking-[0.12em] text-[#a8ada7]">
-                            {a.label}
-                          </dt>
-                          <dd className="mono mt-1 text-[11.5px] text-[#0c1210]">{a.value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-
-                  <section className="mt-5">
-                    <div className="flex items-center justify-between border-b border-[var(--line)] pb-2">
-                      <h2 className="mono-label text-[#8a918b]">onboarding checklist</h2>
-                      <span className="mono text-[9.5px] text-[#a8ada7]">
-                        {done} of {repo.checklist.length} complete
-                      </span>
-                    </div>
-                    <ul>
-                      {repo.checklist.map((c, i) => {
-                        const ic = STEP_ICON[c.state];
-                        return (
-                          <li
-                            key={c.title}
-                            className="flex items-start gap-3 border-b border-[var(--line)] py-2.5 last:border-0"
-                          >
-                            <span className="mono w-4 flex-none pt-[2px] text-[9.5px] text-[#c4c8c2]">
-                              {String(i + 1).padStart(2, "0")}
-                            </span>
-                            <span className="flex h-4 w-4 flex-none items-center justify-center">
-                              <i className={`${ic.icon} ${ic.spin} text-[12px] ${ic.color}`} />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block text-[12.5px] text-[#0c1210]">{c.title}</span>
-                              <span className="mono mt-0.5 block text-[10px] text-[#8a918b]">
-                                {c.note}
-                              </span>
-                            </span>
-                            <span
-                              className="mono flex-none text-[9px] uppercase tracking-[0.1em]"
-                              style={{ color: ic.text }}
-                            >
-                              {c.state}
-                            </span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </section>
-                </>
-              ) : tab === "Automation" && repo.automation ? (
-                <div className="space-y-5">
-                  {repo.automation.proposals.map((proposal) => (
-                    <section key={proposal.id} className="console-panel overflow-hidden">
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-                        <div>
-                          <p className="mono text-[11px] text-[#0c1210]">{proposal.path}</p>
-                          <p className="mono mt-0.5 text-[8.5px] uppercase tracking-[0.1em] text-[#a8ada7]">
-                            proposal · not committed
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          <span className="mono text-[8.5px] uppercase tracking-[0.1em] text-[#0f5f4f]">
-                            validated
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => copyProposal(proposal)}
-                            aria-label={`Copy ${proposal.path} to clipboard`}
-                            className="mono inline-flex cursor-pointer items-center gap-1.5 rounded-[3px] border border-[var(--line-strong)] px-2 py-1 text-[9px] uppercase tracking-[0.08em] text-[#4c544f] transition-colors hover:bg-white"
-                          >
-                            <i className="ri-file-copy-line text-[11px]" />
-                            {copiedProposal === proposal.id ? "copied" : "copy"}
-                          </button>
-                        </div>
-                      </div>
-                      <pre className="code-pane">
-                        <code>
-                          {proposal.content.split("\n").map((line, index) => (
-                            <span key={index} className="block px-3 py-[1px]">
-                              <span className="mr-3 inline-block w-5 select-none text-right text-[#7d8a84]">
-                                {index + 1}
-                              </span>
-                              {line || " "}
-                            </span>
-                          ))}
-                        </code>
-                      </pre>
-                    </section>
-                  ))}
-
-                  <section className="console-panel overflow-hidden">
-                    <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-                      <span className="mono-label text-[#8a918b]">validation results</span>
-                      <span className="mono text-[9px] uppercase tracking-[0.1em] text-[#a8ada7]">
-                        sandbox
-                      </span>
-                    </div>
-                    <ul className="px-4 py-2">
-                      {repo.automation.validation.map((result) => (
-                        <li
-                          key={result.label}
-                          className="flex items-center gap-2 border-b border-[var(--line)] py-2 last:border-0"
-                        >
-                          <i
-                            className={`${
-                              result.status === "pass"
-                                ? "ri-check-line text-[#0f5f4f]"
-                                : "ri-time-line text-[#96680f]"
-                            } text-[12px]`}
-                          />
-                          <span className="flex-1 text-[11px] text-[#4c544f]">{result.label}</span>
-                          <span
-                            className={`mono text-[8.5px] uppercase tracking-[0.08em] ${
-                              result.status === "pass" ? "text-[#0f5f4f]" : "text-[#96680f]"
-                            }`}
-                          >
-                            {result.status}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                </div>
-              ) : tab === "Deployments" && repo.deployments ? (
-                <section className="console-panel overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="data-table min-w-[610px]">
-                      <thead>
-                        <tr>
-                          <th>Version</th>
-                          <th>Env</th>
-                          <th>Status</th>
-                          <th>Duration</th>
-                          <th>Started</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {repo.deployments.map((deployment) => (
-                          <tr key={`${deployment.version}-${deployment.environment}`}>
-                            <td>
-                              <span className="mono text-[11px] text-[#0c1210]">{deployment.version}</span>
-                              <span className="mono ml-2 text-[9px] text-[#8a918b]">{deployment.commit}</span>
-                            </td>
-                            <td className="mono text-[9px] uppercase tracking-[0.08em] text-[#8a918b]">
-                              {deployment.environment}
-                            </td>
-                            <td>
-                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] text-[#4c544f]">
-                                <span
-                                  className={`dotm ${
-                                    deployment.status === "in progress" ? "pulse-dot" : ""
-                                  }`}
-                                  style={{
-                                    backgroundColor:
-                                      deployment.status === "succeeded" ? "#0f5f4f" : "#96680f",
-                                  }}
-                                />
-                                {deployment.status}
-                              </span>
-                            </td>
-                            <td className="mono text-[10px] text-[#5d6660]">{deployment.duration}</td>
-                            <td className="mono text-[10px] text-[#8a918b]">{deployment.started}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              ) : tab === "Telemetry" && repo.telemetryErrorRate ? (
-                <div className="space-y-5">
-                  {telemetryCharts.map((chart) => (
-                    <section key={chart.id} className="console-panel">
-                      <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-                        <span className="mono-label text-[#8a918b]">{chart.title}</span>
-                        <span className="mono text-[9.5px] text-[#8a918b]">
-                          {chart.unit} · 24h
-                        </span>
-                      </div>
-                      <div className="px-2 py-2">
-                        <MetricChart chart={chart} />
-                      </div>
-                    </section>
-                  ))}
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--line)] bg-[#fbf9f4] px-4 py-3">
-                    <span className="mono-label text-[#8a918b]">exports · prometheus + loki</span>
-                    <Link
-                      href="/monitoring"
-                      className="mono inline-flex cursor-pointer items-center gap-1.5 text-[9.5px] uppercase tracking-[0.08em] text-[#0f5f4f] hover:underline"
-                    >
-                      open monitoring →
-                    </Link>
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-[6px] border border-[var(--line)] bg-[#fbf9f4] p-4">
-                  <p className="mono-label text-[#8a918b]">{tab.toLowerCase()}</p>
-                  <p className="mt-2 text-[13px] leading-[1.7] text-[#4c544f]">
-                    Nothing to show for {repo.slug} yet.
-                  </p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <aside className="flex flex-col gap-5">
-            <section className="console-panel">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-                <span className="mono-label text-[#8a918b]">repository facts</span>
-              </div>
+        <div className="flex gap-5 overflow-x-auto border-b border-[var(--line)]" role="tablist">
+          {TABS.map((t) => {
+            const on = t === tab;
+            return (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls="repository-tab-panel"
+                id={`repository-tab-${t.toLowerCase()}`}
+                onClick={() => setTab(t)}
+                className={`mono cursor-pointer whitespace-nowrap border-b-2 pb-2 text-[10px] uppercase tracking-[0.13em] transition-colors ${on ? "border-[#0f5f4f] text-[#0c1210]" : "border-transparent text-[#8a918b] hover:text-[#0c1210]"
+                  }`}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+        <div
+          key={tab}
+          id="repository-tab-panel"
+          role="tabpanel"
+          aria-labelledby={`repository-tab-${tab.toLowerCase()}`}
+          className="console-in pt-5"
+        >
+          {tab === "Overview" && (
+            <Panel label="repository facts">
               <dl>
-                {repo.facts.map((f) => (
+                {facts.map(([label, value]) => (
                   <div
-                    key={f.label}
-                    className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2 last:border-0"
+                    key={label}
+                    className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5 last:border-0"
                   >
-                    <dt className="mono text-[9.5px] uppercase tracking-[0.1em] text-[#a8ada7]">
-                      {f.label}
-                    </dt>
-                    <dd className="mono truncate text-[11px] text-[#0c1210]">{f.value}</dd>
+                    <dt className="mono text-[9.5px] uppercase tracking-[0.1em] text-[#a8ada7]">{label}</dt>
+                    <dd className="mono truncate text-[11.5px] text-[#0c1210]">{value}</dd>
                   </div>
                 ))}
-                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <dt className="mono text-[9.5px] uppercase tracking-[0.1em] text-[#a8ada7]">
-                    Health
-                  </dt>
-                  <dd>
-                    <span className="inline-flex items-center gap-2">
-                      <span className="bar-track" style={{ width: 52 }}>
-                        <span
-                          className="bar-fill"
-                          style={{ width: `${repo.health}%`, backgroundColor: "#0f5f4f" }}
-                        />
-                      </span>
-                      <span className="mono text-[11px] text-[#5d6660]">{repo.health}</span>
-                    </span>
-                  </dd>
-                </div>
               </dl>
-            </section>
-
-            <section className="console-panel">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-                <span className="mono-label text-[#8a918b]">language mix</span>
-              </div>
-              <ul className="px-4 py-3">
-                {repo.languages.map((l) => (
-                  <li key={l.name} className="mb-2.5 last:mb-0">
-                    <div className="flex items-center justify-between">
-                      <span className="mono text-[10.5px] text-[#4c544f]">{l.name}</span>
-                      <span className="mono text-[9.5px] text-[#a8ada7]">{l.pct}%</span>
-                    </div>
-                    <div className="bar-track mt-1 w-full">
-                      <div
-                        className="bar-fill"
-                        style={{ width: `${l.pct}%`, backgroundColor: "#0f5f4f" }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="console-panel">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
-                <span className="mono-label text-[#8a918b]">recent commits</span>
-                <span className="mono text-[9.5px] text-[#a8ada7]">{repo.branch}</span>
-              </div>
-              <ul>
-                {repo.commits.map((c) => (
-                  <li
-                    key={c.sha}
-                    className="border-b border-[var(--line)] px-4 py-2.5 last:border-0"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="mono rounded-[2px] bg-[#f4f2ec] px-1 py-px text-[9px] text-[#5d6660]">
-                        {c.sha}
-                      </span>
-                      <span className="mono ml-auto text-[9px] text-[#a8ada7]">{c.when}</span>
-                    </div>
-                    <p className="mt-1 text-[11.5px] leading-snug text-[#0c1210]">{c.msg}</p>
-                    <p className="mono mt-0.5 text-[9px] uppercase tracking-[0.08em] text-[#a8ada7]">
-                      {c.author}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <div className="rounded-[6px] border border-[#0f5f4f]/22 bg-[#dfeae4]/45 px-3.5 py-3">
-              <p className="mono-label text-[#0f5f4f]">write policy</p>
-              <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#3c5149]">
-                Pull requests only. OpsIntel never pushes to {repo.branch} and never merges its
-                own changes.
-              </p>
-            </div>
-          </aside>
+            </Panel>
+          )}
+          {tab === "Overview" && <DetectionPanel detection={repo.stackDetection} />}
+          {tab === "Onboarding" && <RepositoryOnboarding project={repo} />}
+          {tab === "Commits" && <CommitsTab query={commits} />}
+          {tab === "Deployments" && <DeploymentsTab query={releases} />}
+          {tab === "Detection checks" && <DetectionChecksTab projectId={projectId} />}
+          {tab === "Incidents" && <IncidentsTab query={incidents} />}
+          {tab === "Audit log" && <AuditLogTab projectId={projectId} />}
+          {tab === "Notifications" && <NotificationPreferencesView projectId={projectId} />}
+          {tab === "Settings" && <RepositorySettingsTab project={repo} />}
         </div>
       </div>
     </>
