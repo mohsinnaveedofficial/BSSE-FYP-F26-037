@@ -60,7 +60,7 @@ export class SystemStatusService {
     private readonly prometheus: PrometheusClientService,
     private readonly loki: LokiClientService,
     @InjectQueue(INCIDENT_DETECTION_QUEUE) private readonly queue: Queue,
-  ) {}
+  ) { }
 
   async check(): Promise<SystemStatusResponse> {
     const checks = await Promise.all([
@@ -69,8 +69,9 @@ export class SystemStatusService {
         return null;
       }),
       this.run('redis', 'Redis', async () => {
-        // BullMQ types its client without PING, so narrow it to the one command used here.
-        const client = (await this.queue.client) as { ping(): Promise<string> };
+        // BullMQ's IRedisClient type does not declare PING, so narrow through unknown
+        // to the one command this check uses. The runtime client is ioredis, which has it.
+        const client = (await this.queue.client) as unknown as { ping(): Promise<string> };
         await client.ping();
         return null;
       }),

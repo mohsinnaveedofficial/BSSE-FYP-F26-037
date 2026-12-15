@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -19,12 +20,15 @@ import { TeamsService } from './teams.service';
 
 @Controller('teams/current')
 export class TeamsController {
-  constructor(private readonly teamsService: TeamsService) {}
+  constructor(private readonly teamsService: TeamsService) { }
 
   @Get()
   async overview(@CurrentUser() user: User) {
-    const { user: member } = await this.teamsService.ensureTeam(user);
-    return this.teamsService.getOverview(member.teamId);
+    const { team } = await this.teamsService.ensureTeam(user);
+    if (!team) {
+      throw new ForbiddenException('Platform admins do not have a team workspace');
+    }
+    return this.teamsService.getOverview(team.id);
   }
 
   @Roles(Role.ADMIN)

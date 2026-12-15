@@ -6,7 +6,7 @@ import { MonitoringController } from './monitoring.controller';
 describe('MonitoringController access metadata', () => {
   const proto = MonitoringController.prototype as unknown as Record<
     string,
-    unknown
+    object
   >;
 
   it('limits the system status route to super admins', () => {

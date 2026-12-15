@@ -1,3 +1,4 @@
+import AdminGate from "../../components/admin/AdminGate";
 import AdminShell from "../../components/admin/AdminShell";
 
 export const metadata = {
@@ -5,5 +6,9 @@ export const metadata = {
 };
 
 export default function AdminLayout({ children }) {
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <AdminGate>
+      <AdminShell>{children}</AdminShell>
+    </AdminGate>
+  );
 }

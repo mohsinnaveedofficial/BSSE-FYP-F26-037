@@ -1,8 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
-import { Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 import { TokenEncryptionService } from '../common/crypto/token-encryption.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { User } from './entities/user.entity';
@@ -136,10 +136,39 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * Platform owners have no workspace, so promoting someone detaches them from their team.
+   * A team admin's role cannot change away from ADMIN if that leaves the team with
+   * members and no admin.
+   */
   async updateRole(id: string, role: Role): Promise<User> {
     const user = await this.findOneOrFail(id);
+    if (user.role === Role.ADMIN && role !== Role.ADMIN && user.teamId) {
+      await this.assertTeamKeepsAdmin(user.teamId, user.id);
+    }
     user.role = role;
+    if (role === Role.SUPER_ADMIN) {
+      user.teamId = null;
+    }
     return this.usersRepository.save(user);
+  }
+
+  /**
+   * Only team admins invite people, approve remediations, rename the workspace and
+   * finish setup. A team with other members must keep at least one admin.
+   */
+  private async assertTeamKeepsAdmin(teamId: string, userId: string): Promise<void> {
+    const [otherAdmins, otherMembers] = await Promise.all([
+      this.usersRepository.count({
+        where: { teamId, role: Role.ADMIN, id: Not(userId) },
+      }),
+      this.usersRepository.count({ where: { teamId, id: Not(userId) } }),
+    ]);
+    if (otherAdmins === 0 && otherMembers > 0) {
+      throw new ConflictException(
+        "This is the team's only admin, and the team has other members. Make another member an admin first, then change this role.",
+      );
+    }
   }
 
   async markEmailVerified(id: string): Promise<User> {

@@ -2,7 +2,7 @@ import WorkspaceSettingsView from "../../../components/console/WorkspaceSettings
 
 export const metadata = {
   title: { absolute: "Workspace settings · OpsIntel console · OpsIntel" },
-  description: "Manage workspace delivery, notifications, and access policy.",
+  description: "Workspace name, setup state, people and GitHub connection for your team.",
 };
 
 export default function WorkspaceSettingsPage() {

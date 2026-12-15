@@ -1,6 +1,7 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, Query } from '@nestjs/common';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ProjectsService } from '../projects/projects.service';
+import { Role } from '../users/enums/role.enum';
 import { User } from '../users/entities/user.entity';
 import { ListGithubReposQueryDto } from './dto/list-github-repos-query.dto';
 import { GithubService } from './github.service';
@@ -22,6 +23,10 @@ export class GithubController {
     page: number;
     perPage: number;
   }> {
+    // Listing repositories exists only to connect one. Platform owners never connect.
+    if (user.role === Role.SUPER_ADMIN) {
+      throw new ForbiddenException('Platform admins cannot connect repositories');
+    }
     const page = query.page ?? 1;
     const perPage = query.perPage ?? 30;
     const [repos, connectedIds] = await Promise.all([

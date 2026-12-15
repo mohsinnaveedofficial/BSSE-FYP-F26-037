@@ -96,10 +96,12 @@ describe('TeamsService', () => {
     expect(user.role).toBe(Role.ADMIN);
   });
 
-  it('keeps the platform owner as super admin when creating their team', async () => {
+  it('gives platform owners no team', async () => {
     const owner = { ...admin, role: Role.SUPER_ADMIN, teamId: null };
-    const { user } = await service.createForOwner(owner);
+    const { team, user } = await service.createForOwner(owner);
+    expect(team).toBeNull();
     expect(user.role).toBe(Role.SUPER_ADMIN);
+    expect(teamsRepo.create).not.toHaveBeenCalled();
   });
 
   describe('invite', () => {

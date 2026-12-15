@@ -2,7 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 import { WebhookDelivery } from './entities/webhook-delivery.entity';
 import { WebhookDeliveryStatus } from './enums/webhook-delivery-status.enum';
 import {
@@ -19,6 +19,16 @@ const PROCESSABLE_EVENTS = new Set([
   'installation',
   'workflow_run',
 ]);
+
+/**
+ * Which deliveries a workspace may see. `repoIds` are GitHub repository ids of
+ * its connected projects. `accountLogins` are the lowercase GitHub accounts that
+ * installed the app for it (lowercase, for case-insensitive matching).
+ */
+export type DeliveryScope = {
+  repoIds: string[];
+  accountLogins: string[];
+};
 
 export type GithubWebhookHeaders = {
   deliveryId?: string;
@@ -79,30 +89,69 @@ export class GithubWebhookService {
     }
   }
 
-  async listFailed(page = 1, perPage = 30): Promise<{
+  /**
+   * Lists deliveries newest first. `status` narrows to one status when given.
+   * `scope` limits rows to a workspace. Pass null only for a platform-wide view.
+   * A scope with no repositories and no accounts returns no rows.
+   */
+  async listDeliveries(
+    page: number,
+    perPage: number,
+    status: WebhookDeliveryStatus | null,
+    scope: DeliveryScope | null,
+  ): Promise<{
     items: WebhookDelivery[];
     total: number;
     page: number;
     perPage: number;
   }> {
-    const [items, total] = await this.deliveriesRepository.findAndCount({
-      where: { status: WebhookDeliveryStatus.FAILED },
-      order: { createdAt: 'DESC' },
-      skip: (page - 1) * perPage,
-      take: perPage,
-      select: {
-        id: true,
-        deliveryId: true,
-        event: true,
-        action: true,
-        status: true,
-        errorMessage: true,
-        attempts: true,
-        githubRepoId: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    if (scope && scope.repoIds.length === 0 && scope.accountLogins.length === 0) {
+      return { items: [], total: 0, page, perPage };
+    }
+
+    const query = this.deliveriesRepository
+      .createQueryBuilder('delivery')
+      .select([
+        'delivery.id',
+        'delivery.deliveryId',
+        'delivery.event',
+        'delivery.action',
+        'delivery.status',
+        'delivery.errorMessage',
+        'delivery.attempts',
+        'delivery.githubRepoId',
+        'delivery.createdAt',
+        'delivery.updatedAt',
+      ])
+      .orderBy('delivery.createdAt', 'DESC')
+      .skip((page - 1) * perPage)
+      .take(perPage);
+
+    if (status) {
+      query.andWhere('delivery.status = :status', { status });
+    }
+    if (scope) {
+      // Repository events match by repository id. Installation events have no
+      // repository, so they match by the GitHub account that installed the app.
+      query.andWhere(
+        new Brackets((where) => {
+          if (scope.repoIds.length > 0) {
+            where.orWhere('delivery.githubRepoId IN (:...repoIds)', {
+              repoIds: scope.repoIds,
+            });
+          }
+          if (scope.accountLogins.length > 0) {
+            where.orWhere(
+              "(delivery.event IN ('installation', 'installation_repositories') " +
+              "AND LOWER(delivery.payload #>> '{installation,account,login}') IN (:...accountLogins))",
+              { accountLogins: scope.accountLogins },
+            );
+          }
+        }),
+      );
+    }
+
+    const [items, total] = await query.getManyAndCount();
     return { items, total, page, perPage };
   }
 

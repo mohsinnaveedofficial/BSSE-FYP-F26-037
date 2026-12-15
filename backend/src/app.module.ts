@@ -2,6 +2,7 @@ import { BullModule } from '@nestjs/bullmq';
 import { Module, OnModuleInit } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AdminModule } from './admin/admin.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuditModule } from './audit/audit.module';
@@ -57,6 +58,7 @@ import { SuperAdminSeed } from './seeds/super-admin.seed';
     AuditModule,
     RemediationsModule,
     MonitoringModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService, SuperAdminSeed],

@@ -52,6 +52,7 @@ export const queryKeys = {
   ],
   users: ["users"],
   failedWebhookDeliveries: (params) => ["webhooks", "github", "deliveries", "failed", params],
+  webhookDeliveries: (params) => ["webhooks", "github", "deliveries", "all", params],
   approvals: (params) => ["remediations", "approvals", params],
   incidentRemediations: (incidentId) => ["incidents", incidentId, "remediations"],
   incidentFixAttempts: (incidentId) => ["incidents", incidentId, "fix-attempts"],
@@ -63,6 +64,11 @@ export const queryKeys = {
   projectMetrics: (id, range) => ["projects", id, "metrics", range],
   projectErrorLogs: (id, limit) => ["projects", id, "logs", "errors", limit],
   systemStatus: ["admin", "system-status"],
+  adminOverview: ["admin", "overview"],
+  adminWorkspaces: (params) => ["admin", "workspaces", params],
+  adminAudit: (params) => ["admin", "audit", params],
+  adminIntegrations: ["admin", "integrations"],
+  adminSettings: ["admin", "settings"],
 };
 
 export function getGithubAuthUrl() {
@@ -1063,6 +1069,75 @@ export function useProjectAuditLog(projectId, params = { page: 1, perPage: 30 },
   });
 }
 
+// ─── Platform admin (super admins only; the API answers 403 to anyone else) ─
+
+/** Platform-wide counts, recent incidents and audit entries. */
+export function useAdminOverview(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminOverview,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/overview");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+/** Team workspaces owned by team admins, newest first. */
+export function useAdminWorkspaces(params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminWorkspaces(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/workspaces", { params });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    ...options,
+  });
+}
+
+/** Audit entries across all projects and platform actions, newest first. */
+export function useAdminAudit(params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminAudit(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/audit", { params });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    ...options,
+  });
+}
+
+/** GitHub App installations and how many connected repositories each one covers. */
+export function useAdminIntegrations(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminIntegrations,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/integrations");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+/** Read-only view of the running configuration. Secrets appear only as set or not set. */
+export function useAdminSettings(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminSettings,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/settings");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
 // ─── Users (Admin) ──────────────────────────────────────────────────────────
 
 export function useUsers(options = {}) {
@@ -1078,6 +1153,23 @@ export function useUsers(options = {}) {
 }
 
 // ─── Webhooks (Admin) ───────────────────────────────────────────────────────
+
+/**
+ * GitHub webhook deliveries for the caller's workspace, newest first. `status`
+ * narrows the list. Omit it to see every status. Admins and super admins only.
+ */
+export function useWebhookDeliveries(params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.webhookDeliveries(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/webhooks/github/deliveries", { params });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    ...options,
+  });
+}
 
 /** Failed GitHub webhook deliveries. The API allows super admins and admins only. */
 export function useFailedWebhookDeliveries(

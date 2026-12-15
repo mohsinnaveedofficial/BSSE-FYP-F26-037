@@ -60,7 +60,7 @@ function promAnswers(values: {
   p95?: string;
   up?: string;
 }) {
-  return (query: string, from: Date, to: Date) => {
+  return (query: string, from: Date, to: Date): Promise<MatrixSeries[]> => {
     const at = to.getTime() / 1000;
     let value: string | undefined;
     if (query.includes('histogram_quantile')) value = values.p95;

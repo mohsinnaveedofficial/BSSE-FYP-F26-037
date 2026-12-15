@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -16,6 +17,7 @@ import { CommitIngestionService } from '../github/commit-ingestion.service';
 import { ReleaseIngestionService } from '../github/release-ingestion.service';
 import { GithubService } from '../github/github.service';
 import { User } from '../users/entities/user.entity';
+import { Role } from '../users/enums/role.enum';
 import { CreateProjectDto } from './dto/create-project.dto';
 import { ListProjectsQueryDto } from './dto/list-projects-query.dto';
 import { UpdateProjectDto } from './dto/update-project.dto';
@@ -32,6 +34,10 @@ export class ProjectsController {
 
   @Post()
   async create(@CurrentUser() user: User, @Body() dto: CreateProjectDto) {
+    // Platform owners run the instance, not a workspace. Refuse before any GitHub call.
+    if (user.role === Role.SUPER_ADMIN) {
+      throw new ForbiddenException('Platform admins cannot connect repositories');
+    }
     const repo = await this.githubService.getRepo(user, dto.githubRepoFullName);
     return this.projectsService.create(user, dto, {
       id: repo.id,

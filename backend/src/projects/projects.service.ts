@@ -151,6 +151,13 @@ export class ProjectsService {
       throw new ForbiddenException('Only admins can change the Prometheus job or Loki labels');
     }
 
+    // Fix pull requests open code changes in a repository, so the switch is an admin decision too.
+    const fixPrChanged =
+      dto.fixPrEnabled !== undefined && dto.fixPrEnabled !== project.fixPrEnabled;
+    if (fixPrChanged && !isAdminRole(actorRole)) {
+      throw new ForbiddenException('Only admins can turn fix pull requests on or off');
+    }
+
     if (dto.name !== undefined) {
       project.name = dto.name;
     }
@@ -190,6 +197,24 @@ export class ProjectsService {
       select: { githubRepoId: true },
     });
     return new Set(rows.map((row) => row.githubRepoId));
+  }
+
+  /**
+   * GitHub identifiers for the projects the user can see: repository ids and the
+   * owner account of each repository (lowercase). Used to scope webhook events.
+   */
+  async getGithubScope(userId: string): Promise<{ repoIds: string[]; ownerLogins: string[] }> {
+    const where = await this.accessibleWhere(userId);
+    const rows = await this.projectsRepository.find({
+      where,
+      select: { githubRepoId: true, githubRepoFullName: true },
+    });
+    return {
+      repoIds: [...new Set(rows.map((row) => String(row.githubRepoId)))],
+      ownerLogins: [
+        ...new Set(rows.map((row) => row.githubRepoFullName.split('/')[0].toLowerCase())),
+      ],
+    };
   }
 
   async getAccessibleProjectIds(userId: string): Promise<string[]> {
@@ -241,11 +266,15 @@ export class ProjectsService {
     const clauses: FindOptionsWhere<Project>[] = [{ ownerId: userId }];
 
     const [requester, memberships] = await Promise.all([
-      this.usersRepository.findOne({ where: { id: userId }, select: { id: true, teamId: true } }),
+      this.usersRepository.findOne({
+        where: { id: userId },
+        select: { id: true, teamId: true, role: true },
+      }),
       this.projectMembersRepository.find({ where: { userId }, select: { projectId: true } }),
     ]);
 
-    if (requester?.teamId) {
+    // Platform owners never see a team's projects, even if a stale teamId is left on the account.
+    if (requester?.teamId && requester.role !== Role.SUPER_ADMIN) {
       const teammates = await this.usersRepository.find({
         where: { teamId: requester.teamId },
         select: { id: true },

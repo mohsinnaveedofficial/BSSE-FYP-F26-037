@@ -127,6 +127,25 @@ export default function Rail({ me, collapsed = false, onNavigate, onOpenPalette 
             </div>
           </div>
         ))}
+        {me?.role === "super_admin" && (
+          <div className="mb-5">
+            {!collapsed ? (
+              <p className="rail-group-label mb-1.5 flex items-center gap-1.5 px-2.5">Platform</p>
+            ) : (
+              <div className="mx-2.5 mb-2 h-px bg-[#1b2521]" />
+            )}
+            <Link
+              href="/admin"
+              title="Platform admin"
+              data-active={isActive(pathname, "/admin")}
+              onClick={onNavigate}
+              className={`rail-link cursor-pointer ${collapsed ? "justify-center" : ""}`}
+            >
+              <span className="rail-ic"><i className="ri-shield-star-line" /></span>
+              {!collapsed && <span className="flex-1 truncate">Platform admin</span>}
+            </Link>
+          </div>
+        )}
       </nav>
 
       <div className="border-t border-[#1b2521] px-3 py-3">

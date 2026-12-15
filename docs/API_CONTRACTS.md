@@ -85,6 +85,13 @@ export interface PaginatedResponse<T> {
 | `GET` | `/users` | JWT + `super_admin` | — | `User[]` | Implemented |
 | `GET` | `/users/:id` | JWT + `super_admin \| admin` | `id: UUID` | `User` | Implemented |
 | `PATCH` | `/users/:id/role` | JWT + `super_admin` | `id: UUID`, `{ role: Role }` | `User` | Implemented |
+| `GET` | `/admin/overview` | JWT + `super_admin` | — | Platform counts (users by role, workspaces, connected repos, open incidents, pending remediations), 5 recent incidents, 10 recent audit entries | Implemented |
+| `GET` | `/admin/workspaces` | JWT + `super_admin` | `?page=1&perPage=30` | `PaginatedResponse` of team workspaces (excludes platform owners' teams) with owner, member and repository counts | Implemented |
+| `GET` | `/admin/audit` | JWT + `super_admin` | `?page=1&perPage=30` | `PaginatedResponse` of audit entries across all projects, actor email included | Implemented |
+| `GET` | `/admin/integrations` | JWT + `super_admin` | — | GitHub App installations with status and connected repository count | Implemented |
+| `GET` | `/admin/settings` | JWT + `super_admin` | — | Read-only config. Secrets appear as set or not set. Hosts only for URLs. | Implemented |
+
+Platform owners (`super_admin`) have no team. `GET /teams/current`, team invitations and `POST /projects` return `403` for them.
 
 ---
 
@@ -120,10 +127,14 @@ export interface PaginatedResponse<T> {
 - **Response (`202 Accepted`):** `{ "accepted": true }`
 - **Behavior:** Idempotent on `x-github-delivery`; enqueues BullMQ job for async ingestion (`push`, `deployment`, `deployment_status`, `installation`, `installation_repositories`).
 
-#### `GET /webhooks/github/deliveries/failed` (Implemented)
+#### `GET /webhooks/github/deliveries` (Implemented)
 - **Auth:** JWT + `super_admin | admin`
-- **Query:** `page?: number`, `perPage?: number`
-- **Response (`200 OK`):** `PaginatedResponse<WebhookDelivery>`
+- **Query:** `page?: number`, `perPage?: number`, `status?: RECEIVED | PROCESSING | PROCESSED | IGNORED | FAILED` (omit for all)
+- **Scope:** `super_admin` sees every delivery. A team admin sees deliveries for repositories their workspace has connected (matched by `githubRepoId`), plus `installation` and `installation_repositories` events for the GitHub accounts of the workspace (team members' logins and the owner of each connected repository).
+- **Response (`200 OK`):** `PaginatedResponse<WebhookDelivery>`. The payload is not returned.
+
+#### `GET /webhooks/github/deliveries/failed` (Implemented)
+- Same as `deliveries?status=FAILED`. Kept for existing callers.
 
 ---
 

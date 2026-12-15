@@ -1,14 +1,5 @@
 /** Pages still backed by sample data. They show a "Preview data" badge in the shell. */
-export const PREVIEW_ROUTES = [
-  "/settings",
-  "/admin",
-  "/admin/audit",
-  "/admin/billing",
-  "/admin/evaluation",
-  "/admin/integrations",
-  "/admin/settings",
-  "/admin/workspaces",
-];
+export const PREVIEW_ROUTES = [];
 
 export function isPreviewRoute(pathname) {
   return PREVIEW_ROUTES.includes(pathname);
