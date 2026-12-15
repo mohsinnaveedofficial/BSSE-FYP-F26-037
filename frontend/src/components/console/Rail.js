@@ -22,7 +22,7 @@ export default function Rail({ me, collapsed = false, onNavigate, onOpenPalette 
   const pathname = usePathname();
   const approvals = useApprovals({ status: "PENDING", page: 1, perPage: 1 }, { enabled: Boolean(me) });
   const pendingApprovals = approvals.data?.total ?? 0;
-  const teamName = me?.team?.name || "Workspace";
+  const teamName = me?.role === "super_admin" ? "Whole platform" : me?.team?.name || "Workspace";
   const userName = me?.name || me?.email || "";
 
   return (

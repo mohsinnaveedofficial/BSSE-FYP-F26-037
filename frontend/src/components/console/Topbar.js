@@ -38,7 +38,7 @@ export default function Topbar({ me, collapsed, onToggleCollapse, onOpenMobile, 
           <i className={`${collapsed ? "ri-expand-right-line" : "ri-contract-left-line"} text-[15px]`} />
         </button>
         <nav aria-label="Breadcrumb" className="mono flex min-w-0 items-center gap-1.5 text-[10.5px] uppercase tracking-[0.13em]">
-          <span className="hidden text-[#a0a6a0] sm:inline">{slugOf(me?.team?.name)}</span>
+          <span className="hidden text-[#a0a6a0] sm:inline">{me?.role === "super_admin" ? "whole platform" : slugOf(me?.team?.name)}</span>
           <i className="ri-arrow-right-s-line hidden text-[11px] text-[#c4c8c2] sm:inline" aria-hidden="true" />
           <span className="truncate text-[#0c1210]">{titleFor(pathname)}</span>
         </nav>

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { ErrorState, LoadingState } from "./QueryStates";
-import { useConnectGithubMutation, useGithubInstallation, useProjects } from "@/lib/api/hooks";
+import GlobalIntegrationsView from "@/components/admin/GlobalIntegrationsView";
+import { useConnectGithubMutation, useGithubInstallation, useMe, useProjects } from "@/lib/api/hooks";
 import { EMPTY_VALUE } from "@/lib/format";
 
 const ACCESS = [
@@ -27,7 +28,7 @@ function Panel({ label, children }) {
   );
 }
 
-export default function IntegrationsView() {
+function TeamIntegrations() {
   const github = useGithubInstallation();
   const connect = useConnectGithubMutation();
   const projects = useProjects({ page: 1, perPage: 1 });
@@ -137,4 +138,12 @@ export default function IntegrationsView() {
       </div>
     </>
   );
+}
+
+/** Platform owners see every GitHub App installation on the instance. */
+export default function IntegrationsView() {
+  const { data: me, isPending } = useMe();
+  if (isPending) return <LoadingState label="Loading integrations…" />;
+  if (me?.role === "super_admin") return <GlobalIntegrationsView />;
+  return <TeamIntegrations />;
 }

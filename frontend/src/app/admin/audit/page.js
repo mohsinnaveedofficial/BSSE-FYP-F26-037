@@ -32,9 +32,9 @@ export default function AuditPage() {
   return (
     <>
       <PageHeader
-        eyebrow="platform administration · audit"
-        title="Audit log."
-        description="Security and remediation actions from every workspace and from the platform itself, newest first. Entries are never edited or deleted."
+        eyebrow="platform administration · activity"
+        title="Activity logs."
+        description="Every recorded action across all workspaces and the platform, newest first. Covers repository ownership changes, remediation decisions and fix attempts. Role changes are not recorded yet. Entries are never edited or deleted."
       />
 
       <div className="px-4 py-6 sm:px-8">

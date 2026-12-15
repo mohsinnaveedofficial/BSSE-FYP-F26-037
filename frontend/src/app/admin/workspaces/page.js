@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useAdminWorkspaces } from "@/lib/api/hooks";
 import { EMPTY_VALUE, formatDateTime, formatRelative } from "@/lib/format";
 import { EmptyState, ErrorState, LoadingState } from "@/components/console/QueryStates";
@@ -46,7 +47,11 @@ export default function WorkspacesPage() {
                   <tbody>
                     {data.items.map((workspace) => (
                       <tr key={workspace.id} className="border-b border-[#ece9e2] last:border-0">
-                        <td className="px-4 py-3 font-medium text-[#111713]">{workspace.name}</td>
+                        <td className="px-4 py-3 font-medium text-[#111713]">
+                          <Link href={`/admin/workspaces/${workspace.id}`} className="hover:text-[#176454] hover:underline">
+                            {workspace.name}
+                          </Link>
+                        </td>
                         <td className="px-4 py-3">
                           <p className="text-[#252c28]">{workspace.owner.name || EMPTY_VALUE}</p>
                           <p className="font-mono text-[10px] text-[#8a908a]">{workspace.owner.email}</p>

@@ -1138,6 +1138,77 @@ export function useAdminSettings(options = {}) {
   });
 }
 
+/** One workspace with its admin, members and repositories. Platform owners only. */
+export function useAdminWorkspace(id, options = {}) {
+  return useQuery({
+    queryKey: ["admin", "workspace", id],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/admin/workspaces/${encodeURIComponent(id)}`);
+      return data;
+    },
+    enabled: Boolean(id),
+    retry: false,
+    ...options,
+  });
+}
+
+export function useRenameAdminWorkspaceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, name }) => {
+      const { data } = await apiClient.patch(`/admin/workspaces/${encodeURIComponent(id)}`, { name });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "workspaces"] });
+      notify.success("Workspace renamed.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+/** Moves a repository to another account. The account's workspace then sees it. */
+export function useAssignProjectOwnerMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ projectId, ownerId }) => {
+      const { data } = await apiClient.patch(`/admin/projects/${encodeURIComponent(projectId)}/owner`, { ownerId });
+      return data;
+    },
+    onSuccess: (project) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
+      queryClient.setQueryData(queryKeys.project(project.id), (old) => (old ? { ...old, ownerId: project.ownerId } : old));
+      notify.success("Repository linked to the account.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+/** Re-queues a failed GitHub webhook delivery. Platform owners only. */
+export function useRetryWebhookDeliveryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id) => {
+      const { data } = await apiClient.post(`/webhooks/github/deliveries/${encodeURIComponent(id)}/retry`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["webhooks", "github", "deliveries"] });
+      notify.success("Delivery queued again.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
 // ─── Users (Admin) ──────────────────────────────────────────────────────────
 
 export function useUsers(options = {}) {

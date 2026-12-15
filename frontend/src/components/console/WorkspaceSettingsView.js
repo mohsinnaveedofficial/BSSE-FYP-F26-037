@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SystemSettingsView from "@/components/admin/SystemSettingsView";
 import RoleChip from "./RoleChip";
 import { ErrorState, LoadingState } from "./QueryStates";
 import {
@@ -36,7 +37,7 @@ function Row({ label, children }) {
  * workspace. Members see the same facts read-only. Everything shown comes from
  * the API.
  */
-export default function WorkspaceSettingsView() {
+function TeamWorkspaceSettings() {
   const { data: me } = useMe();
   const team = useTeam();
   const github = useGithubInstallation();
@@ -167,4 +168,12 @@ export default function WorkspaceSettingsView() {
       </div>
     </>
   );
+}
+
+/** Platform owners have no workspace, so their settings page shows the whole platform's settings. */
+export default function WorkspaceSettingsView() {
+  const { data: me, isPending } = useMe();
+  if (isPending) return <LoadingState label="Loading settings…" />;
+  if (me?.role === "super_admin") return <SystemSettingsView />;
+  return <TeamWorkspaceSettings />;
 }

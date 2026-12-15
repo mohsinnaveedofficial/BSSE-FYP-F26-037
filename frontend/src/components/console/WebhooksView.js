@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isAdminRole, useMe, useWebhookDeliveries } from "@/lib/api/hooks";
+import { isAdminRole, useMe, useRetryWebhookDeliveryMutation, useWebhookDeliveries } from "@/lib/api/hooks";
 import { EMPTY_VALUE, formatDateTime, formatRelative, humanize } from "@/lib/format";
 import { EmptyState, ErrorState, LoadingState } from "./QueryStates";
 
@@ -27,6 +27,8 @@ export default function WebhooksView() {
   const canView = isAdminRole(me.data?.role);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
+  const retry = useRetryWebhookDeliveryMutation();
+  const isPlatformOwner = me.data?.role === "super_admin";
   const deliveries = useWebhookDeliveries(
     { page, perPage: PAGE_SIZE, status: status || undefined },
     { enabled: canView }
@@ -86,8 +88,8 @@ export default function WebhooksView() {
                 setPage(1);
               }}
               className={`cursor-pointer rounded-[4px] border px-2.5 py-1.5 font-mono text-[9.5px] uppercase tracking-[0.1em] ${status === value
-                  ? "border-[#0c1210] bg-[#0c1210] text-[#f4f2ec]"
-                  : "border-[var(--line)] bg-white text-[#5d6660] hover:border-[var(--line-strong)]"
+                ? "border-[#0c1210] bg-[#0c1210] text-[#f4f2ec]"
+                : "border-[var(--line)] bg-white text-[#5d6660] hover:border-[var(--line-strong)]"
                 }`}
             >
               {label}
@@ -126,6 +128,7 @@ export default function WebhooksView() {
                     <th>Attempts</th>
                     <th>Error</th>
                     <th className="text-right">Received</th>
+                    {isPlatformOwner && <th>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -149,6 +152,20 @@ export default function WebhooksView() {
                       <td className="mono text-right text-[10.5px] text-[#8a918b]" title={formatDateTime(delivery.createdAt)}>
                         {formatRelative(delivery.createdAt)}
                       </td>
+                      {isPlatformOwner && (
+                        <td>
+                          {delivery.status === "FAILED" && (
+                            <button
+                              type="button"
+                              onClick={() => retry.mutate(delivery.id)}
+                              disabled={retry.isPending}
+                              className="cursor-pointer rounded-[4px] border border-[var(--line-strong)] px-2.5 py-1 text-[11.5px] text-[#0c1210] hover:bg-white disabled:opacity-50"
+                            >
+                              Retry
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>

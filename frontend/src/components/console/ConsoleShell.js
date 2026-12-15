@@ -7,7 +7,7 @@ import Topbar from "./Topbar";
 import CommandPalette from "./CommandPalette";
 import BrandLoader from "@/components/brand/BrandLoader";
 import { useMe } from "@/lib/api/hooks";
-import { needsWorkspaceOnboarding } from "@/lib/routing";
+import { adminPathFor, needsWorkspaceOnboarding } from "@/lib/routing";
 import { useIncidentPolling, useRealtimeEvents } from "@/lib/socket/realtime";
 
 export default function ConsoleShell({ children }) {
@@ -21,7 +21,7 @@ export default function ConsoleShell({ children }) {
   const signedOut = isError && (status === 401 || status === 403);
   // Team onboarding is for workspace owners. A super admin never gets it.
   const onboarding = needsWorkspaceOnboarding(me);
-  // A platform owner has no workspace. The console is never shown to them, only /admin.
+  // Platform owners have no workspace. Their pages all live under /admin.
   const platformOwner = me?.role === "super_admin";
 
   const { connected: realtimeConnected } = useRealtimeEvents({ enabled: Boolean(me) && !platformOwner });
@@ -31,7 +31,7 @@ export default function ConsoleShell({ children }) {
     if (signedOut) {
       router.replace(`/auth/login?next=${encodeURIComponent(pathname)}`);
     } else if (platformOwner) {
-      router.replace("/admin");
+      router.replace(adminPathFor(pathname));
     } else if (onboarding) {
       router.replace("/onboarding");
     }
@@ -55,9 +55,7 @@ export default function ConsoleShell({ children }) {
   if (isPending || signedOut || onboarding || platformOwner) {
     return (
       <BrandLoader
-        label={
-          signedOut ? "Redirecting to sign in" : platformOwner ? "Opening platform admin" : "Loading your workspace"
-        }
+        label={signedOut ? "Redirecting to sign in" : platformOwner ? "Opening platform admin" : "Loading your workspace"}
       />
     );
   }

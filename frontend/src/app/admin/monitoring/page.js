@@ -1,13 +1,9 @@
-import SystemStatusView from "../../../components/admin/SystemStatusView";
+import MonitoringView from "@/components/console/MonitoringView";
 
 export const metadata = {
-  title: "System status · OpsIntel",
+  title: "Monitoring · OpsIntel platform",
 };
 
-export default function MonitoringPage() {
-  return (
-    <main className="console-in min-w-0 flex-1">
-      <SystemStatusView />
-    </main>
-  );
+export default function AdminMonitoringPage() {
+  return <MonitoringView />;
 }

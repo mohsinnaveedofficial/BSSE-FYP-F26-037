@@ -9,6 +9,7 @@ import {
   useConnectGithubMutation,
   useCreateProjectMutation,
   useGithubRepos,
+  useMe,
   useProjects,
 } from "@/lib/api/hooks";
 import { normalizeApiError } from "@/lib/api/client";
@@ -41,6 +42,8 @@ function mapProjectToRow(project) {
 
 export default function RepositoryManager() {
   const router = useRouter();
+  // Platform owners see every connected repository but do not connect repositories.
+  const platformOwner = useMe().data?.role === "super_admin";
   const [connectOpen, setConnectOpen] = useState(false);
   const [manualRepo, setManualRepo] = useState("");
   const [selectedRepos, setSelectedRepos] = useState([]);
@@ -172,19 +175,21 @@ export default function RepositoryManager() {
               <i className={`ri-refresh-line text-[13px] ${projectsFetching ? "animate-spin" : ""}`} />
               {projectsFetching ? "Syncing…" : "Re-sync"}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedRepos([]);
-                setManualRepo("");
-                setFormError("");
-                setConnectOpen(true);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#0c1210] px-3 py-1.5 text-[12px] font-medium text-[#f4f2ec] transition-colors hover:bg-[#0f5f4f]"
-            >
-              <i className="ri-add-line text-[13px]" />
-              Connect repository
-            </button>
+            {!platformOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRepos([]);
+                  setManualRepo("");
+                  setFormError("");
+                  setConnectOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[4px] bg-[#0c1210] px-3 py-1.5 text-[12px] font-medium text-[#f4f2ec] transition-colors hover:bg-[#0f5f4f]"
+              >
+                <i className="ri-add-line text-[13px]" />
+                Connect repository
+              </button>
+            )}
           </div>
         </div>
       </div>

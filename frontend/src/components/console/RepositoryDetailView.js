@@ -26,6 +26,7 @@ import {
   shortSha,
 } from "@/lib/format";
 import NotificationPreferencesView from "./NotificationPreferencesView";
+import OwnerAccountPanel from "./OwnerAccountPanel";
 import RepositoryOnboarding from "./RepositoryOnboarding";
 import { EmptyState, ErrorState, LoadingState } from "./QueryStates";
 
@@ -660,6 +661,8 @@ function RepositorySettingsTab({ project }) {
           </div>
         </form>
       </Panel>
+
+      <OwnerAccountPanel project={project} />
 
       <FixPrSettingsPanel project={project} />
 
