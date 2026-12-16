@@ -22,6 +22,7 @@ This document is the authoritative contract for the OpsIntel NestJS backend (`ba
 - **Role-Based Access Control (RBAC):**
   - `Role` enum: `'super_admin' | 'admin' | 'member'` (`Role.SUPER_ADMIN`, `Role.ADMIN`, `Role.TEAM_MEMBER`).
   - Routes decorated with `@Roles(...)` enforce `RolesGuard` and return `403 Forbidden` if the user's role is insufficient.
+  - Project data (projects, incidents, remediations, monitoring, notifications, audit log) is scoped to the caller's workspace. A `super_admin` has no workspace and reads every project on the instance. Team admins and members see their own workspace only.
 
 ### 1.2 Standard Error Envelope
 NestJS standard HTTP exceptions:
@@ -85,6 +86,17 @@ export interface PaginatedResponse<T> {
 | `GET` | `/users` | JWT + `super_admin` | — | `User[]` | Implemented |
 | `GET` | `/users/:id` | JWT + `super_admin \| admin` | `id: UUID` | `User` | Implemented |
 | `PATCH` | `/users/:id/role` | JWT + `super_admin` | `id: UUID`, `{ role: Role }` | `User` | Implemented |
+| `GET` | `/admin/overview` | JWT + `super_admin` | — | Platform counts (users by role, workspaces, connected repos, open incidents, pending remediations), 5 recent incidents, 10 recent audit entries | Implemented |
+| `GET` | `/admin/workspaces` | JWT + `super_admin` | `?page=1&perPage=30` | `PaginatedResponse` of team workspaces (excludes platform owners' teams) with owner, member and repository counts | Implemented |
+| `GET` | `/admin/audit` | JWT + `super_admin` | `?page=1&perPage=30` | `PaginatedResponse` of audit entries across all projects, actor email included | Implemented |
+| `GET` | `/admin/integrations` | JWT + `super_admin` | — | GitHub App installations with status and connected repository count | Implemented |
+| `GET` | `/admin/settings` | JWT + `super_admin` | — | Read-only config. Secrets appear as set or not set. Hosts only for URLs. | Implemented |
+| `GET` | `/admin/workspaces/:id` | JWT + `super_admin` | `id: UUID` | One workspace with owner, members and its repositories | Implemented |
+| `PATCH` | `/admin/workspaces/:id` | JWT + `super_admin` | `{ name }` | Renames the workspace | Implemented |
+| `PATCH` | `/admin/projects/:id/owner` | JWT + `super_admin` | `{ ownerId: UUID }` | Links a repository to another account. Refused for platform owners (400) and for a repository the account already has (409). Audited on the repository as `project.owner_changed`. | Implemented |
+| `POST` | `/webhooks/github/deliveries/:id/retry` | JWT + `super_admin` | `id: UUID` | Re-queues a FAILED delivery (202). Any other status gives 409. | Implemented |
+
+Platform owners (`super_admin`) have no team. `GET /teams/current`, team invitations and `POST /projects` return `403` for them.
 
 ---
 
@@ -120,10 +132,14 @@ export interface PaginatedResponse<T> {
 - **Response (`202 Accepted`):** `{ "accepted": true }`
 - **Behavior:** Idempotent on `x-github-delivery`; enqueues BullMQ job for async ingestion (`push`, `deployment`, `deployment_status`, `installation`, `installation_repositories`).
 
-#### `GET /webhooks/github/deliveries/failed` (Implemented)
+#### `GET /webhooks/github/deliveries` (Implemented)
 - **Auth:** JWT + `super_admin | admin`
-- **Query:** `page?: number`, `perPage?: number`
-- **Response (`200 OK`):** `PaginatedResponse<WebhookDelivery>`
+- **Query:** `page?: number`, `perPage?: number`, `status?: RECEIVED | PROCESSING | PROCESSED | IGNORED | FAILED` (omit for all)
+- **Scope:** `super_admin` sees every delivery. A team admin sees deliveries for repositories their workspace has connected (matched by `githubRepoId`), plus `installation` and `installation_repositories` events for the GitHub accounts of the workspace (team members' logins and the owner of each connected repository).
+- **Response (`200 OK`):** `PaginatedResponse<WebhookDelivery>`. The payload is not returned.
+
+#### `GET /webhooks/github/deliveries/failed` (Implemented)
+- Same as `deliveries?status=FAILED`. Kept for existing callers.
 
 ---
 
@@ -154,7 +170,7 @@ export interface ProjectDto {
 | `POST` | `/projects` | JWT | `{ githubRepoFullName: string }` (`owner/repo`) | `201 Created`: `ProjectDto` | Implemented |
 | `GET` | `/projects` | JWT | `?page=1&perPage=30&search=` | `200 OK`: `PaginatedResponse<ProjectDto>` | Implemented |
 | `GET` | `/projects/:id` | JWT | `id: UUID` | `200 OK`: `ProjectDto` | Implemented |
-| `PATCH` | `/projects/:id` | JWT | `id: UUID`, `{ name?, stack?, lokiLabels?, prometheusJob? }` | `200 OK`: `ProjectDto` | Implemented |
+| `PATCH` | `/projects/:id` | JWT | `id: UUID`, `{ name?, stack?, lokiLabels?, prometheusJob? }`. Changing `lokiLabels` or `prometheusJob` needs an admin (`403` otherwise). Unsafe values give `400`. Unchanged values are accepted from any member with access. | `200 OK`: `ProjectDto` | Implemented |
 | `DELETE` | `/projects/:id` | JWT | `id: UUID` | `204 No Content` | Implemented |
 | `GET` | `/projects/:id/commits` | JWT | `id: UUID`, `?page=1&perPage=30` | `200 OK`: `PaginatedResponse<CommitDto>` | Implemented |
 | `GET` | `/projects/:id/releases` | JWT | `id: UUID`, `?page=1&perPage=30` | `200 OK`: `PaginatedResponse<ReleaseDto>` | Implemented |
@@ -229,6 +245,28 @@ export interface ErrorGroupSummaryDto {
   }>;
 }
 
+/** Plain-language "probable cause". Written by a background job after the incident reaches SUSPECT_FOUND. See LLM.md. */
+export interface IncidentExplanationDto {
+  label: 'probable cause';
+  /** 'llm' = written by a model. 'rule_based' = built from the same evidence by fixed rules. */
+  source: 'llm' | 'rule_based';
+  content: {
+    summary: string;
+    likely_cause: string;
+    evidence_points: Array<{ field: string; observation: string }>;
+    confidence_wording: string;
+    what_to_check: string[];
+  };
+  model: string | null;
+  provider: string | null;
+  promptVersion: string;
+  evidenceHash: string;
+  generatedAt: string;
+  /** Present only when source is 'rule_based'. */
+  fallbackReason?:
+    | 'unconfigured' | 'limit_reached' | 'timeout' | 'provider_error'
+    | 'invalid_output' | 'rejected_output' | 'input_too_large' | 'internal_error';
+}
 export interface IncidentTimelineEventDto {
   id: string;
   incidentId: string;
@@ -247,7 +285,7 @@ export interface IncidentTimelineEventDto {
 | --- | --- | --- | --- | --- | --- |
 | `GET` | `/projects/:id/incidents` | JWT | `id: UUID`, `?page=1&perPage=30&state=` | `200 OK`: `PaginatedResponse<IncidentDto>` (includes `release`) | Implemented |
 | `GET` | `/projects/:id/detection-checks` | JWT | `id: UUID`, `?perPage=30` | `200 OK`: `IncidentCheckDto[]` | Implemented |
-| `GET` | `/incidents/:id` | JWT | `id: UUID` | `200 OK`: `IncidentDto` (includes `project`, `release`, `timeline`) | Implemented |
+| `GET` | `/incidents/:id` | JWT | `id: UUID` | `200 OK`: `IncidentDto` (includes `project`, `release`, `timeline`, and `explanation: IncidentExplanationDto | null`) | Implemented |
 | `PATCH` | `/incidents/:id/state` | JWT | `id: UUID`, `{ state: IncidentState, reason?: string }` | `200 OK`: `IncidentDto` | Implemented |
 | `POST` | `/releases/:id/check` | JWT | `id: UUID` | `200 OK`: detection check result | Implemented |
 | `POST` | `/incidents/:id/approve-pr` | JWT | `id: UUID`, `{ comment?: string }` | `200 OK`: `{ remediationId, prUrl, status }` | Planned |

@@ -1,8 +1,19 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "@/components/ui/toast";
 import { API_BASE_URL, apiClient, normalizeApiError } from "./client";
+import {
+  executionPollInterval,
+  fixAttemptPollInterval,
+  remediationErrorMessage,
+} from "../remediation";
+import { MONITORING_REFRESH_MS } from "../monitoring";
 
 const notify = {
   success: (title, description) =>
@@ -40,9 +51,24 @@ export const queryKeys = {
     params,
   ],
   users: ["users"],
+  failedWebhookDeliveries: (params) => ["webhooks", "github", "deliveries", "failed", params],
+  webhookDeliveries: (params) => ["webhooks", "github", "deliveries", "all", params],
+  approvals: (params) => ["remediations", "approvals", params],
+  incidentRemediations: (incidentId) => ["incidents", incidentId, "remediations"],
+  incidentFixAttempts: (incidentId) => ["incidents", incidentId, "fix-attempts"],
+  fixAttempt: (id) => ["fix-attempts", "detail", id],
+  projectAuditLog: (projectId, params) => ["projects", projectId, "audit-log", params],
   team: ["teams", "current"],
   githubInstallation: ["github", "installation"],
   invitation: (token) => ["invitations", token],
+  projectMetrics: (id, range) => ["projects", id, "metrics", range],
+  projectErrorLogs: (id, limit) => ["projects", id, "logs", "errors", limit],
+  systemStatus: ["admin", "system-status"],
+  adminOverview: ["admin", "overview"],
+  adminWorkspaces: (params) => ["admin", "workspaces", params],
+  adminAudit: (params) => ["admin", "audit", params],
+  adminIntegrations: ["admin", "integrations"],
+  adminSettings: ["admin", "settings"],
 };
 
 export function getGithubAuthUrl() {
@@ -489,12 +515,9 @@ export function useProjectCommits(
   });
 }
 
-export function useProjectReleases(
-  projectId,
-  params = { page: 1, perPage: 30 },
-  options = {}
-) {
-  return useQuery({
+/** Query options for one project's releases. Spread into useQuery or useQueries. */
+export function projectReleasesQuery(projectId, params = { page: 1, perPage: 30 }) {
+  return {
     queryKey: queryKeys.projectReleases(projectId, params),
     queryFn: async () => {
       const { data } = await apiClient.get(`/projects/${projectId}/releases`, {
@@ -504,18 +527,25 @@ export function useProjectReleases(
     },
     enabled: Boolean(projectId),
     retry: false,
+  };
+}
+
+export function useProjectReleases(
+  projectId,
+  params = { page: 1, perPage: 30 },
+  options = {}
+) {
+  return useQuery({
+    ...projectReleasesQuery(projectId, params),
     ...options,
   });
 }
 
 // ─── Incidents & Detection ──────────────────────────────────────────────────
 
-export function useProjectIncidents(
-  projectId,
-  params = { page: 1, perPage: 30 },
-  options = {}
-) {
-  return useQuery({
+/** Query options for one project's incidents. Spread into useQuery or useQueries. */
+export function projectIncidentsQuery(projectId, params = { page: 1, perPage: 30 }) {
+  return {
     queryKey: queryKeys.projectIncidents(projectId, params),
     queryFn: async () => {
       const { data } = await apiClient.get(`/projects/${projectId}/incidents`, {
@@ -525,8 +555,88 @@ export function useProjectIncidents(
     },
     enabled: Boolean(projectId),
     retry: false,
+  };
+}
+
+/** Query options for one project's metrics over a range. Spread into useQuery or useQueries. */
+export function projectMetricsQuery(projectId, range) {
+  return {
+    queryKey: queryKeys.projectMetrics(projectId, range),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/metrics`, { params: { range } });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+  };
+}
+
+/**
+ * Metrics for every project, fetched in parallel. `responses` holds the projects
+ * that answered. `isPending` is true until every query has finished.
+ */
+export function useMetricsAcrossProjects(projects, range = "1h") {
+  const results = useQueries({ queries: projects.map((project) => projectMetricsQuery(project.id, range)) });
+  return {
+    responses: results.map((result) => result.data).filter(Boolean),
+    isPending: results.some((result) => result.isPending),
+  };
+}
+
+export function useProjectIncidents(
+  projectId,
+  params = { page: 1, perPage: 30 },
+  options = {}
+) {
+  return useQuery({
+    ...projectIncidentsQuery(projectId, params),
     ...options,
   });
+}
+
+/**
+ * Runs one query per project and merges the items. Each item gets `projectId`
+ * and `project` so callers can label rows. `partial` is true when some projects
+ * failed; `truncated` is true when a project has more rows than were fetched.
+ */
+function useFanOutQueries(projects, buildQuery) {
+  const results = useQueries({
+    queries: projects.map((project) => buildQuery(project.id)),
+  });
+  const failed = results.filter((result) => result.isError);
+  const items = results.flatMap((result, index) =>
+    (result.data?.items ?? []).map((item) => ({
+      ...item,
+      projectId: item.projectId ?? projects[index].id,
+      project: projects[index],
+    }))
+  );
+  const truncated = results.some(
+    (result) => result.data && result.data.total > result.data.items.length
+  );
+  return {
+    items,
+    isPending: results.some((result) => result.isPending),
+    isError: results.length > 0 && failed.length === results.length,
+    partial: failed.length > 0 && failed.length < results.length,
+    errors: failed.map((result) => result.error),
+    truncated,
+    refetch: () => Promise.all(results.map((result) => result.refetch())),
+  };
+}
+
+/** Incidents for every project in `projects`, merged into one list. */
+export function useIncidentsAcrossProjects(projects, params = { page: 1, perPage: 100 }) {
+  return useFanOutQueries(projects, (projectId) =>
+    projectIncidentsQuery(projectId, params)
+  );
+}
+
+/** Releases for every project in `projects`, merged into one list. */
+export function useReleasesAcrossProjects(projects, params = { page: 1, perPage: 100 }) {
+  return useFanOutQueries(projects, (projectId) =>
+    projectReleasesQuery(projectId, params)
+  );
 }
 
 export function useProjectDetectionChecks(
@@ -701,6 +811,429 @@ export function useCreateTelegramLinkCodeMutation() {
   });
 }
 
+// ─── Repository onboarding ──────────────────────────────────────────────────
+
+/**
+ * Detects the stack and plans the files. The server stores the detection on
+ * the project, so the project query is refreshed on success.
+ */
+export function useOnboardingPreviewMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (projectId) => {
+      const { data } = await apiClient.post(`/projects/${projectId}/onboarding/preview`);
+      return data;
+    },
+    onSuccess: (_, projectId) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) });
+    },
+  });
+}
+
+/**
+ * Opens the onboarding pull request. Errors are returned to the caller
+ * (not toasted) because the stepper shows them next to the button.
+ */
+export function useOpenOnboardingPullRequestMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (projectId) => {
+      const { data } = await apiClient.post(`/projects/${projectId}/onboarding/pull-request`);
+      return data;
+    },
+    onSuccess: (_, projectId) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) });
+    },
+  });
+}
+
+// ─── Remediations & approvals ───────────────────────────────────────────────
+
+/** Polls every 5 seconds while any item is APPROVED or EXECUTING, then stops. */
+function remediationPollInterval(data) {
+  const items = Array.isArray(data) ? data : data?.items;
+  return executionPollInterval(items);
+}
+
+/** Remediations across the caller's projects. Optional `status`, `page`, `perPage`. */
+export function useApprovals(params = { page: 1, perPage: 50 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.approvals(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/approvals", { params });
+      return data;
+    },
+    retry: false,
+    refetchInterval: (query) => remediationPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+export function useIncidentRemediations(incidentId, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.incidentRemediations(incidentId),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/incidents/${incidentId}/remediations`);
+      return data;
+    },
+    enabled: Boolean(incidentId),
+    retry: false,
+    refetchInterval: (query) => remediationPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+/** Fix attempts for one incident, newest first. Polls every 5 seconds while an attempt is running. */
+export function useIncidentFixAttempts(incidentId, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.incidentFixAttempts(incidentId),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/incidents/${incidentId}/fix-attempts`);
+      return data;
+    },
+    enabled: Boolean(incidentId),
+    retry: false,
+    refetchInterval: (query) => fixAttemptPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+/** One fix attempt with its patch and test runs. Polls every 5 seconds while it is running. */
+export function useFixAttempt(id, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.fixAttempt(id),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/fix-attempts/${id}`);
+      return data;
+    },
+    enabled: Boolean(id),
+    retry: false,
+    refetchInterval: (query) => fixAttemptPollInterval(query.state.data),
+    ...options,
+  });
+}
+
+/** Fix attempts for several incidents at once, for list views. One query per incident id. */
+export function useIncidentsFixAttempts(incidentIds = []) {
+  return useQueries({
+    queries: incidentIds.map((incidentId) => ({
+      queryKey: queryKeys.incidentFixAttempts(incidentId),
+      queryFn: async () => {
+        const { data } = await apiClient.get(`/incidents/${incidentId}/fix-attempts`);
+        return data;
+      },
+      retry: false,
+      refetchInterval: (query) => fixAttemptPollInterval(query.state.data),
+    })),
+  });
+}
+
+function invalidateRemediations(queryClient, incidentId) {
+  queryClient.invalidateQueries({ queryKey: ["remediations"] });
+  queryClient.invalidateQueries({ queryKey: ["fix-attempts"] });
+  if (incidentId) {
+    queryClient.invalidateQueries({ queryKey: queryKeys.incidentRemediations(incidentId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.incidentFixAttempts(incidentId) });
+    queryClient.invalidateQueries({ queryKey: queryKeys.incident(incidentId) });
+  }
+}
+
+/**
+ * Member or admin request for a ROLLBACK or NOTIFY_ONLY remediation. A new
+ * Idempotency-Key per call stops a double click from creating two requests.
+ */
+export function useRequestRemediationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ incidentId, type, comment, idempotencyKey }) => {
+      const { data } = await apiClient.post(
+        `/incidents/${incidentId}/remediations`,
+        { type, comment: comment || undefined },
+        { headers: { "Idempotency-Key": idempotencyKey } }
+      );
+      return data;
+    },
+    onSuccess: (remediation, variables) => {
+      invalidateRemediations(queryClient, variables.incidentId);
+      if (remediation.status === "REFUSED") {
+        notify.error("The request was refused by safety rules. See the reasons below.");
+      } else {
+        notify.success("Approval requested. An admin has been notified.");
+      }
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+export function useApproveRemediationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, comment }) => {
+      const { data } = await apiClient.post(`/remediations/${id}/approve`, {
+        comment: comment || undefined,
+      });
+      return data;
+    },
+    onSuccess: (remediation) => {
+      invalidateRemediations(queryClient, remediation.incidentId);
+      if (remediation.type === "ROLLBACK") {
+        notify.success("Rollback approved and queued. Progress updates every 5 seconds.");
+      } else if (remediation.type === "PROPOSE_PR") {
+        notify.success("Fix attempt queued. Progress appears in the fix attempt panel.");
+      } else {
+        notify.success("Approved. The developer has been notified.");
+      }
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+export function useRejectRemediationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, comment }) => {
+      const { data } = await apiClient.post(`/remediations/${id}/reject`, {
+        comment: comment || undefined,
+      });
+      return data;
+    },
+    onSuccess: (remediation) => {
+      invalidateRemediations(queryClient, remediation.incidentId);
+      notify.success("Recommendation rejected. The incident stays open.");
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+/**
+ * Stops an open fix attempt. The server accepts this from any team member with
+ * access. The console shows the button to admins only.
+ */
+export function useAbandonFixAttemptMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id }) => {
+      const { data } = await apiClient.post(`/fix-attempts/${id}/abandon`);
+      return data;
+    },
+    onSuccess: (attempt) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.fixAttempt(attempt.id) });
+      invalidateRemediations(queryClient, attempt.incidentId);
+      notify.success("Fix attempt stopped. Nothing was opened.");
+    },
+    onError: (err) => {
+      notify.error(remediationErrorMessage(err));
+    },
+  });
+}
+
+/**
+ * Time series and deploy markers for one project. Refetches every 30 seconds.
+ * A telemetry outage comes back as a 200 with a status, so retries are off.
+ */
+export function useProjectMetrics(projectId, range, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.projectMetrics(projectId, range),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/metrics`, { params: { range } });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+    refetchInterval: MONITORING_REFRESH_MS,
+    ...options,
+  });
+}
+
+/** Recent error-level log lines for one project, grouped by fingerprint. Refetches every 30 seconds. */
+export function useProjectErrorLogs(projectId, limit = 50, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.projectErrorLogs(projectId, limit),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/logs/errors`, { params: { limit } });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+    refetchInterval: MONITORING_REFRESH_MS,
+    ...options,
+  });
+}
+
+/** Health of the platform's own dependencies. Super admins only; the server answers 403 to anyone else. */
+export function useSystemStatus(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.systemStatus,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/system-status");
+      return data;
+    },
+    retry: false,
+    refetchInterval: MONITORING_REFRESH_MS,
+    ...options,
+  });
+}
+
+/** Audit entries for one project, newest first. Owners only. */
+export function useProjectAuditLog(projectId, params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.projectAuditLog(projectId, params),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/audit-log`, { params });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+    ...options,
+  });
+}
+
+// ─── Platform admin (super admins only; the API answers 403 to anyone else) ─
+
+/** Platform-wide counts, recent incidents and audit entries. */
+export function useAdminOverview(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminOverview,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/overview");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+/** Team workspaces owned by team admins, newest first. */
+export function useAdminWorkspaces(params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminWorkspaces(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/workspaces", { params });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    ...options,
+  });
+}
+
+/** Audit entries across all projects and platform actions, newest first. */
+export function useAdminAudit(params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminAudit(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/audit", { params });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    ...options,
+  });
+}
+
+/** GitHub App installations and how many connected repositories each one covers. */
+export function useAdminIntegrations(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminIntegrations,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/integrations");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+/** Read-only view of the running configuration. Secrets appear only as set or not set. */
+export function useAdminSettings(options = {}) {
+  return useQuery({
+    queryKey: queryKeys.adminSettings,
+    queryFn: async () => {
+      const { data } = await apiClient.get("/admin/settings");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+/** One workspace with its admin, members and repositories. Platform owners only. */
+export function useAdminWorkspace(id, options = {}) {
+  return useQuery({
+    queryKey: ["admin", "workspace", id],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/admin/workspaces/${encodeURIComponent(id)}`);
+      return data;
+    },
+    enabled: Boolean(id),
+    retry: false,
+    ...options,
+  });
+}
+
+export function useRenameAdminWorkspaceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, name }) => {
+      const { data } = await apiClient.patch(`/admin/workspaces/${encodeURIComponent(id)}`, { name });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "workspaces"] });
+      notify.success("Workspace renamed.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+/** Moves a repository to another account. The account's workspace then sees it. */
+export function useAssignProjectOwnerMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ projectId, ownerId }) => {
+      const { data } = await apiClient.patch(`/admin/projects/${encodeURIComponent(projectId)}/owner`, { ownerId });
+      return data;
+    },
+    onSuccess: (project) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "workspace"] });
+      queryClient.invalidateQueries({ queryKey: ["admin", "audit"] });
+      queryClient.setQueryData(queryKeys.project(project.id), (old) => (old ? { ...old, ownerId: project.ownerId } : old));
+      notify.success("Repository linked to the account.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
+/** Re-queues a failed GitHub webhook delivery. Platform owners only. */
+export function useRetryWebhookDeliveryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (id) => {
+      const { data } = await apiClient.post(`/webhooks/github/deliveries/${encodeURIComponent(id)}/retry`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["webhooks", "github", "deliveries"] });
+      notify.success("Delivery queued again.");
+    },
+    onError: (err) => {
+      notify.error(normalizeApiError(err).message);
+    },
+  });
+}
+
 // ─── Users (Admin) ──────────────────────────────────────────────────────────
 
 export function useUsers(options = {}) {
@@ -708,6 +1241,43 @@ export function useUsers(options = {}) {
     queryKey: queryKeys.users,
     queryFn: async () => {
       const { data } = await apiClient.get("/users");
+      return data;
+    },
+    retry: false,
+    ...options,
+  });
+}
+
+// ─── Webhooks (Admin) ───────────────────────────────────────────────────────
+
+/**
+ * GitHub webhook deliveries for the caller's workspace, newest first. `status`
+ * narrows the list. Omit it to see every status. Admins and super admins only.
+ */
+export function useWebhookDeliveries(params = { page: 1, perPage: 30 }, options = {}) {
+  return useQuery({
+    queryKey: queryKeys.webhookDeliveries(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/webhooks/github/deliveries", { params });
+      return data;
+    },
+    placeholderData: (previous) => previous,
+    retry: false,
+    ...options,
+  });
+}
+
+/** Failed GitHub webhook deliveries. The API allows super admins and admins only. */
+export function useFailedWebhookDeliveries(
+  params = { page: 1, perPage: 30 },
+  options = {}
+) {
+  return useQuery({
+    queryKey: queryKeys.failedWebhookDeliveries(params),
+    queryFn: async () => {
+      const { data } = await apiClient.get("/webhooks/github/deliveries/failed", {
+        params,
+      });
       return data;
     },
     retry: false,

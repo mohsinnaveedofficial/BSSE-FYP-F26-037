@@ -32,6 +32,12 @@ import {
   'channel',
   'recipient',
 ])
+@Unique('UQ_notification_delivery_remediation', [
+  'remediationId',
+  'type',
+  'channel',
+  'recipient',
+])
 export class NotificationDelivery {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -52,6 +58,10 @@ export class NotificationDelivery {
 
   @Column({ type: 'varchar', nullable: true, default: null })
   fingerprint: string | null;
+
+  /** Set for APPROVAL_NEEDED and REMEDIATION_RESULT. Those rows keep incidentId null. */
+  @Column({ type: 'uuid', nullable: true, default: null })
+  remediationId: string | null;
 
   @Column({ type: 'varchar' })
   channel: NotificationChannelType;

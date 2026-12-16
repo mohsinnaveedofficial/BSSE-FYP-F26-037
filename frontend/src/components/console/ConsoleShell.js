@@ -7,7 +7,8 @@ import Topbar from "./Topbar";
 import CommandPalette from "./CommandPalette";
 import BrandLoader from "@/components/brand/BrandLoader";
 import { useMe } from "@/lib/api/hooks";
-import { useRealtimeEvents } from "@/lib/socket/realtime";
+import { adminPathFor, needsWorkspaceOnboarding } from "@/lib/routing";
+import { useIncidentPolling, useRealtimeEvents } from "@/lib/socket/realtime";
 
 export default function ConsoleShell({ children }) {
   const pathname = usePathname();
@@ -18,16 +19,23 @@ export default function ConsoleShell({ children }) {
   const { data: me, isPending, isError, error } = useMe();
   const status = error?.response?.status;
   const signedOut = isError && (status === 401 || status === 403);
+  // Team onboarding is for workspace owners. A super admin never gets it.
+  const onboarding = needsWorkspaceOnboarding(me);
+  // Platform owners have no workspace. Their pages all live under /admin.
+  const platformOwner = me?.role === "super_admin";
 
-  useRealtimeEvents({ enabled: Boolean(me) });
+  const { connected: realtimeConnected } = useRealtimeEvents({ enabled: Boolean(me) && !platformOwner });
+  useIncidentPolling({ enabled: Boolean(me) && !platformOwner && !realtimeConnected });
 
   useEffect(() => {
     if (signedOut) {
       router.replace(`/auth/login?next=${encodeURIComponent(pathname)}`);
-    } else if (me?.needsOnboarding) {
+    } else if (platformOwner) {
+      router.replace(adminPathFor(pathname));
+    } else if (onboarding) {
       router.replace("/onboarding");
     }
-  }, [signedOut, me?.needsOnboarding, pathname, router]);
+  }, [signedOut, platformOwner, onboarding, pathname, router]);
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
@@ -44,8 +52,12 @@ export default function ConsoleShell({ children }) {
 
   // Never render the console until we know who is signed in. This replaces
   // the old behaviour of briefly showing placeholder user data on reload.
-  if (isPending || signedOut || me?.needsOnboarding) {
-    return <BrandLoader label={signedOut ? "Redirecting to sign in" : "Loading your workspace"} />;
+  if (isPending || signedOut || onboarding || platformOwner) {
+    return (
+      <BrandLoader
+        label={signedOut ? "Redirecting to sign in" : platformOwner ? "Opening platform admin" : "Loading your workspace"}
+      />
+    );
   }
 
   if (isError) {

@@ -1,8 +1,11 @@
+import { ReleaseKind } from '../github/enums/release-kind.enum';
+import { OnboardingState } from '../projects/enums/onboarding-state.enum';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ConfigService } from '@nestjs/config';
+import { QueryFailedError } from 'typeorm';
 import { Commit } from '../github/entities/commit.entity';
 import { Release } from '../github/entities/release.entity';
 import { Project } from '../projects/entities/project.entity';
@@ -19,6 +22,8 @@ import { Incident } from './entities/incident.entity';
 import { IncidentState } from './enums/incident-state.enum';
 import {
   INCIDENT_DETECTION_QUEUE,
+  INCIDENT_EXPLANATION_QUEUE,
+  INCIDENT_JOB_EXPLAIN,
   MONITOR_CHECK_WINDOW,
 } from './incidents.constants';
 import {
@@ -27,6 +32,9 @@ import {
   NOTIFICATION_JOB_INCIDENT_RESOLVED,
 } from '../notifications/notifications.constants';
 import { IncidentsService } from './incidents.service';
+import { AuditService } from '../audit/audit.service';
+import { REMEDIATION_JOB_RECOMMEND, REMEDIATION_QUEUE } from '../remediations/remediations.constants';
+import { RemediationType } from '../remediations/enums/remediation.enums';
 import { LokiClientService } from './telemetry/loki-client.service';
 import { PrometheusClientService } from './telemetry/prometheus-client.service';
 
@@ -41,6 +49,9 @@ describe('IncidentsService', () => {
   let mockProjectsRepo: any;
   let mockQueue: any;
   let mockNotificationsQueue: any;
+  let mockAudit: any;
+  let mockRemediationQueue: any;
+  let mockExplanationQueue: any;
   let mockLokiClient: any;
   let mockPrometheusClient: any;
   let mockProjectsService: any;
@@ -56,6 +67,16 @@ describe('IncidentsService', () => {
     stack: 'UNKNOWN' as any,
     lokiLabels: { app: 'nest-demo' },
     prometheusJob: 'nest-demo',
+    deployTargetType: null,
+    rollbackWorkflowFile: null,
+    healthUrl: null,
+    stackDetection: null,
+    onboardingState: OnboardingState.NOT_STARTED,
+    onboardingBranch: null,
+    onboardingPrNumber: null,
+    onboardingPrUrl: null,
+    onboardingStartedAt: null,
+    onboardingFailureReason: null,
     ownerId: 'user-1',
     owner: null as any,
     createdAt: new Date(),
@@ -80,6 +101,8 @@ describe('IncidentsService', () => {
       createdAt: new Date('2026-01-01T11:00:00Z'),
     } as Release,
     hasMigration: false,
+    kind: ReleaseKind.DEPLOY,
+    remediationId: null,
     description: null,
     createdAt: new Date('2026-01-01T12:00:00Z'),
     updatedAt: new Date('2026-01-01T12:00:00Z'),
@@ -178,6 +201,9 @@ describe('IncidentsService', () => {
     };
 
     mockLokiClient = {};
+    mockAudit = { record: jest.fn().mockResolvedValue({}) };
+    mockRemediationQueue = { add: jest.fn().mockResolvedValue({}) };
+    mockExplanationQueue = { add: jest.fn().mockResolvedValue({}) };
     mockPrometheusClient = {};
     useTelemetry({ baseRequests: 100, postRequests: 100 });
 
@@ -188,6 +214,9 @@ describe('IncidentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         IncidentsService,
+        { provide: AuditService, useValue: mockAudit },
+        { provide: getQueueToken(REMEDIATION_QUEUE), useValue: mockRemediationQueue },
+        { provide: getQueueToken(INCIDENT_EXPLANATION_QUEUE), useValue: mockExplanationQueue },
         { provide: getRepositoryToken(Incident), useValue: mockIncidentsRepo },
         {
           provide: getRepositoryToken(IncidentTimelineEvent),
@@ -422,6 +451,18 @@ describe('IncidentsService', () => {
       expect(created.errorGroups[0]).toMatchObject({ count: 15, isNew: true });
       expect(created.suspects[0].matchedFiles).toContain('orders.controller.ts');
       expect(created.title).toContain('release sha-dep');
+      // SUSPECT_FOUND also queues the plain-language explanation, on its own queue
+      expect(mockExplanationQueue.add).toHaveBeenCalledWith(
+        INCIDENT_JOB_EXPLAIN,
+        { incidentId: 'inc-1' },
+        expect.objectContaining({ attempts: 2 }),
+      );
+      // SUSPECT_FOUND queues rule-based recommendations
+      expect(mockRemediationQueue.add).toHaveBeenCalledWith(
+        REMEDIATION_JOB_RECOMMEND,
+        { incidentId: 'inc-1' },
+        expect.any(Object),
+      );
       const ev = created.evidence;
       expect(ev.detection.decision.fired).toBe(true);
       expect(ev.detection.decision.path).toBeTruthy();
@@ -432,6 +473,28 @@ describe('IncidentsService', () => {
       expect(ev.signals.errorLogs.ratio).toBeGreaterThan(1);
       expect(ev.queries.loki).toContain('count_over_time');
       expect(ev.queries.prometheus).toContain('http_requests_total');
+    });
+
+    it('still creates the incident, with its state and recommendation, when the explanation queue is down', async () => {
+      mockExplanationQueue.add.mockRejectedValue(new Error('Redis connection lost'));
+      useTelemetry({ baseRequests: 600, postRequests: 600, post5xx: 90, postErrors: 3, postLines: errorLines(12) });
+
+      const result = await service.runDetectionCheck('rel-1', 3);
+
+      expect(result.status).toBe('SUCCESS');
+      expect(result.incidentCreated).toBe(true);
+      expect(mockExplanationQueue.add).toHaveBeenCalledTimes(1);
+      expect(mockRemediationQueue.add).toHaveBeenCalledWith(REMEDIATION_JOB_RECOMMEND, { incidentId: 'inc-1' }, expect.any(Object));
+      expect(mockNotificationsQueue.add).toHaveBeenCalledWith(NOTIFICATION_JOB_INCIDENT_DETECTED, { incidentId: 'inc-1' }, expect.any(Object));
+    });
+
+    it('does not queue an explanation when no suspect was found', async () => {
+      mockCommitsRepo.find.mockResolvedValue([]);
+      useTelemetry({ baseRequests: 600, postRequests: 600, post5xx: 90, postErrors: 3, postLines: errorLines(12) });
+
+      await service.runDetectionCheck('rel-1', 3);
+
+      expect(mockExplanationQueue.add).not.toHaveBeenCalled();
     });
 
     it('still creates incident when notification queue fails', async () => {
@@ -543,6 +606,58 @@ describe('IncidentsService', () => {
     });
   });
 
+  describe('rollback releases', () => {
+    it('skips fault detection for a ROLLBACK release and records a verification-only check', async () => {
+      mockReleasesRepo.findOne.mockResolvedValueOnce({
+        ...fakeRelease,
+        kind: ReleaseKind.ROLLBACK,
+        remediationId: 'rem-9',
+        project: fakeProject,
+      });
+      const spy = jest.spyOn(orchestrator, 'run');
+      const result = await service.runDetectionCheck('rel-1', 3);
+      expect(result.status).toBe('SKIPPED');
+      expect(result.incidentCreated).toBe(false);
+      expect(spy).not.toHaveBeenCalled();
+      expect(mockIncidentsRepo.create).not.toHaveBeenCalled();
+      const saved = mockChecksRepo.save.mock.calls.at(-1)[0];
+      expect(saved.status).toBe('SKIPPED');
+      expect(saved.summary).toMatchObject({ verificationOnly: true, remediationId: 'rem-9' });
+    });
+  });
+
+  describe('state audit', () => {
+    const freshIncident = () => ({ id: 'inc-1', projectId: 'proj-1', state: 'SUSPECT_FOUND', resolvedAt: null });
+
+    it('records incident.auto_resolved for a system-driven resolution', async () => {
+      await service.transitionState(freshIncident() as never, 'RESOLVED' as never, 'auto', 'system:remediation');
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: 'proj-1',
+          action: 'incident.auto_resolved',
+          actor: { type: 'system' },
+          before: { state: 'SUSPECT_FOUND' },
+          after: { state: 'RESOLVED' },
+        }),
+      );
+    });
+
+    it('records incident.state_changed with the user as actor for a manual transition', async () => {
+      await service.transitionState(freshIncident() as never, 'DISMISSED' as never, 'not actionable', 'user-42');
+      expect(mockAudit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'incident.state_changed', actor: { type: 'user', id: 'user-42' } }),
+      );
+    });
+
+    it('addTimelineNote writes an entry without changing the state', async () => {
+      mockIncidentsRepo.findOne.mockResolvedValueOnce(freshIncident());
+      await service.addTimelineNote('inc-1', 'Rollback failed: x', 'system:remediation');
+      expect(mockTimelineRepo.save).toHaveBeenLastCalledWith(
+        expect.objectContaining({ fromState: 'SUSPECT_FOUND', toState: 'SUSPECT_FOUND', reason: 'Rollback failed: x' }),
+      );
+    });
+  });
+
   describe('auto-resolve', () => {
     it('marks active incident as RESOLVED when telemetry returns to normal', async () => {
       const activeIncident = {
@@ -585,6 +700,80 @@ describe('IncidentsService', () => {
         expect.anything(),
         expect.anything(),
       );
+    });
+  });
+
+  describe('telemetry scope', () => {
+    const NOW = new Date('2026-01-01T15:00:00Z');
+    const unconfigured = { ...fakeProject, lokiLabels: null, prometheusJob: null };
+    const expectNoQueries = () => {
+      expect(mockLokiClient.queryRange).not.toHaveBeenCalled();
+      expect(mockLokiClient.queryMetricRange).not.toHaveBeenCalled();
+      expect(mockPrometheusClient.queryRange).not.toHaveBeenCalled();
+      expect(mockPrometheusClient.queryScalar).not.toHaveBeenCalled();
+    };
+
+    it('skips a release check for a project with neither field set: no query, no incident', async () => {
+      mockReleasesRepo.findOne.mockResolvedValue({ ...fakeRelease, project: unconfigured });
+      const runSpy = jest.spyOn(orchestrator, 'run');
+
+      const r = await service.runDetectionCheck('rel-1', 3);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', incidentCreated: false, skipReason: 'NOT_CONFIGURED' });
+      expect(runSpy).not.toHaveBeenCalled();
+      expectNoQueries();
+      expect(mockIncidentsRepo.save).not.toHaveBeenCalled();
+      expect(mockIncidentsRepo.create).not.toHaveBeenCalled();
+      const saved = mockChecksRepo.save.mock.calls.at(-1)[0];
+      expect(saved).toMatchObject({ status: 'SKIPPED', incidentCreated: false, incidentId: null });
+      expect(saved.summary).toEqual({
+        skipReason: 'NOT_CONFIGURED',
+        missing: ['prometheusJob', 'lokiLabels'],
+      });
+    });
+
+    it('skips when only the Loki labels are missing: the job alone never scopes a query', async () => {
+      mockReleasesRepo.findOne.mockResolvedValue({
+        ...fakeRelease,
+        project: { ...fakeProject, lokiLabels: null },
+      });
+
+      const r = await service.runDetectionCheck('rel-1', 3);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', skipReason: 'NOT_CONFIGURED' });
+      expectNoQueries();
+      expect(mockChecksRepo.save.mock.calls.at(-1)[0].summary).toEqual({
+        skipReason: 'NOT_CONFIGURED',
+        missing: ['lokiLabels'],
+      });
+    });
+
+    it('skips with INVALID_CONFIGURATION when a stored job cannot be used in a query', async () => {
+      mockReleasesRepo.findOne.mockResolvedValue({
+        ...fakeRelease,
+        project: { ...fakeProject, prometheusJob: 'x"} or vector(1) #' },
+      });
+
+      const r = await service.runDetectionCheck('rel-1', 3);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', skipReason: 'INVALID_CONFIGURATION' });
+      expectNoQueries();
+      expect(mockIncidentsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('skips a monitor tick for an unconfigured project and creates no incident', async () => {
+      configValues.DETECTOR_MONITOR_ENABLED = 'true';
+      mockProjectsRepo.findOne.mockResolvedValue(unconfigured);
+      const runSpy = jest.spyOn(orchestrator, 'run');
+
+      const r = await service.runMonitorCheck('proj-1', false, NOW);
+
+      expect(r).toMatchObject({ status: 'SKIPPED', incidentCreated: false, skipReason: 'NOT_CONFIGURED' });
+      expect(runSpy).not.toHaveBeenCalled();
+      expectNoQueries();
+      expect(mockIncidentsRepo.save).not.toHaveBeenCalled();
+      const saved = mockChecksRepo.save.mock.calls.at(-1)[0];
+      expect(saved).toMatchObject({ status: 'SKIPPED', releaseId: 'rel-1', incidentCreated: false });
     });
   });
 
@@ -687,6 +876,64 @@ describe('IncidentsService', () => {
       expect(r.incidentId).toBe('old');
     });
 
+    describe('one open incident per project', () => {
+      const openRow = {
+        id: 'open-1',
+        projectId: 'proj-1',
+        releaseId: 'rel-prev',
+        state: IncidentState.DETECTED,
+        detectedAt: new Date(),
+        evidence: { firingSignals: ['errorLogs'] },
+      };
+      const notifiedKinds = () =>
+        mockNotificationsQueue.add.mock.calls.map((call: any[]) => call[0]);
+      const uniqueViolation = () =>
+        new QueryFailedError('INSERT INTO "incident"', [], Object.assign(new Error('duplicate key'), { code: '23505' }));
+
+      it('a different firing signal updates the open incident instead of creating another', async () => {
+        useTelemetry({ crashes: 3, baseRequests: 100, postRequests: 100 });
+        mockIncidentsRepo.findOne.mockResolvedValue(openRow);
+
+        const result = await service.runDetectionCheck('rel-1', 3);
+
+        expect(result.incidentCreated).toBe(false);
+        expect(result.incidentId).toBe('open-1');
+        expect(mockIncidentsRepo.create).not.toHaveBeenCalled();
+        expect(notifiedKinds()).not.toContain(NOTIFICATION_JOB_INCIDENT_DETECTED);
+      });
+
+      it('a parallel check that inserted the open incident first: this check updates it and creates no duplicate', async () => {
+        useTelemetry({ crashes: 3, baseRequests: 100, postRequests: 100 });
+        // Planner reads see no open incident. The insert then hits the partial unique index.
+        mockIncidentsRepo.findOne
+          .mockResolvedValueOnce(null) // planner: open
+          .mockResolvedValueOnce(null) // planner: last resolved
+          .mockResolvedValue(openRow); // absorb: the incident the other check inserted
+        mockIncidentsRepo.save.mockRejectedValueOnce(uniqueViolation());
+
+        const result = await service.runDetectionCheck('rel-1', 3);
+
+        expect(result.status).toBe('SUCCESS');
+        expect(result.incidentCreated).toBe(false);
+        expect(result.incidentId).toBe('open-1');
+        expect(mockTimelineRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            incidentId: 'open-1',
+            reason: expect.stringContaining('updated instead of creating a duplicate'),
+          }),
+        );
+        expect(notifiedKinds()).not.toContain(NOTIFICATION_JOB_INCIDENT_DETECTED);
+      });
+
+      it('rethrows a unique violation when no open incident can be found, because the conflict has another cause', async () => {
+        useTelemetry({ crashes: 3, baseRequests: 100, postRequests: 100 });
+        mockIncidentsRepo.findOne.mockResolvedValue(null);
+        mockIncidentsRepo.save.mockRejectedValueOnce(uniqueViolation());
+
+        await expect(service.runDetectionCheck('rel-1', 3)).rejects.toThrow('duplicate key');
+      });
+    });
+
     it('cannot anchor results without a release', async () => {
       monitorOn();
       mockReleasesRepo.findOne.mockResolvedValue(null);
@@ -694,16 +941,28 @@ describe('IncidentsService', () => {
       expect(r.status).toBe('SKIPPED');
     });
 
-    it('sweeps all projects that have telemetry configured', async () => {
+    it('sweeps configured projects and records unconfigured ones as skipped', async () => {
       monitorOn();
-      mockProjectsRepo.find.mockResolvedValue([
-        fakeProject,
-        { ...fakeProject, id: 'proj-2', lokiLabels: null, prometheusJob: null },
-      ]);
+      const unconfigured = { ...fakeProject, id: 'proj-2', lokiLabels: null, prometheusJob: null };
+      mockProjectsRepo.find.mockResolvedValue([fakeProject, unconfigured]);
+      mockProjectsRepo.findOne.mockImplementation(async ({ where }: { where: { id: string } }) =>
+        where.id === 'proj-2' ? unconfigured : fakeProject,
+      );
+      mockReleasesRepo.findOne.mockImplementation(
+        async ({ where }: { where: { projectId?: string } }) =>
+          where.projectId === 'proj-2' ? { ...fakeRelease, id: 'rel-2', projectId: 'proj-2' } : fakeRelease,
+      );
       monitorTelemetry({});
+      const runSpy = jest.spyOn(orchestrator, 'run');
       const r = await service.runMonitorSweep(NOW);
       expect(r).toEqual({ checked: 1, incidents: 0, errors: 0 });
-      expect(mockProjectsRepo.findOne).toHaveBeenCalledTimes(1);
+      expect(mockProjectsRepo.findOne).toHaveBeenCalledTimes(2);
+      expect(runSpy.mock.calls.map((call) => call[0].project.id)).not.toContain('proj-2');
+      const skipped = mockChecksRepo.save.mock.calls
+        .map((call: [{ releaseId: string }]) => call[0])
+        .find((row: { releaseId: string }) => row.releaseId === 'rel-2');
+      expect(skipped).toMatchObject({ status: 'SKIPPED', incidentCreated: false });
+      expect(skipped.summary).toMatchObject({ skipReason: 'NOT_CONFIGURED' });
     });
   });
 
@@ -726,7 +985,8 @@ describe('IncidentsService', () => {
 
   describe('findOne', () => {
     it('hides incidents of other owners', async () => {
-      mockIncidentsRepo.findOne.mockResolvedValue({ id: 'i', project: { ownerId: 'someone-else' } });
+      mockIncidentsRepo.findOne.mockResolvedValue({ id: 'i', projectId: 'proj-other', project: { ownerId: 'someone-else' } });
+      mockProjectsService.findOne.mockRejectedValueOnce(new NotFoundException('Project not found'));
       await expect(service.findOne('i', 'user-1')).rejects.toBeInstanceOf(NotFoundException);
     });
   });

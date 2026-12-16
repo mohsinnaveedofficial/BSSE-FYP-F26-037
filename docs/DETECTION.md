@@ -234,3 +234,14 @@ Reading the demo: the stricter `alpha=0.001` loses rate and latency recall. `fas
 - A simulated clean week (about 2,000 monitor ticks per service and three deploys per day) raises no alerts.
 - Detection power is checked on synthetic faults: crash loops, error surges, error steps, latency, and a sustained monitor-only problem.
 - Not yet done: a run against real `bench/results`. Numbers from the benchmark are needed before the thresholds above are final.
+
+## Telemetry scope
+
+Detection and the ongoing monitor only query data that the project's own telemetry scope selects:
+
+- **Prometheus job** (prometheusJob): every PromQL query has job="<value>".
+- **Loki labels** (lokiLabels): every LogQL query has the stream selector built from these labels.
+
+A project with no job, or no labels, is never queried. Its release check or monitor tick is recorded as SKIPPED with reason NOT_CONFIGURED, which lists the missing fields. It never produces an incident. A stored value that could break a query is recorded as INVALID_CONFIGURATION. There is no fallback label such as pp="nest-demo".
+
+The onboarding PR fills both fields when it opens, and again when the PR reaches VALIDATED. The values come from the generated templates: pp is the sanitized project name, and the Prometheus job has the same name. Values an admin has set are kept. The scrape job in your Prometheus config must use the same name.

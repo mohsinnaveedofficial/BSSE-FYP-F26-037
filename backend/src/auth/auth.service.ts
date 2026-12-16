@@ -32,7 +32,8 @@ export type AuthProfile = {
   role: Role;
   isEmailVerified: boolean;
   createdAt: Date;
-  team: TeamSummary;
+  /** Null for platform owners (super_admin), who have no workspace. */
+  team: TeamSummary | null;
   isTeamOwner: boolean;
   github: { connected: boolean; login: string | null };
   needsOnboarding: boolean;
@@ -66,7 +67,6 @@ export class AuthService {
     const githubConnected = await this.usersService.hasGithubAccessToken(
       user.id,
     );
-    const isAdmin = user.role === Role.ADMIN || user.role === Role.SUPER_ADMIN;
     return {
       id: user.id,
       email: user.email,
@@ -74,10 +74,11 @@ export class AuthService {
       role: user.role,
       isEmailVerified: user.isEmailVerified,
       createdAt: user.createdAt,
-      team: this.teamsService.toSummary(team),
-      isTeamOwner: team.ownerId === user.id,
+      team: team ? this.teamsService.toSummary(team) : null,
+      isTeamOwner: team ? team.ownerId === user.id : false,
       github: { connected: githubConnected, login: user.githubLogin ?? null },
-      needsOnboarding: isAdmin && !team.onboardingCompletedAt,
+      // Only team admins run onboarding. Platform owners have no workspace.
+      needsOnboarding: user.role === Role.ADMIN && !team?.onboardingCompletedAt,
     };
   }
 

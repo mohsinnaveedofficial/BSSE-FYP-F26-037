@@ -1,3 +1,9 @@
+/** Pages still backed by sample data. They show a "Preview data" badge in the shell. */
+export const PREVIEW_ROUTES = [];
+
+export function isPreviewRoute(pathname) {
+  return PREVIEW_ROUTES.includes(pathname);
+}
 export function initialsOf(text) {
   return (
     (text || "")
@@ -29,16 +35,16 @@ export const navGroups = [
     label: "Operations",
     items: [
       { label: "Monitoring", href: "/monitoring", icon: "ri-pulse-line" },
-      { label: "Incidents", href: "/incidents", icon: "ri-alert-line", badge: "2", tone: "warn" },
+      { label: "Incidents", href: "/incidents", icon: "ri-alert-line" },
       { label: "Notifications", href: "/notifications", icon: "ri-notification-3-line", tone: "good" },
     ],
   },
   {
     label: "Control",
     items: [
-      { label: "Remediation", href: "/remediation", icon: "ri-git-pull-request-line", badge: "1", tone: "good" },
+      { label: "Remediation", href: "/remediation", icon: "ri-git-pull-request-line" },
       { label: "Rollbacks", href: "/rollbacks", icon: "ri-arrow-go-back-line" },
-      { label: "Inbox", href: "/inbox", icon: "ri-inbox-line", badge: "3", tone: "good" },
+      { label: "Inbox", href: "/inbox", icon: "ri-inbox-line" },
     ],
   },
   {

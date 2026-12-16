@@ -11,6 +11,7 @@ import {
   parseMatrix,
   parseVector,
 } from './series';
+import { TelemetryScopeError, lokiSelector } from './telemetry-scope';
 
 export interface LokiLogEntry {
   timestamp: string;
@@ -137,6 +138,21 @@ export class LokiClientService {
     return samples.reduce((s, v) => s + (Number.isFinite(v.value) ? v.value : 0), 0);
   }
 
+  /** Readiness probe for the system status page. Same error policy as {@link PrometheusClientService.ping}. */
+  async ping(): Promise<void> {
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}/ready`, {
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch {
+      throw new Error('Loki is unreachable');
+    }
+    if (!response.ok) {
+      throw new Error(`Loki returned HTTP ${response.status}`);
+    }
+  }
+
   private async getJson<T>(url: string, query: string): Promise<T> {
     let response: Response;
     try {
@@ -157,15 +173,21 @@ export class LokiClientService {
     return (await response.json()) as T;
   }
 
+  /**
+   * Stream selector for a project's Loki labels. Throws when the labels are
+   * missing or unsafe. There is no fallback label, so the query can only
+   * select the project's own streams.
+   */
   buildLogQuery(
     lokiLabels: Record<string, string> | null,
     filterError = true,
   ): string {
-    const labelMatchers = Object.entries(lokiLabels ?? { app: 'nest-demo' })
-      .map(([k, v]) => `${k}="${v}"`)
-      .join(', ');
-
-    const selector = `{${labelMatchers}}`;
+    const selector = lokiSelector(lokiLabels);
+    if (!selector) {
+      throw new TelemetryScopeError(
+        'Loki labels are not configured for this project; the query was refused',
+      );
+    }
     if (filterError) {
       // Look for error level or 5xx in json or plain text
       return `${selector} | json | level="error" or statusCode >= 500`;

@@ -1,5 +1,13 @@
 import { NoiseFilter } from '../fingerprint/noise-filter';
+import {
+  TelemetryScopeError,
+  escapeLabelValue,
+  isValidPrometheusJob,
+  lokiSelector,
+} from '../telemetry/telemetry-scope';
 import { QueryTemplates } from './detector-config';
+
+export { escapeLabelValue };
 
 export interface QueryContext {
   lokiLabels: Record<string, string> | null;
@@ -12,11 +20,6 @@ export interface QueryContext {
   noise: NoiseFilter;
 }
 
-/** Escape a value for use inside a double-quoted LogQL/PromQL string. */
-export function escapeLabelValue(value: string): string {
-  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-}
-
 export function formatDuration(seconds: number): string {
   const s = Math.max(1, Math.round(seconds));
   if (s % 3600 === 0) return `${s / 3600}h`;
@@ -24,14 +27,18 @@ export function formatDuration(seconds: number): string {
   return `${s}s`;
 }
 
-const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
-
+/**
+ * Loki stream selector for a project's labels. Throws when the labels are not a
+ * valid scope, so a query for another app's labels can never be built.
+ */
 export function buildSelector(labels: Record<string, string> | null): string {
-  const entries = Object.entries(labels ?? { app: 'nest-demo' }).filter(
-    ([k]) => LABEL_NAME.test(k),
-  );
-  if (!entries.length) return '{app="nest-demo"}';
-  return `{${entries.map(([k, v]) => `${k}="${escapeLabelValue(v)}"`).join(', ')}}`;
+  const selector = lokiSelector(labels);
+  if (!selector) {
+    throw new TelemetryScopeError(
+      'Loki labels are not configured for this project; the query was refused',
+    );
+  }
+  return selector;
 }
 
 /** `!~` line filters for every ignore rule that can be expressed in LogQL. */
@@ -61,11 +68,16 @@ export function templateVars(
   ctx: QueryContext,
   errorFilter: string,
 ): Record<string, string> {
-  const job = ctx.prometheusJob ? escapeLabelValue(ctx.prometheusJob) : '';
+  if (!isValidPrometheusJob(ctx.prometheusJob)) {
+    throw new TelemetryScopeError(
+      'Prometheus job is not configured for this project; the query was refused',
+    );
+  }
+  const job = escapeLabelValue(ctx.prometheusJob);
   return {
     selector: buildSelector(ctx.lokiLabels),
     job,
-    jobMatcher: job ? `job="${job}", ` : '',
+    jobMatcher: `job="${job}", `,
     step: formatDuration(ctx.stepSeconds),
     range: formatDuration(ctx.rangeSeconds),
     window: formatDuration(ctx.windowSeconds),

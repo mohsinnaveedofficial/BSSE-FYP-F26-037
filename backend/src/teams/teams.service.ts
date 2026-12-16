@@ -43,13 +43,18 @@ export class TeamsService {
     private readonly usersService: UsersService,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
-  ) {}
+  ) { }
 
   /**
    * Creates a team owned by `user` and makes them its admin. Used on signup,
    * and lazily for accounts created before teams existed.
+   *
+   * Platform owners (SUPER_ADMIN) never get a team. Their result has `team: null`.
    */
-  async createForOwner(user: User, name?: string): Promise<{ team: Team; user: User }> {
+  async createForOwner(user: User, name?: string): Promise<{ team: Team | null; user: User }> {
+    if (user.role === Role.SUPER_ADMIN) {
+      return { team: null, user };
+    }
     const team = await this.teamsRepository.save(
       this.teamsRepository.create({
         name: name?.trim() || this.defaultTeamName(user),
@@ -57,13 +62,18 @@ export class TeamsService {
         onboardingCompletedAt: null,
       }),
     );
-    const role = user.role === Role.SUPER_ADMIN ? Role.SUPER_ADMIN : Role.ADMIN;
-    const updated = await this.usersService.assignTeam(user.id, team.id, role);
+    const updated = await this.usersService.assignTeam(user.id, team.id, Role.ADMIN);
     return { team, user: updated };
   }
 
-  /** Returns the user's team, creating one if they are not in a team yet. */
-  async ensureTeam(user: User): Promise<{ team: Team; user: User }> {
+  /**
+   * Returns the user's team, creating one if they are not in a team yet.
+   * `team` is null for platform owners, who have no workspace.
+   */
+  async ensureTeam(user: User): Promise<{ team: Team | null; user: User }> {
+    if (user.role === Role.SUPER_ADMIN) {
+      return { team: null, user };
+    }
     if (user.teamId) {
       const team = await this.teamsRepository.findOne({
         where: { id: user.teamId },
@@ -214,8 +224,9 @@ export class TeamsService {
     return invitation;
   }
 
+  /** Team admin actions. Platform owners are refused: they have no workspace to manage. */
   assertTeamAdmin(user: User): void {
-    if (!user.teamId || (user.role !== Role.ADMIN && user.role !== Role.SUPER_ADMIN)) {
+    if (!user.teamId || user.role !== Role.ADMIN) {
       throw new ForbiddenException('Only team admins can do this');
     }
   }

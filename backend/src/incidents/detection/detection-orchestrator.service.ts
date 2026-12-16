@@ -5,6 +5,7 @@ import { ErrorGroupSummary } from '../entities/incident.entity';
 import { NoiseFilter } from '../fingerprint/noise-filter';
 import { LokiClientService, LokiLogEntry } from '../telemetry/loki-client.service';
 import { PrometheusClientService } from '../telemetry/prometheus-client.service';
+import { TelemetryNotConfiguredError, resolveTelemetryScope } from '../telemetry/telemetry-scope';
 import { MatrixSeries, sumIntoBuckets } from '../telemetry/series';
 import { CountPair, computeCauseHints } from './cause-hints';
 import { assessNewFingerprints, decide } from './decision-engine';
@@ -96,6 +97,10 @@ export class DetectionOrchestratorService {
   ) { }
 
   async run(req: DetectionRequest): Promise<DetectionOutcome> {
+    // Refuse before the first query. A project without a scope is never
+    // queried, so no fallback label or unfiltered query can run.
+    const scope = resolveTelemetryScope(req.project);
+    if (!scope.ok) throw new TelemetryNotConfiguredError(scope);
     const { config: cfg, warnings } = this.configs.forProject(req.project);
     const noise = new NoiseFilter(cfg.noise);
     const queries: QueryRecord[] = [];

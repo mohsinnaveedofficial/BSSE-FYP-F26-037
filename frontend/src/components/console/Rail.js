@@ -5,18 +5,24 @@ import { usePathname } from "next/navigation";
 import Popover from "./popover";
 import RoleChip from "./RoleChip";
 import { navGroups, isActive, initialsOf } from "./nav";
-import { ROLE_LABELS } from "@/lib/api/hooks";
-import { useNotificationUnreadCount } from "./notificationReadState";
+import { ROLE_LABELS, useApprovals } from "@/lib/api/hooks";
 
 const badgeTone = {
   warn: "bg-[#c1441d]/15 text-[#e08a6c]",
   good: "bg-[#63b39c]/12 text-[#8fc9b6]",
 };
 
+/** Only the approvals queue has a live count. Other entries have no badge. */
+function railBadge(item, pendingApprovals) {
+  if (item.href !== "/inbox") return null;
+  return pendingApprovals > 0 ? String(pendingApprovals) : null;
+}
+
 export default function Rail({ me, collapsed = false, onNavigate, onOpenPalette }) {
   const pathname = usePathname();
-  const unreadCount = useNotificationUnreadCount();
-  const teamName = me?.team?.name || "Workspace";
+  const approvals = useApprovals({ status: "PENDING", page: 1, perPage: 1 }, { enabled: Boolean(me) });
+  const pendingApprovals = approvals.data?.total ?? 0;
+  const teamName = me?.role === "super_admin" ? "Whole platform" : me?.team?.name || "Workspace";
   const userName = me?.name || me?.email || "";
 
   return (
@@ -111,9 +117,9 @@ export default function Rail({ me, collapsed = false, onNavigate, onOpenPalette 
                 >
                   <span className="rail-ic"><i className={it.icon} /></span>
                   {!collapsed && <span className="flex-1 truncate">{it.label}</span>}
-                  {!collapsed && (it.href === "/notifications" ? unreadCount > 0 : it.badge) && (
-                    <span className={`mono rounded-[3px] px-1 py-px text-[9px] leading-[14px] ${badgeTone[it.tone]}`}>
-                      {it.href === "/notifications" ? unreadCount : it.badge}
+                  {!collapsed && railBadge(it, pendingApprovals) && (
+                    <span className={`mono rounded-[3px] px-1 py-px text-[9px] leading-[14px] ${badgeTone.warn}`}>
+                      {railBadge(it, pendingApprovals)}
                     </span>
                   )}
                 </Link>
@@ -121,6 +127,25 @@ export default function Rail({ me, collapsed = false, onNavigate, onOpenPalette 
             </div>
           </div>
         ))}
+        {me?.role === "super_admin" && (
+          <div className="mb-5">
+            {!collapsed ? (
+              <p className="rail-group-label mb-1.5 flex items-center gap-1.5 px-2.5">Platform</p>
+            ) : (
+              <div className="mx-2.5 mb-2 h-px bg-[#1b2521]" />
+            )}
+            <Link
+              href="/admin"
+              title="Platform admin"
+              data-active={isActive(pathname, "/admin")}
+              onClick={onNavigate}
+              className={`rail-link cursor-pointer ${collapsed ? "justify-center" : ""}`}
+            >
+              <span className="rail-ic"><i className="ri-shield-star-line" /></span>
+              {!collapsed && <span className="flex-1 truncate">Platform admin</span>}
+            </Link>
+          </div>
+        )}
       </nav>
 
       <div className="border-t border-[#1b2521] px-3 py-3">

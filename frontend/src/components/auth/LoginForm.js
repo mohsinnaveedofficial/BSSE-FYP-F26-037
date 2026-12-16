@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { homeForRole, safeNextPath } from "@/lib/routing";
 import Field from "./Field";
 import {
   getGithubAuthUrl,
@@ -23,19 +24,15 @@ const primaryBtn =
 const secondaryBtn =
   "auth-btn flex h-11 w-full cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border border-[var(--line-strong)] bg-transparent px-4 text-[13.5px] font-medium text-[#0c1210] hover:border-[#0c1210]/40 hover:bg-[#fbf9f4] disabled:cursor-not-allowed disabled:opacity-60";
 
-/** Only follow same-app relative paths after sign-in. */
-function safeNext(value) {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-    return "/dashboard";
-  }
-  return value;
-}
 
 // Steps: "email" → choose method → "password" | "otp"
 export default function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = safeNext(searchParams.get("next"));
+  // A requested path (for example a console page opened while signed out) wins.
+  // Otherwise the account lands in its own home: /admin for a super admin.
+  const requestedNext = safeNextPath(searchParams.get("next"));
+  const landAfterSignIn = (user) => router.push(requestedNext ?? homeForRole(user?.role));
   const [step, setStep] = useState("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -82,8 +79,8 @@ export default function LoginForm() {
       return;
     }
     try {
-      await loginMutation.mutateAsync(parsed.data);
-      router.push(next);
+      const user = await loginMutation.mutateAsync(parsed.data);
+      landAfterSignIn(user);
     } catch (err) {
       setError(normalizeApiError(err).message);
     }
@@ -98,8 +95,8 @@ export default function LoginForm() {
       return;
     }
     try {
-      await otpLoginMutation.mutateAsync(parsed.data);
-      router.push(next);
+      const user = await otpLoginMutation.mutateAsync(parsed.data);
+      landAfterSignIn(user);
     } catch (err) {
       setError(normalizeApiError(err).message);
     }

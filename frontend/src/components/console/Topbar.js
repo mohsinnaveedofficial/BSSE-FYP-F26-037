@@ -5,21 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import Popover from "./popover";
 import Seg from "./Seg";
 import RoleChip from "./RoleChip";
-import { initialsOf, slugOf, titleFor } from "./nav";
-import { useNotificationUnreadCount } from "./notificationReadState";
+import { initialsOf, isPreviewRoute, slugOf, titleFor } from "./nav";
+import { PreviewBadge } from "./QueryStates";
 import { useLogoutMutation } from "@/lib/api/hooks";
 
-const notifications = [
-  ["ri-alert-line", "bg-[#f6e3da] text-[#c1441d]", "SLO burn alert — checkout-api", "INC-2481 · 09:42"],
-  ["ri-git-pull-request-line", "bg-[#dfeae4] text-[#0f5f4f]", "PR #418 awaiting review", "INC-2481 · 10:17"],
-  ["ri-git-pull-request-line", "bg-[#dfeae4] text-[#0f5f4f]", "PR #416 changes requested", "INC-2477"],
-  ["ri-alert-line", "bg-[#f6e3da] text-[#c1441d]", "INC-2477 still open", "payments-worker · 3h 18m"],
-];
 
 export default function Topbar({ me, collapsed, onToggleCollapse, onOpenMobile, onOpenPalette }) {
   const pathname = usePathname();
   const router = useRouter();
-  const unreadCount = useNotificationUnreadCount();
   const logoutMutation = useLogoutMutation();
 
   const displayName = me?.name || me?.email || "";
@@ -45,7 +38,7 @@ export default function Topbar({ me, collapsed, onToggleCollapse, onOpenMobile, 
           <i className={`${collapsed ? "ri-expand-right-line" : "ri-contract-left-line"} text-[15px]`} />
         </button>
         <nav aria-label="Breadcrumb" className="mono flex min-w-0 items-center gap-1.5 text-[10.5px] uppercase tracking-[0.13em]">
-          <span className="hidden text-[#a0a6a0] sm:inline">{slugOf(me?.team?.name)}</span>
+          <span className="hidden text-[#a0a6a0] sm:inline">{me?.role === "super_admin" ? "whole platform" : slugOf(me?.team?.name)}</span>
           <i className="ri-arrow-right-s-line hidden text-[11px] text-[#c4c8c2] sm:inline" aria-hidden="true" />
           <span className="truncate text-[#0c1210]">{titleFor(pathname)}</span>
         </nav>
@@ -66,9 +59,7 @@ export default function Topbar({ me, collapsed, onToggleCollapse, onOpenMobile, 
 
         <span className="hidden md:inline-flex"><RoleChip role={me?.role} /></span>
 
-        <span className="mono hidden rounded-[3px] border border-[var(--line-strong)] bg-[#f4f2ec] px-1.5 py-[3px] text-[9px] uppercase tracking-[0.12em] text-[#8a918b] xl:inline">
-          demo data
-        </span>
+        {isPreviewRoute(pathname) && <PreviewBadge />}
         <span className="mx-0.5 hidden h-4 w-px bg-[var(--line)] sm:block" aria-hidden="true" />
 
         <Popover
@@ -82,11 +73,6 @@ export default function Topbar({ me, collapsed, onToggleCollapse, onOpenMobile, 
               className="relative flex h-8 w-8 cursor-pointer items-center justify-center rounded-[5px] text-[#4c544f] transition-colors hover:bg-[#0c1210]/[0.05] hover:text-[#0c1210]"
             >
               <i className="ri-notification-3-line text-[16px]" />
-              {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-[13px] min-w-[13px] items-center justify-center rounded-full bg-[#c1441d] px-[3px] text-[8.5px] font-medium leading-none text-white">
-                  {unreadCount}
-                </span>
-              )}
             </button>
           )}
         >
@@ -94,26 +80,10 @@ export default function Topbar({ me, collapsed, onToggleCollapse, onOpenMobile, 
             <div>
               <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-2.5">
                 <span className="mono-label text-[#8a918b]">notifications</span>
-                <span className="mono text-[10px] text-[#c1441d]">
-                  {unreadCount === 0 ? "all caught up" : `${unreadCount} unread`}
-                </span>
               </div>
-              {notifications.map(([icon, tone, title, meta]) => (
-                <Link
-                  key={title}
-                  href="/notifications"
-                  onClick={close}
-                  className="flex cursor-pointer items-start gap-2.5 border-b border-[var(--line)] px-4 py-2.5 transition-colors hover:bg-white"
-                >
-                  <span className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-[3px] ${tone}`}>
-                    <i className={`${icon} text-[11px]`} />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-[12.5px] font-medium text-[#0c1210]">{title}</span>
-                    <span className="mono mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.08em] text-[#8a918b]">{meta}</span>
-                  </span>
-                </Link>
-              ))}
+              <p className="px-4 py-4 text-[11.5px] leading-[1.6] text-[#7b837d]">
+                Alerts are recorded per repository. Open the notifications page to see recent deliveries.
+              </p>
               <Link href="/notifications" onClick={close} className="mono block cursor-pointer px-4 py-2.5 text-center text-[9.5px] uppercase tracking-[0.1em] text-[#0f5f4f] hover:underline">
                 view all
               </Link>

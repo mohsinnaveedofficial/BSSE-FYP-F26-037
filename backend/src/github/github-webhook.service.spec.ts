@@ -26,6 +26,7 @@ describe('GithubWebhookService', () => {
     save: jest.Mock;
     findOne: jest.Mock;
     findAndCount: jest.Mock;
+    createQueryBuilder: jest.Mock;
   };
   let signatureService: { isValid: jest.Mock };
   let webhookQueue: { add: jest.Mock };
@@ -41,6 +42,7 @@ describe('GithubWebhookService', () => {
       save: jest.fn((entity) => Promise.resolve({ ...entity })),
       findOne: jest.fn().mockResolvedValue(null),
       findAndCount: jest.fn().mockResolvedValue([[], 0]),
+      createQueryBuilder: jest.fn(),
     };
 
     signatureService = { isValid: jest.fn().mockReturnValue(true) };
@@ -193,6 +195,7 @@ describe('GithubWebhookService', () => {
       ['deployment'],
       ['deployment_status'],
       ['installation'],
+      ['workflow_run'],
     ])('enqueues processable event: %s', async (event) => {
       await service.accept(RAW_BODY, {
         signature: 'sha256=ok',
@@ -229,9 +232,17 @@ describe('GithubWebhookService', () => {
         status: WebhookDeliveryStatus.FAILED,
         attempts: 3,
       };
-      deliveriesRepo.findAndCount.mockResolvedValue([[fakeDelivery], 1]);
+      const query = {
+        select: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[fakeDelivery], 1]),
+      };
+      deliveriesRepo.createQueryBuilder.mockReturnValue(query);
 
-      const result = await service.listFailed(1, 30);
+      const result = await service.listDeliveries(1, 30, WebhookDeliveryStatus.FAILED, null);
 
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);

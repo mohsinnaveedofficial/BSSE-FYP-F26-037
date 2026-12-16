@@ -9,6 +9,7 @@ import {
   TelemetryUnavailableError,
 } from './detection-orchestrator.service';
 import { DetectorConfigService } from './detector-config.service';
+import { TelemetryNotConfiguredError } from '../telemetry/telemetry-scope';
 import { DEFAULT_QUERIES } from './detector-config';
 import {
   buildSelector,
@@ -63,6 +64,60 @@ const errorLine = (message: string, fn = 'OrdersController.findOne', line = 32) 
     },
   });
 
+describe('telemetry scope gate', () => {
+  const allLokiQueries = (loki: Record<string, jest.Mock>) =>
+    ['queryRange', 'queryMetricRange', 'queryInstant', 'queryScalar'].flatMap((name) =>
+      (loki[name]?.mock.calls ?? []).map((call) => String(call[0])),
+    );
+  const allPromQueries = (prom: Record<string, jest.Mock>) =>
+    ['queryRange', 'queryScalar', 'queryVector'].flatMap((name) =>
+      (prom[name]?.mock.calls ?? []).map((call) => String(call[0])),
+    );
+
+  it.each([
+    ['neither field', { lokiLabels: null, prometheusJob: null }],
+    ['no Prometheus job', { lokiLabels: { app: 'nest-demo' }, prometheusJob: null }],
+    ['no Loki labels', { lokiLabels: null, prometheusJob: 'nest-demo' }],
+    ['empty Loki labels', { lokiLabels: {}, prometheusJob: 'nest-demo' }],
+  ])('refuses a project with %s before any query runs', async (_name, scope) => {
+    const { orchestrator, loki, prom } = build();
+    await expect(
+      orchestrator.run(request({ project: { id: 'proj-1', ...scope } })),
+    ).rejects.toThrow(TelemetryNotConfiguredError);
+    expect(allLokiQueries(loki as never)).toEqual([]);
+    expect(allPromQueries(prom as never)).toEqual([]);
+  });
+
+  it('refuses a stored job or label value that is unsafe in a query', async () => {
+    const { orchestrator, loki, prom } = build();
+    await expect(
+      orchestrator.run(
+        request({
+          project: { id: 'proj-1', lokiLabels: { app: 'nest-demo' }, prometheusJob: 'x"} or vector(1) #' },
+        }),
+      ),
+    ).rejects.toThrow('Telemetry configuration is not valid');
+    expect(allLokiQueries(loki as never)).toEqual([]);
+    expect(allPromQueries(prom as never)).toEqual([]);
+  });
+
+  it('scopes every query of a configured project to its own job and labels', async () => {
+    const { orchestrator, loki, prom } = build();
+    await orchestrator.run(request());
+
+    const lokiQueries = allLokiQueries(loki as never);
+    const promQueries = allPromQueries(prom as never);
+    expect(lokiQueries.length).toBeGreaterThan(0);
+    expect(promQueries.length).toBeGreaterThan(0);
+    for (const query of lokiQueries) {
+      expect(query).toContain('{app="nest-demo", env="prod"}');
+    }
+    for (const query of promQueries) {
+      expect(query).toContain('job="nest-demo"');
+    }
+  });
+});
+
 describe('query templates', () => {
   it('renders the default query set for a project', () => {
     expect(
@@ -76,10 +131,13 @@ describe('query templates', () => {
 
   it('escapes label values and drops invalid label names', () => {
     expect(escapeLabelValue('a"b\\c')).toBe('a\\"b\\\\c');
-    expect(buildSelector({ app: 'x"} or {y="1', 'bad-name': 'z' })).toBe(
-      '{app="x\\"} or {y=\\"1"}',
+    expect(buildSelector({ app: 'x"} or {y="1' })).toBe('{app="x\\"} or {y=\\"1"}');
+    expect(() => buildSelector(null)).toThrow('Loki labels are not configured');
+  });
+  it('refuses to build a selector that would drop an unsafe label', () => {
+    expect(() => buildSelector({ app: 'x', 'bad-name': 'z' })).toThrow(
+      'Loki labels are not configured',
     );
-    expect(buildSelector(null)).toBe('{app="nest-demo"}');
   });
 
   it('rejects unknown placeholders', () => {

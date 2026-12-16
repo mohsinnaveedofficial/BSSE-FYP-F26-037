@@ -8,6 +8,7 @@ import { GithubWebhookProcessor } from './github-webhook.processor';
 import { CommitIngestionService } from './commit-ingestion.service';
 import { ReleaseIngestionService } from './release-ingestion.service';
 import { InstallationIngestionService } from './installation-ingestion.service';
+import { OnboardingValidationService } from '../onboarding/onboarding-validation.service';
 
 function makeJob(deliveryId: string) {
   return { data: { deliveryId } } as Parameters<GithubWebhookProcessor['process']>[0];
@@ -41,8 +42,12 @@ describe('GithubWebhookProcessor', () => {
     ingestDeploymentStatus: jest.Mock;
   };
   let installationIngestion: { ingest: jest.Mock };
+  let onboardingValidation: { handleWorkflowRun: jest.Mock };
 
   beforeEach(async () => {
+    onboardingValidation = {
+      handleWorkflowRun: jest.fn().mockResolvedValue(undefined),
+    };
     deliveriesRepo = {
       findOne: jest.fn(),
       save: jest.fn((entity) => Promise.resolve(entity)),
@@ -61,6 +66,7 @@ describe('GithubWebhookProcessor', () => {
         { provide: CommitIngestionService, useValue: commitIngestion },
         { provide: ReleaseIngestionService, useValue: releaseIngestion },
         { provide: InstallationIngestionService, useValue: installationIngestion },
+        { provide: OnboardingValidationService, useValue: onboardingValidation },
         // The @Processor decorator injects the queue name as a provider internally;
         // we don't need a real queue in unit tests.
         { provide: `BullQueue_${GITHUB_WEBHOOK_QUEUE}`, useValue: {} },
@@ -185,6 +191,26 @@ describe('GithubWebhookProcessor', () => {
   });
 
   // ─── unknown event ────────────────────────────────────────────────────────
+
+  it('dispatches workflow_run events to OnboardingValidationService', async () => {
+    const delivery = makeDelivery({
+      event: 'workflow_run',
+      payload: {
+        action: 'completed',
+        repository: { id: '99' },
+        installation: { id: '7' },
+        workflow_run: { id: 1, name: 'OpsIntel CI', head_branch: 'x', conclusion: 'success' },
+      },
+    });
+    deliveriesRepo.findOne.mockResolvedValue(delivery);
+    await processor.process(makeJob(delivery.deliveryId));
+    expect(onboardingValidation.handleWorkflowRun).toHaveBeenCalledWith(
+      delivery.payload,
+      '7',
+    );
+    const lastSave = deliveriesRepo.save.mock.calls.at(-1)![0] as WebhookDelivery;
+    expect(lastSave.status).toBe(WebhookDeliveryStatus.PROCESSED);
+  });
 
   it('marks unknown events as IGNORED without calling any ingestion service', async () => {
     const delivery = makeDelivery({ event: 'star', status: WebhookDeliveryStatus.RECEIVED });

@@ -43,6 +43,18 @@ describe('planIncidentAction', () => {
     expect(plan).toEqual({ kind: 'REOPEN', incidentId: 'old' });
   });
 
+  it('target-down case while an incident is open: the crash rule updates that incident, not a second one', () => {
+    // The target stops answering while an error-rate incident is still open.
+    const plan = planIncidentAction({
+      open: open(['errorLogs']),
+      lastResolved: null,
+      firingSignals: firingSignalNames([{ signal: 'crashes', status: 'FIRING' }]),
+      now: NOW,
+      cooldownMs: COOLDOWN,
+    });
+    expect(plan).toEqual({ kind: 'UPDATE', incidentId: 'open' });
+  });
+
   it('creates a new incident when the resolved one was outside the cooldown', () => {
     expect(
       planIncidentAction({ open: null, lastResolved: resolved(45, ['crashes']), firingSignals: ['crashes'], now: NOW, cooldownMs: COOLDOWN }),

@@ -10,6 +10,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Project } from '../../projects/entities/project.entity';
+import { ReleaseKind } from '../enums/release-kind.enum';
 
 @Entity()
 @Unique('UQ_release_project_deployment', ['projectId', 'githubDeploymentId'])
@@ -58,6 +59,14 @@ export class Release {
 
   @Column({ type: 'varchar', nullable: true })
   description: string | null;
+
+  /** ROLLBACK when the release was created by an approved remediation. */
+  @Column({ type: 'varchar', default: ReleaseKind.DEPLOY })
+  kind: ReleaseKind;
+
+  /** The remediation that produced a ROLLBACK release. */
+  @Column({ type: 'uuid', nullable: true, default: null })
+  remediationId: string | null;
 
   @CreateDateColumn()
   createdAt: Date;

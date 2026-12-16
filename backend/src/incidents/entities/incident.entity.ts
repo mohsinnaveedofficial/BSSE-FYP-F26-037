@@ -16,6 +16,7 @@ import type {
   DetectionRecord,
   ReleaseCorrelation,
 } from '../detection/detection.types';
+import type { IncidentExplanation } from '../explanation/explanation.types';
 import { IncidentSeverity } from '../enums/incident-severity.enum';
 import { IncidentState } from '../enums/incident-state.enum';
 import { IncidentTimelineEvent } from './incident-timeline-event.entity';
@@ -93,6 +94,11 @@ export interface IncidentEvidence {
 @Entity()
 @Index('IDX_incident_projectId', ['projectId'])
 @Index('IDX_incident_releaseId', ['releaseId'])
+// At most one open incident per project. Concurrent checks cannot both create one.
+@Index('UQ_incident_one_open_per_project', ['projectId'], {
+  unique: true,
+  where: `"state" NOT IN ('RESOLVED', 'DISMISSED')`,
+})
 export class Incident {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -137,6 +143,13 @@ export class Incident {
 
   @Column({ type: 'jsonb' })
   evidence: IncidentEvidence;
+
+  /**
+   * Plain-language probable cause, written after the incident reaches SUSPECT_FOUND.
+   * Null until then. Never read by detection or by recommendations.
+   */
+  @Column({ type: 'jsonb', nullable: true, default: null })
+  explanation?: IncidentExplanation | null;
 
   @Column({ type: 'timestamp' })
   detectedAt: Date;

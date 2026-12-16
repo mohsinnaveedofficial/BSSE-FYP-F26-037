@@ -15,6 +15,8 @@ import { Incident } from '../incidents/entities/incident.entity';
 import { IncidentSeverity } from '../incidents/enums/incident-severity.enum';
 import { IncidentState } from '../incidents/enums/incident-state.enum';
 import { ProjectsService } from '../projects/projects.service';
+import { Remediation } from '../remediations/entities/remediation.entity';
+import { RemediationStatus, RemediationType } from '../remediations/enums/remediation.enums';
 import { User } from '../users/entities/user.entity';
 import {
   NotificationChannel,
@@ -37,12 +39,19 @@ import {
   maskRecipient,
 } from './formatters/notification-formatter';
 import {
+  buildApprovalNeededMessage,
+  buildRemediationResultMessage,
+  RemediationMessageSource,
+} from './formatters/remediation-formatter';
+import {
   DEFAULT_COOLDOWN_MINUTES,
   NOTIFICATIONS_QUEUE,
   NOTIFICATION_CHANNELS,
   NOTIFICATION_JOB_DELIVER,
   TELEGRAM_LINK_CODE_TTL_MS,
 } from './notifications.constants';
+
+// Keep in sync with notifications.constants.ts (the job names are the public contract).
 
 export interface DeliverNotificationJobData {
   deliveryId: string;
@@ -84,6 +93,8 @@ export class NotificationsService {
     private readonly incidentsRepository: Repository<Incident>,
     @InjectRepository(IncidentTimelineEvent)
     private readonly timelineRepository: Repository<IncidentTimelineEvent>,
+    @InjectRepository(Remediation)
+    private readonly remediationsRepository: Repository<Remediation>,
     @InjectQueue(NOTIFICATIONS_QUEUE)
     private readonly notificationsQueue: Queue,
     @Inject(NOTIFICATION_CHANNELS)
@@ -471,6 +482,114 @@ export class NotificationsService {
     }
   }
 
+  /**
+   * Tells project admins that a remediation is waiting for approval. Delivery is
+   * idempotent per remediation, channel and recipient.
+   */
+  async handleApprovalNeeded(remediationId: string): Promise<void> {
+    const loaded = await this.loadRemediationSource(remediationId);
+    if (!loaded) {
+      this.logger.warn(`Remediation ${remediationId} not found for approval alert`);
+      return;
+    }
+    const { source, ownerEmail } = loaded;
+    const settings = await this.getOrCreateSettings(source.projectId);
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+    const payload = buildApprovalNeededMessage(source, frontendUrl);
+    const targets = this.resolveTargets(settings, ownerEmail);
+    for (const target of targets) {
+      await this.createAndEnqueueDelivery({
+        projectId: source.projectId,
+        incidentId: null,
+        remediationId: source.id,
+        fingerprint: null,
+        channel: target.channel,
+        rawRecipient: target.rawRecipient,
+        type: NotificationType.APPROVAL_NEEDED,
+        payload,
+      });
+    }
+  }
+
+  /** Reports a remediation that succeeded, failed or was refused. Idempotent like approval alerts. */
+  async handleRemediationResult(remediationId: string): Promise<void> {
+    const loaded = await this.loadRemediationSource(remediationId);
+    if (!loaded) {
+      this.logger.warn(`Remediation ${remediationId} not found for result alert`);
+      return;
+    }
+    const { source, ownerEmail } = loaded;
+    const reportable =
+      source.status === RemediationStatus.SUCCEEDED ||
+      source.status === RemediationStatus.FAILED ||
+      source.status === RemediationStatus.REFUSED;
+    if (!reportable) {
+      this.logger.log(`Skipping result alert for remediation ${remediationId}: status ${source.status}`);
+      return;
+    }
+    const settings = await this.getOrCreateSettings(source.projectId);
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+    const payload = buildRemediationResultMessage(source, frontendUrl);
+    const targets = this.resolveTargets(settings, ownerEmail);
+    for (const target of targets) {
+      await this.createAndEnqueueDelivery({
+        projectId: source.projectId,
+        incidentId: null,
+        remediationId: source.id,
+        fingerprint: null,
+        channel: target.channel,
+        rawRecipient: target.rawRecipient,
+        type: NotificationType.REMEDIATION_RESULT,
+        payload,
+      });
+    }
+  }
+
+  private async loadRemediationSource(remediationId: string): Promise<{
+    source: RemediationMessageSource & { projectId: string };
+    ownerEmail: string | null;
+  } | null> {
+    const remediation = await this.remediationsRepository.findOne({
+      where: { id: remediationId },
+      relations: {
+        incident: true,
+        project: { owner: true },
+        targetRelease: true,
+        rollbackToRelease: true,
+      },
+    });
+    if (!remediation || !remediation.incident || !remediation.project) {
+      return null;
+    }
+    return {
+      source: {
+        id: remediation.id,
+        projectId: remediation.projectId,
+        type: remediation.type,
+        status: remediation.status,
+        decidedBy: remediation.decidedBy,
+        failureReason: remediation.failureReason,
+        safetyBlocks: remediation.safetyBlocks ?? [],
+        confidence: remediation.confidence,
+        verification: remediation.verification ?? null,
+        incident: { id: remediation.incident.id, title: remediation.incident.title },
+        project: {
+          name: remediation.project.name,
+          githubRepoFullName: remediation.project.githubRepoFullName,
+        },
+        targetRelease: remediation.targetRelease
+          ? { sha: remediation.targetRelease.sha, environment: remediation.targetRelease.environment }
+          : null,
+        rollbackToRelease: remediation.rollbackToRelease
+          ? { sha: remediation.rollbackToRelease.sha }
+          : null,
+      },
+      ownerEmail: remediation.project.owner?.email ?? null,
+    };
+  }
+
   private async markIncidentNotified(incidentId: string): Promise<void> {
     const incident = await this.incidentsRepository.findOne({
       where: { id: incidentId },
@@ -533,6 +652,7 @@ export class NotificationsService {
   private async createAndEnqueueDelivery(params: {
     projectId: string;
     incidentId: string | null;
+    remediationId?: string | null;
     fingerprint: string | null;
     channel: NotificationChannelType;
     rawRecipient: string;
@@ -541,7 +661,20 @@ export class NotificationsService {
   }): Promise<NotificationDelivery | null> {
     const maskedRecipient = maskRecipient(params.channel, params.rawRecipient);
 
-    if (params.incidentId !== null) {
+    if (params.remediationId) {
+      // Remediation events are idempotent per remediation, type, channel and recipient.
+      const existing = await this.deliveriesRepository.findOne({
+        where: {
+          remediationId: params.remediationId,
+          type: params.type,
+          channel: params.channel,
+          recipient: maskedRecipient,
+        },
+      });
+      if (existing) {
+        return null;
+      }
+    } else if (params.incidentId !== null) {
       const existing = await this.deliveriesRepository.findOne({
         where: {
           incidentId: params.incidentId,
@@ -558,6 +691,7 @@ export class NotificationsService {
     let delivery = this.deliveriesRepository.create({
       projectId: params.projectId,
       incidentId: params.incidentId,
+      remediationId: params.remediationId ?? null,
       fingerprint: params.fingerprint,
       channel: params.channel,
       recipient: maskedRecipient,

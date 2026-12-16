@@ -1,3 +1,4 @@
+import { OnboardingState } from '../projects/enums/onboarding-state.enum';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -47,6 +48,16 @@ const project: Project = {
   stack: ProjectStack.UNKNOWN,
   lokiLabels: null,
   prometheusJob: null,
+  deployTargetType: null,
+  rollbackWorkflowFile: null,
+  healthUrl: null,
+  stackDetection: null,
+  onboardingState: OnboardingState.NOT_STARTED,
+  onboardingBranch: null,
+  onboardingPrNumber: null,
+  onboardingPrUrl: null,
+  onboardingStartedAt: null,
+  onboardingFailureReason: null,
   ownerId: owner.id,
   owner,
   createdAt: new Date(),

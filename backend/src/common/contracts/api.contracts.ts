@@ -3,6 +3,7 @@ import type {
   IncidentEvidence,
   RankedSuspect,
 } from '../../incidents/entities/incident.entity';
+import type { IncidentExplanation } from '../../incidents/explanation/explanation.types';
 import type { IncidentSeverity } from '../../incidents/enums/incident-severity.enum';
 import type { IncidentState } from '../../incidents/enums/incident-state.enum';
 import type {
@@ -113,6 +114,8 @@ export interface IncidentDto {
   errorGroups: ErrorGroupSummary[];
   suspects: RankedSuspect[];
   evidence: IncidentEvidence;
+  /** Probable cause in plain language. Null until the incident has a suspect. See docs/LLM.md. */
+  explanation: IncidentExplanation | null;
   detectedAt: string;
   resolvedAt: string | null;
   createdAt: string;

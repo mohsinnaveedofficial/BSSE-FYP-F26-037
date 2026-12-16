@@ -33,7 +33,8 @@ describe('UsersController', () => {
   });
 
   it('should find one user by id', async () => {
-    const result = await controller.findOne('uuid-1');
+    const platformOwner = { id: 'owner-1', role: Role.SUPER_ADMIN, teamId: null } as never;
+    const result = await controller.findOne(platformOwner, 'uuid-1');
     expect(result).toEqual(expect.objectContaining({ id: 'uuid-1' }));
     expect(service.findOneOrFail).toHaveBeenCalledWith('uuid-1');
   });

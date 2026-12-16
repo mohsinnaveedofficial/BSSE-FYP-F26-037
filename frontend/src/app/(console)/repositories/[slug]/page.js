@@ -1,20 +1,14 @@
 import { Suspense } from "react";
-import { notFound } from "next/navigation";
 import RepositoryDetailView from "@/components/console/RepositoryDetailView";
-import {
-  getRepositoryDetail,
-  repositorySlugs,
-} from "@/components/console/repoDetailData";
 
-export function generateStaticParams() {
-  return repositorySlugs.map((slug) => ({ slug }));
-}
+export const metadata = {
+  title: "Repository · OpsIntel console · OpsIntel",
+};
 
+// The segment is the connected project's UUID (see RepositoryTable links).
 async function RepositoryDetailContent({ params }) {
   const { slug } = await params;
-  const repo = getRepositoryDetail(slug);
-  if (!repo) notFound();
-  return <RepositoryDetailView repo={repo} />;
+  return <RepositoryDetailView projectId={slug} />;
 }
 
 export default function RepositoryDetailPage({ params }) {
