@@ -1,7 +1,19 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { UpdateTeamDto } from '../teams/dto/team.dto';
+import { User } from '../users/entities/user.entity';
 import { Role } from '../users/enums/role.enum';
 import { AdminService } from './admin.service';
+import { AssignProjectOwnerDto } from './dto/assign-project-owner.dto';
 import { ListAdminPageQueryDto } from './dto/list-admin-page-query.dto';
 
 /**
@@ -11,7 +23,7 @@ import { ListAdminPageQueryDto } from './dto/list-admin-page-query.dto';
 @Controller('admin')
 @Roles(Role.SUPER_ADMIN)
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(private readonly admin: AdminService) { }
 
   @Get('overview')
   overview() {
@@ -21,6 +33,26 @@ export class AdminController {
   @Get('workspaces')
   workspaces(@Query() query: ListAdminPageQueryDto) {
     return this.admin.listWorkspaces(query.page ?? 1, query.perPage ?? 30);
+  }
+
+  @Get('workspaces/:id')
+  workspace(@Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.getWorkspace(id);
+  }
+
+  @Patch('workspaces/:id')
+  renameWorkspace(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateTeamDto) {
+    return this.admin.renameWorkspace(id, dto.name);
+  }
+
+  /** Moves a repository to another account. Audited on the repository. */
+  @Patch('projects/:id/owner')
+  assignOwner(
+    @CurrentUser() actor: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AssignProjectOwnerDto,
+  ) {
+    return this.admin.assignProjectOwner(actor, id, dto.ownerId);
   }
 
   @Get('audit')

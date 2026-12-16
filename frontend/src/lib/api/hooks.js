@@ -558,6 +558,31 @@ export function projectIncidentsQuery(projectId, params = { page: 1, perPage: 30
   };
 }
 
+/** Query options for one project's metrics over a range. Spread into useQuery or useQueries. */
+export function projectMetricsQuery(projectId, range) {
+  return {
+    queryKey: queryKeys.projectMetrics(projectId, range),
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/projects/${projectId}/metrics`, { params: { range } });
+      return data;
+    },
+    enabled: Boolean(projectId),
+    retry: false,
+  };
+}
+
+/**
+ * Metrics for every project, fetched in parallel. `responses` holds the projects
+ * that answered. `isPending` is true until every query has finished.
+ */
+export function useMetricsAcrossProjects(projects, range = "1h") {
+  const results = useQueries({ queries: projects.map((project) => projectMetricsQuery(project.id, range)) });
+  return {
+    responses: results.map((result) => result.data).filter(Boolean),
+    isPending: results.some((result) => result.isPending),
+  };
+}
+
 export function useProjectIncidents(
   projectId,
   params = { page: 1, perPage: 30 },

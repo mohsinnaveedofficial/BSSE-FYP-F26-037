@@ -22,6 +22,7 @@ This document is the authoritative contract for the OpsIntel NestJS backend (`ba
 - **Role-Based Access Control (RBAC):**
   - `Role` enum: `'super_admin' | 'admin' | 'member'` (`Role.SUPER_ADMIN`, `Role.ADMIN`, `Role.TEAM_MEMBER`).
   - Routes decorated with `@Roles(...)` enforce `RolesGuard` and return `403 Forbidden` if the user's role is insufficient.
+  - Project data (projects, incidents, remediations, monitoring, notifications, audit log) is scoped to the caller's workspace. A `super_admin` has no workspace and reads every project on the instance. Team admins and members see their own workspace only.
 
 ### 1.2 Standard Error Envelope
 NestJS standard HTTP exceptions:
@@ -90,6 +91,10 @@ export interface PaginatedResponse<T> {
 | `GET` | `/admin/audit` | JWT + `super_admin` | `?page=1&perPage=30` | `PaginatedResponse` of audit entries across all projects, actor email included | Implemented |
 | `GET` | `/admin/integrations` | JWT + `super_admin` | — | GitHub App installations with status and connected repository count | Implemented |
 | `GET` | `/admin/settings` | JWT + `super_admin` | — | Read-only config. Secrets appear as set or not set. Hosts only for URLs. | Implemented |
+| `GET` | `/admin/workspaces/:id` | JWT + `super_admin` | `id: UUID` | One workspace with owner, members and its repositories | Implemented |
+| `PATCH` | `/admin/workspaces/:id` | JWT + `super_admin` | `{ name }` | Renames the workspace | Implemented |
+| `PATCH` | `/admin/projects/:id/owner` | JWT + `super_admin` | `{ ownerId: UUID }` | Links a repository to another account. Refused for platform owners (400) and for a repository the account already has (409). Audited on the repository as `project.owner_changed`. | Implemented |
+| `POST` | `/webhooks/github/deliveries/:id/retry` | JWT + `super_admin` | `id: UUID` | Re-queues a FAILED delivery (202). Any other status gives 409. | Implemented |
 
 Platform owners (`super_admin`) have no team. `GET /teams/current`, team invitations and `POST /projects` return `403` for them.
 

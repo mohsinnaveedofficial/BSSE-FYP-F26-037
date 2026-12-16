@@ -91,3 +91,21 @@ export function formatTimeOfDay(value) {
   if (Number.isNaN(date.getTime())) return EMPTY_VALUE;
   return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
+
+/**
+ * Share of requests that failed with a 5xx over the range, across several projects'
+ * metrics responses. Each point is weighted by its request rate. Returns null when no
+ * point has requests, so the UI shows "no data" instead of a false 0%.
+ */
+export function fleetServerErrorRate(responses) {
+  let errors = 0;
+  let requests = 0;
+  for (const response of responses) {
+    for (const point of response?.points ?? []) {
+      if (point.requestRate == null || point.serverErrorShare == null) continue;
+      errors += point.requestRate * point.serverErrorShare;
+      requests += point.requestRate;
+    }
+  }
+  return requests > 0 ? errors / requests : null;
+}

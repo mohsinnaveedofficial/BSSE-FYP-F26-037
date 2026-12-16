@@ -4,6 +4,8 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
   Req,
@@ -63,6 +65,14 @@ export class GithubWebhookController {
   }
 
   /** Same as `deliveries?status=FAILED`. Kept for existing callers. */
+  /** Platform owners only: re-queue a failed delivery. */
+  @Roles(Role.SUPER_ADMIN)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @Post('deliveries/:id/retry')
+  retry(@Param('id', ParseUUIDPipe) id: string) {
+    return this.webhookService.retry(id);
+  }
+
   @Roles(Role.SUPER_ADMIN, Role.ADMIN)
   @Get('deliveries/failed')
   async listFailed(@CurrentUser() user: User, @Query() query: ListProjectsQueryDto) {

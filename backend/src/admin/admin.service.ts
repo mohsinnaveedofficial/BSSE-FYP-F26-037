@@ -1,15 +1,25 @@
-import { Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, MoreThanOrEqual, Not, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service';
 import { AuditLog } from '../audit/entities/audit-log.entity';
+import { isUniqueViolation } from '../github/utils/unique-violation';
 import { GithubInstallation } from '../github/entities/github-installation.entity';
 import { Incident } from '../incidents/entities/incident.entity';
 import { IncidentState } from '../incidents/enums/incident-state.enum';
 import { loadLlmConfig } from '../llm/llm.config';
 import { Project } from '../projects/entities/project.entity';
 import { Remediation } from '../remediations/entities/remediation.entity';
-import { RemediationStatus } from '../remediations/enums/remediation.enums';
+import {
+  AuditActorType,
+  RemediationStatus,
+} from '../remediations/enums/remediation.enums';
 import { loadFixPrConfig } from '../remediations/remediation-config';
 import { Team } from '../teams/entities/team.entity';
 import { Role } from '../users/enums/role.enum';
@@ -144,7 +154,130 @@ export class AdminService {
     @InjectRepository(GithubInstallation)
     private readonly installationsRepository: Repository<GithubInstallation>,
     private readonly configService: ConfigService,
-  ) {}
+    private readonly audit: AuditService,
+  ) { }
+
+  /** One workspace with its admin, members and repositories. For managing it from the platform. */
+  async getWorkspace(id: string): Promise<{
+    id: string;
+    name: string;
+    createdAt: Date;
+    onboardingCompletedAt: Date | null;
+    owner: { id: string; name: string; email: string } | null;
+    members: Array<{ id: string; name: string; email: string; role: Role; createdAt: Date }>;
+    projects: Array<{
+      id: string;
+      name: string;
+      githubRepoFullName: string;
+      onboardingState: string;
+      ownerId: string;
+    }>;
+  }> {
+    const team = await this.teamsRepository.findOne({ where: { id } });
+    if (!team) {
+      throw new NotFoundException('Workspace not found');
+    }
+    const [owner, members] = await Promise.all([
+      this.usersRepository.findOne({
+        where: { id: team.ownerId },
+        select: { id: true, name: true, email: true },
+      }),
+      this.usersRepository.find({
+        where: { teamId: id },
+        order: { createdAt: 'ASC' },
+        select: { id: true, name: true, email: true, role: true, createdAt: true },
+      }),
+    ]);
+    const memberIds = members.map((member) => member.id);
+    const projects = memberIds.length
+      ? await this.projectsRepository.find({
+        where: { ownerId: In(memberIds) },
+        order: { createdAt: 'DESC' },
+        select: {
+          id: true,
+          name: true,
+          githubRepoFullName: true,
+          onboardingState: true,
+          ownerId: true,
+        },
+      })
+      : [];
+
+    return {
+      id: team.id,
+      name: team.name,
+      createdAt: team.createdAt,
+      onboardingCompletedAt: team.onboardingCompletedAt,
+      owner: owner ? { id: owner.id, name: owner.name, email: owner.email } : null,
+      members: members.map((member) => ({
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+        createdAt: member.createdAt,
+      })),
+      projects: projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+        githubRepoFullName: project.githubRepoFullName,
+        onboardingState: project.onboardingState,
+        ownerId: project.ownerId,
+      })),
+    };
+  }
+
+  async renameWorkspace(id: string, name: string): Promise<{ id: string; name: string }> {
+    const team = await this.teamsRepository.findOne({ where: { id } });
+    if (!team) {
+      throw new NotFoundException('Workspace not found');
+    }
+    team.name = name.trim();
+    const saved = await this.teamsRepository.save(team);
+    return { id: saved.id, name: saved.name };
+  }
+
+  /**
+   * Moves a repository to another account. The account's team then sees it. A
+   * platform owner cannot own a repository, because platform owners have no workspace.
+   */
+  async assignProjectOwner(actor: User, projectId: string, ownerId: string): Promise<Project> {
+    const project = await this.projectsRepository.findOne({ where: { id: projectId } });
+    if (!project) {
+      throw new NotFoundException('Repository not found');
+    }
+    const target = await this.usersRepository.findOne({ where: { id: ownerId } });
+    if (!target) {
+      throw new NotFoundException('Account not found');
+    }
+    if (target.role === Role.SUPER_ADMIN) {
+      throw new BadRequestException('Platform owners have no workspace, so they cannot own a repository.');
+    }
+    if (target.id === project.ownerId) {
+      return project;
+    }
+
+    const before = { ownerId: project.ownerId };
+    project.ownerId = target.id;
+    let saved: Project;
+    try {
+      saved = await this.projectsRepository.save(project);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('That account already has this repository connected.');
+      }
+      throw error;
+    }
+    await this.audit.record({
+      projectId: saved.id,
+      actor: { type: AuditActorType.USER, id: actor.id },
+      action: 'project.owner_changed',
+      entityType: 'project',
+      entityId: saved.id,
+      before,
+      after: { ownerId: saved.ownerId },
+    });
+    return saved;
+  }
 
   async getOverview(): Promise<AdminOverview> {
     const since = new Date(Date.now() - INCIDENT_WINDOW_DAYS * 86_400_000);
@@ -404,9 +537,9 @@ export class AdminService {
     ];
     const actors = actorIds.length
       ? await this.usersRepository.find({
-          where: { id: In(actorIds) },
-          select: { id: true, email: true },
-        })
+        where: { id: In(actorIds) },
+        select: { id: true, email: true },
+      })
       : [];
     const emailById = new Map(actors.map((actor) => [actor.id, actor.email]));
 

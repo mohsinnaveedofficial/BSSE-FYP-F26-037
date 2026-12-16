@@ -247,11 +247,18 @@ export class ProjectsService {
     return this.userIsProjectMember(project.id, userId);
   }
 
+  /** Platform owners are treated as members of every workspace. */
   private async sharesTeam(ownerId: string, userId: string): Promise<boolean> {
     const [requester, owner] = await Promise.all([
-      this.usersRepository.findOne({ where: { id: userId }, select: { id: true, teamId: true } }),
+      this.usersRepository.findOne({
+        where: { id: userId },
+        select: { id: true, teamId: true, role: true },
+      }),
       this.usersRepository.findOne({ where: { id: ownerId }, select: { id: true, teamId: true } }),
     ]);
+    if (requester?.role === Role.SUPER_ADMIN) {
+      return true;
+    }
     return Boolean(requester?.teamId && owner?.teamId && requester.teamId === owner.teamId);
   }
 
@@ -273,8 +280,11 @@ export class ProjectsService {
       this.projectMembersRepository.find({ where: { userId }, select: { projectId: true } }),
     ]);
 
-    // Platform owners never see a team's projects, even if a stale teamId is left on the account.
-    if (requester?.teamId && requester.role !== Role.SUPER_ADMIN) {
+    // Platform owners see every project on the instance, not one team's.
+    if (requester?.role === Role.SUPER_ADMIN) {
+      return [{}];
+    }
+    if (requester?.teamId) {
       const teammates = await this.usersRepository.find({
         where: { teamId: requester.teamId },
         select: { id: true },

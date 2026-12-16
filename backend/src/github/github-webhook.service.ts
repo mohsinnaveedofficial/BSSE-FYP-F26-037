@@ -1,5 +1,11 @@
 import { InjectQueue } from '@nestjs/bullmq';
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bullmq';
 import { Brackets, Repository } from 'typeorm';
@@ -170,9 +176,26 @@ export class GithubWebhookService {
     }
   }
 
-  private async enqueue(deliveryId: string, attempts: number): Promise<void> {
+  /** Re-queues a failed delivery. Only failed deliveries can be retried. */
+  async retry(id: string): Promise<WebhookDelivery> {
+    const delivery = await this.deliveriesRepository.findOne({ where: { id } });
+    if (!delivery) {
+      throw new NotFoundException('Delivery not found');
+    }
+    if (delivery.status !== WebhookDeliveryStatus.FAILED) {
+      throw new ConflictException('Only failed deliveries can be retried');
+    }
+    delivery.status = WebhookDeliveryStatus.RECEIVED;
+    delivery.errorMessage = null;
+    const saved = await this.deliveriesRepository.save(delivery);
+    // A fresh job id, so a failed job from an earlier attempt cannot block this one.
+    await this.enqueue(saved.deliveryId, saved.attempts, `${saved.deliveryId}:manual:${Date.now()}`);
+    return saved;
+  }
+
+  private async enqueue(deliveryId: string, attempts: number, jobIdOverride?: string): Promise<void> {
     const jobId =
-      attempts > 0 ? `${deliveryId}:retry:${attempts}` : deliveryId;
+      jobIdOverride ?? (attempts > 0 ? `${deliveryId}:retry:${attempts}` : deliveryId);
     try {
       await this.webhookQueue.add(
         'process',

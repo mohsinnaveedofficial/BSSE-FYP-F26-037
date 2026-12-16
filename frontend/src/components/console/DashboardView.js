@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   useIncidentsAcrossProjects,
   useProjects,
+  useMetricsAcrossProjects,
   useReleasesAcrossProjects,
 } from "@/lib/api/hooks";
 import {
@@ -15,6 +16,7 @@ import {
   shortSha,
 } from "@/lib/format";
 import { EmptyState, ErrorState, LoadingState, NoDataYet } from "./QueryStates";
+import { fleetServerErrorRate } from "@/lib/monitoring";
 
 const CLOSED_STATES = new Set(["RESOLVED", "DISMISSED"]);
 const FAILED_DEPLOY_STATUSES = new Set(["failure", "error"]);
@@ -87,6 +89,8 @@ export default function DashboardView() {
   const projects = projectsQuery.data?.items ?? [];
   const incidentsQuery = useIncidentsAcrossProjects(projects);
   const releasesQuery = useReleasesAcrossProjects(projects);
+  const metricsQuery = useMetricsAcrossProjects(projects, "1h");
+  const errorRate = fleetServerErrorRate(metricsQuery.responses);
 
   const projectsLoading = projectsQuery.isPending;
   const dataLoading = projectsLoading || incidentsQuery.isPending || releasesQuery.isPending;
@@ -182,8 +186,8 @@ export default function DashboardView() {
               />
               <StatCell
                 label="error rate"
-                value={<NoDataYet />}
-                note="no metrics source connected"
+                value={metricsQuery.isPending ? pendingValue : percent(errorRate)}
+                note={metricsQuery.isPending ? "" : `last hour · ${metricsQuery.responses.length} of ${projects.length} projects`}
               />
             </div>
 
