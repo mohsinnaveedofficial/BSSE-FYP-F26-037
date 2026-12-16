@@ -42,7 +42,7 @@ const positioning = [
 ];
 
 const safety = [
-  ["ri-key-2-line", "Scoped access", "Connect repositories and clusters with read-first credentials. Write scope is granted per service, per environment, and revoked independently."],
+  ["ri-key-2-line", "Scoped access", "Connect repositories and cluster with read-first credentials. Write scope is granted per service, per environment, and revoked independently."],
   ["ri-user-follow-line", "Approval gates", "Every write waits for a named reviewer from the owning team. Approvals carry a reason, an expiry, and a link back to the incident."],
   ["ri-arrow-go-back-line", "Reversible by design", "Each proposal declares its rollback target before it is offered. If a change fails validation, the previous revision is restored."],
   ["ri-file-list-3-line", "Complete audit trail", "Prompts, evidence, diffs, approvals, and outcomes are recorded together, so a review after the fact reads like a transcript."],
@@ -196,9 +196,8 @@ export default function Home() {
               {positioning.map(([is, isnt, text], i) => (
                 <div
                   key={is}
-                  className={`stagger-item group grid gap-4 px-6 py-7 transition-colors duration-300 hover:bg-[#fbf9f4] sm:grid-cols-[1fr_1fr_1.4fr] sm:items-center sm:gap-8 ${
-                    i > 0 ? "border-t border-[var(--line)]" : ""
-                  }`}
+                  className={`stagger-item group grid gap-4 px-6 py-7 transition-colors duration-300 hover:bg-[#fbf9f4] sm:grid-cols-[1fr_1fr_1.4fr] sm:items-center sm:gap-8 ${i > 0 ? "border-t border-[var(--line)]" : ""
+                    }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <i className="ri-check-line text-[15px] text-[#0f5f4f]" />
