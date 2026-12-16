@@ -366,13 +366,21 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
+  /**
+   * Production runs on a different site than the frontend, so browsers only send the
+   * cookies with SameSite=None, which they accept only together with Secure.
+   */
+  private cookieSameSite(): 'none' | 'lax' {
+    return this.configService.get('NODE_ENV') === 'production' ? 'none' : 'lax';
+  }
+
   private accessCookieOptions(): CookieOptions {
     const expiresIn =
       this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') ?? '15m';
     return {
       httpOnly: true,
       secure: this.configService.get('NODE_ENV') === 'production',
-      sameSite: 'lax',
+      sameSite: this.cookieSameSite(),
       path: '/',
       maxAge: this.toMilliseconds(expiresIn),
     };
@@ -384,7 +392,7 @@ export class AuthService {
     return {
       httpOnly: true,
       secure: this.configService.get('NODE_ENV') === 'production',
-      sameSite: 'lax',
+      sameSite: this.cookieSameSite(),
       path: '/auth/refresh',
       maxAge: this.toMilliseconds(expiresIn),
     };
